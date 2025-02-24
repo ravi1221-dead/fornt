@@ -18,15 +18,26 @@ const App = () => {
   const [isListening, setIsListening] = useState(false);
   const micAnimation = useRef(null);
   const micScale = useRef(new Animated.Value(1)).current;
-  const quoteOpacity = useRef(new Animated.Value(0)).current;
   const listeningOpacity = useRef(new Animated.Value(0)).current;
+  const micFadeOpacity = useRef(new Animated.Value(0)).current;
   const pulseAnimation = useRef(null);
 
   const startPulsing = () => {
     setIsListening(true);
+    // Reset any ongoing animations
+    if (pulseAnimation.current) {
+      pulseAnimation.current.stop();
+    }
+
     Animated.timing(listeningOpacity, {
       toValue: 1,
       duration: 500,
+      useNativeDriver: true,
+    }).start();
+
+    Animated.timing(micFadeOpacity, {
+      toValue: 0.7,
+      duration: 300,
       useNativeDriver: true,
     }).start();
 
@@ -49,16 +60,27 @@ const App = () => {
 
   const stopPulsing = () => {
     setIsListening(false);
-    Animated.timing(listeningOpacity, {
-      toValue: 0,
-      duration: 500,
-      useNativeDriver: true,
-    }).start();
-
     if (pulseAnimation.current) {
       pulseAnimation.current.stop();
     }
-    micScale.setValue(1);
+    
+    Animated.parallel([
+      Animated.timing(listeningOpacity, {
+        toValue: 0,
+        duration: 500,
+        useNativeDriver: true,
+      }),
+      Animated.timing(micFadeOpacity, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+      Animated.timing(micScale, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      })
+    ]).start();
   };
 
   const handleMicPress = () => {
@@ -66,20 +88,10 @@ const App = () => {
     setIsRecording(true);
     micAnimation.current?.play();
 
-    Animated.timing(quoteOpacity, {
-      toValue: 1,
-      duration: 500,
-      useNativeDriver: true,
-    }).start();
-
+    // Changed from 2000 to 1000 milliseconds
     setTimeout(() => {
-      Animated.timing(quoteOpacity, {
-        toValue: 0,
-        duration: 500,
-        useNativeDriver: true,
-      }).start();
       setIsRecording(false);
-    }, 2000);
+    }, 1000);
   };
 
   if (!fontsLoaded) {
@@ -88,9 +100,7 @@ const App = () => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sayItHere}>
-        Say it <Text style={styles.hereHighlight}>Here</Text>!
-      </Text>
+      <Text style={styles.speakNow}>"Speak Now, Feel Lighter"</Text>
 
       <View style={styles.mainContent}>
         <TouchableOpacity
@@ -98,20 +108,26 @@ const App = () => {
           onLongPress={startPulsing}
           onPressOut={stopPulsing}
           style={styles.micContainer}
+          activeOpacity={1}
         >
           <Animated.View style={{ transform: [{ scale: micScale }] }}>
             <LottieView
               ref={micAnimation}
               source={require("/Users/ravis/SayItHere/Animation - 1740155259207.json")}
-              autoPlay={true}
+              autoPlay={false}
               loop={false}
               style={styles.mic}
+            />
+            <Animated.View 
+              style={[
+                styles.micFadeOverlay,
+                { opacity: micFadeOpacity }
+              ]} 
             />
           </Animated.View>
         </TouchableOpacity>
 
-        <Animated.Text style={[styles.speakNow, { opacity: quoteOpacity }]}>“Speak Now, Feel Lighter”</Animated.Text>
-        <Animated.Text style={[styles.speakNow, { opacity: listeningOpacity }]}>Listening...</Animated.Text>
+        <Animated.Text style={[styles.listeningText, { opacity: listeningOpacity }]}>Listening...</Animated.Text>
       </View>
 
       {/* Navbar */}
@@ -137,7 +153,7 @@ const App = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF", // White background
+    backgroundColor: "#FFFFFF",
   },
   mainContent: {
     flex: 1,
@@ -154,36 +170,40 @@ const styles = StyleSheet.create({
     height: 350,
     backgroundColor: "transparent",
   },
-  sayItHere: {
-    fontSize: 40,
-    fontFamily: "Knewave",
-    color: "#333", // Dark text for contrast
+  micFadeOverlay: {
     position: "absolute",
-    top: 50,
-    left: 20,
-    textShadowColor: "rgba(0, 0, 0, 0.3)",
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 5,
-  },
-  hereHighlight: {
-    color: "#FF007F", // Electric pink
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#FFFFFF",
   },
   speakNow: {
     fontSize: 55,
     fontFamily: "KolkerBrush",
-    color: "#C2185B", // Dark Pink
+    color: "#C2185B",
+    textAlign: "center",
+    textShadowColor: "rgba(0, 0, 0, 0.3)",
+    textShadowOffset: { width: 2, height: 2 },
+    textShadowRadius: 5,
+    marginTop: 100,
+  },
+  listeningText: {
+    fontSize: 55,
+    fontFamily: "KolkerBrush",
+    color: "#C2185B",
     textAlign: "center",
     textShadowColor: "rgba(0, 0, 0, 0.3)",
     textShadowOffset: { width: 2, height: 2 },
     textShadowRadius: 5,
     position: "absolute",
-    bottom: height / 3.5,
+    bottom: height / 5.5,
   },
   chatButton: {
     width: 65,
     height: 65,
     borderRadius: 50,
-    backgroundColor: "#C2185B", // Dark pink
+    backgroundColor: "#C2185B",
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#FF007F",
@@ -197,7 +217,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-around",
     alignItems: "center",
     paddingHorizontal: 30,
-    backgroundColor: "rgba(0, 0, 0, 0.05)", // Light glass effect
+    backgroundColor: "rgba(0, 0, 0, 0.05)",
     paddingVertical: 15,
     borderRadius: 30,
     marginHorizontal: 20,
@@ -208,7 +228,7 @@ const styles = StyleSheet.create({
   },
   navText: {
     fontSize: 14,
-    color: "#FF007F", // Pink glow
+    color: "#FF007F",
     fontFamily: "Knewave",
   },
 });

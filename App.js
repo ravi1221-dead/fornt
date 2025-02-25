@@ -1,10 +1,11 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions } from "react-native";
 import LottieView from "lottie-react-native";
 import { useFonts, Knewave_400Regular } from "@expo-google-fonts/knewave";
 import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
 import AppLoading from "expo-app-loading";
 import { FontAwesome5, Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 
 const { width, height } = Dimensions.get("window");
 
@@ -16,18 +17,76 @@ const App = () => {
 
   const [isRecording, setIsRecording] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [listeningText, setListeningText] = useState("");
   const micAnimation = useRef(null);
   const micScale = useRef(new Animated.Value(1)).current;
   const listeningOpacity = useRef(new Animated.Value(0)).current;
   const micFadeOpacity = useRef(new Animated.Value(0)).current;
   const pulseAnimation = useRef(null);
+  const wordChangeTimer = useRef(null);
+
+  // Array of words to display while listening
+  const listeningWords = [
+    "I'm listening...",
+    "Tell me more...",
+    "Go on...",
+    "I hear you...",
+    "Speak freely...",
+    "Express yourself..."
+  ];
+
+  // Handle the changing words effect
+  useEffect(() => {
+    if (isListening) {
+      let wordIndex = 0;
+      
+      // Clear any existing timer
+      if (wordChangeTimer.current) {
+        clearInterval(wordChangeTimer.current);
+      }
+      
+      // Set initial text
+      setListeningText(listeningWords[0]);
+      
+      // Set up a timer to change words
+      wordChangeTimer.current = setInterval(() => {
+        wordIndex = (wordIndex + 1) % listeningWords.length;
+        
+        // Animate opacity for smooth transition
+        Animated.sequence([
+          Animated.timing(listeningOpacity, {
+            toValue: 0.3,
+            duration: 150,
+            useNativeDriver: true,
+          }),
+          Animated.timing(listeningOpacity, {
+            toValue: 1,
+            duration: 150,
+            useNativeDriver: true,
+          })
+        ]).start();
+        
+        setListeningText(listeningWords[wordIndex]);
+      }, 2000); // Change word every 2 seconds
+    } else {
+      // Clear the timer when not listening
+      if (wordChangeTimer.current) {
+        clearInterval(wordChangeTimer.current);
+        wordChangeTimer.current = null;
+      }
+      setListeningText("");
+    }
+    
+    // Cleanup function
+    return () => {
+      if (wordChangeTimer.current) {
+        clearInterval(wordChangeTimer.current);
+      }
+    };
+  }, [isListening]);
 
   const startPulsing = () => {
     setIsListening(true);
-    // Reset any ongoing animations
-    if (pulseAnimation.current) {
-      pulseAnimation.current.stop();
-    }
 
     Animated.timing(listeningOpacity, {
       toValue: 1,
@@ -63,7 +122,7 @@ const App = () => {
     if (pulseAnimation.current) {
       pulseAnimation.current.stop();
     }
-    
+
     Animated.parallel([
       Animated.timing(listeningOpacity, {
         toValue: 0,
@@ -79,16 +138,18 @@ const App = () => {
         toValue: 1,
         duration: 300,
         useNativeDriver: true,
-      })
+      }),
     ]).start();
   };
 
   const handleMicPress = () => {
     if (isRecording) return;
     setIsRecording(true);
-    micAnimation.current?.play();
+    
+    if (micAnimation.current) {
+      micAnimation.current.play();
+    }
 
-    // Changed from 2000 to 1000 milliseconds
     setTimeout(() => {
       setIsRecording(false);
     }, 1000);
@@ -99,7 +160,12 @@ const App = () => {
   }
 
   return (
-    <View style={styles.container}>
+    <LinearGradient
+      colors={['#f8e9fa', '#f3d9f2', '#edc7e9', '#e5b3df', '#ffd1dc']}
+      style={styles.container}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+    >
       <Text style={styles.speakNow}>"Speak Now, Feel Lighter"</Text>
 
       <View style={styles.mainContent}>
@@ -114,20 +180,16 @@ const App = () => {
             <LottieView
               ref={micAnimation}
               source={require("/Users/ravis/SayItHere/Animation - 1740155259207.json")}
-              autoPlay={false}
+              autoPlay={true}
               loop={false}
               style={styles.mic}
-            />
-            <Animated.View 
-              style={[
-                styles.micFadeOverlay,
-                { opacity: micFadeOpacity }
-              ]} 
             />
           </Animated.View>
         </TouchableOpacity>
 
-        <Animated.Text style={[styles.listeningText, { opacity: listeningOpacity }]}>Listening...</Animated.Text>
+        <Animated.Text style={[styles.listeningText, { opacity: listeningOpacity }]}>
+          {listeningText}
+        </Animated.Text>
       </View>
 
       {/* Navbar */}
@@ -146,14 +208,13 @@ const App = () => {
           <Text style={styles.navText}>Settings</Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </LinearGradient>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
   },
   mainContent: {
     flex: 1,
@@ -166,38 +227,30 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
   },
   mic: {
-    width: 180,
-    height: 350,
-    backgroundColor: "transparent",
-  },
-  micFadeOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#FFFFFF",
+    width: 200,
+    height: 200,
   },
   speakNow: {
-    fontSize: 55,
+    fontSize: 50,
     fontFamily: "KolkerBrush",
     color: "#C2185B",
     textAlign: "center",
-    textShadowColor: "rgba(0, 0, 0, 0.3)",
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 5,
     marginTop: 100,
+    textShadowColor: 'rgba(0, 0, 0, 0.1)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 3,
   },
   listeningText: {
-    fontSize: 55,
+    fontSize: 50,
     fontFamily: "KolkerBrush",
-    color: "#C2185B",
+    color: "#2E86C1", // Changed to blue color
     textAlign: "center",
-    textShadowColor: "rgba(0, 0, 0, 0.3)",
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 5,
     position: "absolute",
     bottom: height / 5.5,
+    textShadowColor: 'rgba(0, 0, 0, 0.1)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
+    minWidth: 200,
   },
   chatButton: {
     width: 65,
@@ -206,22 +259,33 @@ const styles = StyleSheet.create({
     backgroundColor: "#C2185B",
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#FF007F",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
     elevation: 5,
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 3,
+    },
+    shadowOpacity: 0.27,
+    shadowRadius: 4.65,
   },
   navbar: {
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
     paddingHorizontal: 30,
-    backgroundColor: "rgba(0, 0, 0, 0.05)",
+    backgroundColor: "rgba(255, 255, 255, 0.7)",
     paddingVertical: 15,
     borderRadius: 30,
     marginHorizontal: 20,
     marginBottom: 20,
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.15,
+    shadowRadius: 3.84,
+    elevation: 5,
   },
   navButton: {
     alignItems: "center",

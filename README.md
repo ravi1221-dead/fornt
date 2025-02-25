@@ -10,16 +10,16 @@ A smartphone (iOS or Android) for testing, or emulators/simulators
 Installation Steps:
 
 1. Install Expo CLI
-bashCopynpm install -g expo-cli
+bashCopy "npm install -g expo-cli"
 Or if you're using Yarn:
-bashCopyyarn global add expo-cli
+bashCopy "yarn global add expo-cli"
 2. Create a New Project
-bashCopyexpo init YourProjectName
+bashCopy "expo init YourProjectName"
 When prompted, select a template. For beginners, the "blank" template is a good starting point.
 3. Navigate to Your Project Directory
-bashCopycd YourProjectName
+bashCopy "cd YourProjectName"
 4. Start the Development Server
-bashCopyexpo start
+bashCopy "expo start"
 This will open a web interface in your browser at http://localhost:19002/, showing a QR code.
 5. Run Your App
 On a physical device:

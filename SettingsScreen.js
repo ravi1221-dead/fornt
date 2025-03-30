@@ -357,9 +357,9 @@ const styles = StyleSheet.create({
     alignItems: "center" 
   },
   chatButton: {
-    width: 75, 
-    height: 55, 
-    borderRadius: 50, 
+    width: 60, 
+    height: 60, 
+    borderRadius: 25, 
     backgroundColor: "#696969", 
     justifyContent: "center", 
     alignItems: "center", 

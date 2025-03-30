@@ -7,6 +7,7 @@ import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
 import AppLoading from 'expo-app-loading';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 
 const SignUpScreen = ({ navigation }) => {
   const [username, setUsername] = useState('');
@@ -42,7 +43,8 @@ const SignUpScreen = ({ navigation }) => {
     });
 
     // Regex for email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const emailRegex = /^[^\s@]+@(gmail\.com|yahoo\.com)$/i;
+
     // Regex for password validation (8+ chars, 1 uppercase, 1 lowercase, 1 number, 1 special char)
     const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
     // Regex for username validation (letters & numbers only, at least 3 chars)
@@ -73,10 +75,21 @@ const SignUpScreen = ({ navigation }) => {
       setErrors(newErrors);
       return;
     }
+    const BASE_URL = Platform.select({
+      android: Constants.isDevice 
+        ? 'http://192.168.1.6:5001'  // Physical Android device
+        : 'http://10.0.2.2:5001',    // Android emulator
+      ios: Constants.isDevice
+        ? 'http://192.168.1.6:5001'  // Physical iOS device
+        : 'http://localhost:5001',   // iOS simulator
+      web: 'http://localhost:5001',
+      default: 'http://127.0.0.1:5001'
+    });
   
     // Proceed with API request if validation passes
     try {
-      const response = await axios.post("http://localhost:5001/signup", {
+      
+      const response = await axios.post(`${BASE_URL}/signup`, {
         username,
         email,
         password,

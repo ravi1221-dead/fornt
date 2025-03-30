@@ -7,8 +7,12 @@ import LoginScreen from './LoginScreen';
 import SignUpScreen from './SignUpScreen';
 import HomePage from './HomePage';
 import SettingsScreen from './SettingsScreen';
-import ChatBox from './ChatBox';
-
+import ChatBox  from './ChatBox';
+import ChatPage  from './ChatPage';
+import ConfidantChatBox from './ConfidantChatBox';
+import ConfidantChatPage from './ConfidantChatPage';
+import ForgotPassword from './ForgotPassword';
+// import VideoRecordingPage from './VideoRecordingPage';
 const Stack = createStackNavigator();
 
 const App = () => {
@@ -25,6 +29,11 @@ const App = () => {
         <Stack.Screen name="Home" component={HomePage} />
         <Stack.Screen name="Settings" component={SettingsScreen} />
         <Stack.Screen name="ChatBox" component={ChatBox} />
+        <Stack.Screen name="ChatPage" component={ChatPage} />
+        <Stack.Screen name="ConfidantChatBox" component={ConfidantChatBox}/>
+        <Stack.Screen name="ConfidantChatPage" component={ConfidantChatPage} /> 
+        <Stack.Screen name="ForgotPassword" component={ForgotPassword} />
+        {/* <Stack.Screen name="VideoRecordingPage" component={VideoRecordingPage} /> */}
       </Stack.Navigator>
     </NavigationContainer>
   );

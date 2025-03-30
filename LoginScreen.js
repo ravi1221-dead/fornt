@@ -7,6 +7,8 @@ import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
 import AppLoading from 'expo-app-loading';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
 const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
@@ -43,18 +45,51 @@ const LoginScreen = ({ navigation }) => {
       setErrors(newErrors);
       return;
     }
+    const PC_IP_ADDRESS = '192.168.1.6'; // Replace with your actual current IP address
 
+    const BASE_URL = Platform.select({
+      android: Constants.isDevice 
+        ? `http://${PC_IP_ADDRESS}:5001`  // Physical Android device
+        : 'http://10.0.2.2:5001',    // Android emulator
+      ios: Constants.isDevice
+        ? `http://${PC_IP_ADDRESS}:5001`  // Physical iOS device
+        : 'http://localhost:5001',   // iOS simulator
+      web: 'http://localhost:5001',
+      default: 'http://127.0.0.1:5001'
+    });
+    
     try {
-      const response = await axios.post("http://localhost:5001/login", { email, password });
+      console.log(`Attempting to login with URL: ${BASE_URL}`);
+      const response = await axios.post(`${BASE_URL}/login`, { 
+        email,
+        password 
+      }, {
+        timeout: 5000,  // 5 second timeout
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
   
       if (response.data.success) {
-        const { username, email } = response.data.user; // ✅ Get username & email
+        const { id, username, email, userType } = response.data.user;
   
-        // ✅ Store username & email in AsyncStorage
-        const userData = { username, email, profileImage: response.data.profileImage || null };
+        // Store user data in AsyncStorage including userType
+        const userData = { 
+          id,
+          username, 
+          email,
+          userType,
+          profileImage: response.data.profileImage || null 
+        };
         await AsyncStorage.setItem('userData', JSON.stringify(userData));
   
-        navigation.navigate('Home');
+        // Navigate based on userType
+        if (userType === 'confidant') {
+          navigation.navigate('ConfidantChatBox');
+        } else {
+          // Default route for opinion seeker
+          navigation.navigate('Home', { userId: id });
+        }
       }
     }
     catch (error) {
@@ -73,6 +108,50 @@ const LoginScreen = ({ navigation }) => {
         Alert.alert("Error", "An unexpected error occurred. Please try again.");
       }
     }
+  };
+  const testServerConnection = async () => {
+    const BASE_URL = Platform.select({
+      android: 'http://10.0.2.2:5001',
+      ios: 'http://localhost:5001',
+      web: 'http://localhost:5001',
+      default: 'http://127.0.0.1:5001'
+    });
+
+    try {
+      const response = await axios.get(`${BASE_URL}/api/health-check`);
+      console.log('Health check response:', response.data);
+      Alert.alert("Connection Successful", "Server is reachable!");
+    } catch (error) {
+      console.error('Health check failed:', error);
+      Alert.alert("Connection Failed", "Could not reach the server");
+    }
+  };
+
+  // Handle Forgot Password action
+  const handleForgotPassword = () => {
+    // Validate email first
+    if (!email) {
+      setErrors({
+        ...errors,
+        email: 'Please enter your email before requesting password reset'
+      });
+      return;
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      setErrors({
+        ...errors,
+        email: 'Enter a valid email'
+      });
+      return;
+    }
+    
+    // Clear any existing error for email
+    setErrors({
+      ...errors,
+      email: ''
+    });
+    
+    // Navigate to the ForgotPassword screen and pass the email
+    navigation.navigate('ForgotPassword', { email });
   };
 
   return (
@@ -128,7 +207,7 @@ const LoginScreen = ({ navigation }) => {
           </View>
           {errors.password && <Text style={{color: 'red', marginBottom: 10, marginLeft: 20}}>{errors.password}</Text>}
           
-          <TouchableOpacity>
+          <TouchableOpacity onPress={handleForgotPassword}>
             <Text style={styles.forgotPassword}>Forgot Password?</Text>
           </TouchableOpacity>
           

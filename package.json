@@ -44,6 +44,7 @@
     "lottie-ios": "^4.5.1",
     "lottie-react-native": "7.1.0",
     "react": "18.3.1",
+    "react-dom": "18.3.1",
     "react-native": "0.76.7",
     "react-native-eventemitter": "^0.0.1",
     "react-native-gesture-handler": "~2.20.2",
@@ -56,6 +57,7 @@
     "react-native-screens": "~4.4.0",
     "react-native-svg": "^15.8.0",
     "react-native-vector-icons": "^10.2.0",
+    "react-native-web": "~0.19.13",
     "socket.io-client": "^4.8.1"
   },
   "devDependencies": {

@@ -26,7 +26,7 @@ const API_BASE_URL = Platform.OS === 'android'
     : 'http://10.0.2.2:5001/api'      // Android emulator
   : Constants.isDevice
     ? 'http://192.168.1.6:5001/api'   // Physical iOS device
-    : 'http://localhost:5001/api';    // iOS simulator
+    : 'http://localhost:8081/api';    // iOS simulator
   
 // Helper functions
 const formatTimeStamp = () => new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});

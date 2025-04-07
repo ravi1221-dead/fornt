@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, SafeAreaView, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Image, SafeAreaView, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useFonts, Knewave_400Regular } from "@expo-google-fonts/knewave";
@@ -7,7 +7,8 @@ import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
 import AppLoading from 'expo-app-loading';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+import { theme, globalStyles, signupStyles } from './GlobalStyles';
 
 const SignUpScreen = ({ navigation }) => {
   const [username, setUsername] = useState('');
@@ -43,8 +44,7 @@ const SignUpScreen = ({ navigation }) => {
     });
 
     // Regex for email validation
-    const emailRegex = /^[^\s@]+@(gmail\.com|yahoo\.com)$/i;
-
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     // Regex for password validation (8+ chars, 1 uppercase, 1 lowercase, 1 number, 1 special char)
     const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
     // Regex for username validation (letters & numbers only, at least 3 chars)
@@ -75,24 +75,19 @@ const SignUpScreen = ({ navigation }) => {
       setErrors(newErrors);
       return;
     }
-    const BASE_URL = Platform.select({
-      android: Constants.isDevice 
-        ? 'http://192.168.1.6:5001'  // Physical Android device
-        : 'http://10.0.2.2:5001',    // Android emulator
-      ios: Constants.isDevice
-        ? 'http://192.168.1.6:5001'  // Physical iOS device
-        : 'http://localhost:5001',   // iOS simulator
-      web: 'http://localhost:5001',
-      default: 'http://127.0.0.1:5001'
-    });
+    const apiUrl = Platform.OS === 'ios' 
+      ? 'http://localhost:8080' 
+      : 'http://10.0.2.2:8080'; // For Android emulator
+
+      console.log(`Attempting to connect to: ${apiUrl}/api/signUp`);
   
     // Proceed with API request if validation passes
     try {
-      
-      const response = await axios.post(`${BASE_URL}/signup`, {
+      const response = await axios.post(`${apiUrl}/api/signUp`, {
         username,
         email,
         password,
+        confirmPassword
       });
   
       // Save user data to AsyncStorage
@@ -104,7 +99,9 @@ const SignUpScreen = ({ navigation }) => {
       
       await AsyncStorage.setItem('userData', JSON.stringify(userData));
   
+      //response from backend
       Alert.alert("Success", response.data.message);
+
       navigation.navigate("Login"); // Navigate to login after successful signup
     } catch (error) {
       // Check for specific error scenarios
@@ -129,42 +126,42 @@ const SignUpScreen = ({ navigation }) => {
 
   return (
     <LinearGradient
-      colors={['#DA70D6', '#ADD8E6', '#FFFACD', '#F8F8FF', '#F8F8FF', '#FFFACD', '#ADD8E6', '#DA70D6']}
-      style={styles.gradientContainer}
+      colors={theme.gradients.main}
+      style={globalStyles.gradientContainer}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
-      <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Say It Here!</Text>
-          <View style={styles.illustrationContainer}>
-            <Image source={require('./assets/image.png')} style={styles.illustration} resizeMode="contain" />
+      <SafeAreaView style={signupStyles.container}>
+        <View style={signupStyles.header}>
+          <Text style={signupStyles.title}>Say It Here!</Text>
+          <View style={signupStyles.illustrationContainer}>
+            <Image source={require('./assets/image.png')} style={signupStyles.illustration} resizeMode="contain" />
           </View>
         </View>
 
-        <View style={styles.formContainer}>
+        <View style={signupStyles.formContainer}>
           <View style={[
-            styles.inputContainer, 
-            errors.username && { borderColor: 'red', borderWidth: 2 }
+            signupStyles.inputContainer, 
+            errors.username && { borderColor: theme.colors.error, borderWidth: 2 }
           ]}>
-            <Icon name="person" size={20} color="#888" style={styles.inputIcon} />
+            <Icon name="person" size={20} color={theme.colors.lightText} style={signupStyles.inputIcon} />
             <TextInput
-              style={styles.input}
+              style={signupStyles.input}
               placeholder='Username'
               value={username}
               onChangeText={setUsername}
               autoCapitalize='none'
             />
           </View>
-          {errors.username && <Text style={styles.errorText}>{errors.username}</Text>}
+          {errors.username && <Text style={signupStyles.errorText}>{errors.username}</Text>}
 
           <View style={[
-            styles.inputContainer, 
-            errors.email && { borderColor: 'red', borderWidth: 2 }
+            signupStyles.inputContainer, 
+            errors.email && { borderColor: theme.colors.error, borderWidth: 2 }
           ]}>
-            <Icon name="email" size={20} color="#888" style={styles.inputIcon} />
+            <Icon name="email" size={20} color={theme.colors.lightText} style={signupStyles.inputIcon} />
             <TextInput
-              style={styles.input}
+              style={signupStyles.input}
               placeholder='Email'
               value={email}
               onChangeText={setEmail}
@@ -172,46 +169,46 @@ const SignUpScreen = ({ navigation }) => {
               keyboardType='email-address'
             />
           </View>
-          {errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
+          {errors.email && <Text style={signupStyles.errorText}>{errors.email}</Text>}
 
           <View style={[
-            styles.inputContainer, 
-            errors.password && { borderColor: 'red', borderWidth: 2 }
+            signupStyles.inputContainer, 
+            errors.password && { borderColor: theme.colors.error, borderWidth: 2 }
           ]}>
-            <Icon name="lock" size={20} color="#888" style={styles.inputIcon} />
+            <Icon name="lock" size={20} color={theme.colors.lightText} style={signupStyles.inputIcon} />
             <TextInput
-              style={styles.input}
+              style={signupStyles.input}
               placeholder='Password'
               value={password}
               onChangeText={setPassword}
               secureTextEntry
             />
           </View>
-          {errors.password && <Text style={styles.errorText}>{errors.password}</Text>}
+          {errors.password && <Text style={signupStyles.errorText}>{errors.password}</Text>}
 
           <View style={[
-            styles.inputContainer, 
-            errors.confirmPassword && { borderColor: 'red', borderWidth: 2 }
+            signupStyles.inputContainer, 
+            errors.confirmPassword && { borderColor: theme.colors.error, borderWidth: 2 }
           ]}>
-            <Icon name="lock" size={20} color="#888" style={styles.inputIcon} />
+            <Icon name="lock" size={20} color={theme.colors.lightText} style={signupStyles.inputIcon} />
             <TextInput
-              style={styles.input}
+              style={signupStyles.input}
               placeholder='Confirm Password'
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               secureTextEntry
             />
           </View>
-          {errors.confirmPassword && <Text style={styles.errorText}>{errors.confirmPassword}</Text>}
+          {errors.confirmPassword && <Text style={signupStyles.errorText}>{errors.confirmPassword}</Text>}
 
-          <TouchableOpacity style={styles.loginButton} onPress={handleSignUp}>
-            <Text style={styles.loginButtonText}>Sign Up</Text>
+          <TouchableOpacity style={signupStyles.loginButton} onPress={handleSignUp}>
+            <Text style={signupStyles.loginButtonText}>Sign Up</Text>
           </TouchableOpacity>
 
-          <View style={styles.signupContainer}>
-            <Text style={styles.noAccountText}>Already Have An Account? </Text>
+          <View style={signupStyles.signupContainer}>
+            <Text style={signupStyles.noAccountText}>Already Have An Account? </Text>
             <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-              <Text style={styles.signupText}>Login</Text>
+              <Text style={signupStyles.signupText}>Login</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -219,94 +216,5 @@ const SignUpScreen = ({ navigation }) => {
     </LinearGradient>
   );
 };
-
-const styles = StyleSheet.create({
-  gradientContainer: {
-    flex: 1,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  header: {
-    paddingTop: 20,
-    paddingBottom: 0,
-  },
-  title: {
-    fontSize: 60,
-    fontWeight: 'bold',
-    fontFamily: 'KolkerBrush_400Regular',
-    paddingLeft: 30,
-    paddingTop: 10,
-    color: '#041E42',
-  },
-  illustrationContainer: {
-    backgroundColor: '#fbe7e7',
-    borderRadius: 20,
-    marginHorizontal: 60,
-    marginVertical: 15,
-    padding: 15,
-    alignItems: 'center',
-  },
-  illustration: {
-    width: 350,
-    height: 100,
-  },
-  formContainer: {
-    paddingHorizontal: 40,
-    paddingTop: 60,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#D3D3D3',
-    borderRadius: 10,
-    marginBottom: 10,
-    height: 50,
-    paddingHorizontal: 20,
-  },
-  inputIcon: {
-    marginRight: 10,
-  },
-  input: {
-    flex: 1,
-    height: 50,
-  },
-  loginButton: {
-    backgroundColor: '#00BFFF',
-    borderRadius: 8,
-    height: 40,
-    width: '40%',
-    alignSelf: 'center',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 35,
-  },
-  loginButtonText: {
-    color: '#F8F8FF',
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  signupContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 0,
-  },
-  noAccountText: {
-    fontSize: 16,
-    color: '#333',
-  },
-  signupText: {
-    fontSize: 16,
-    color: '#d8366f',
-    fontWeight: 'bold',
-  },
-  errorText: {
-    color: 'red',
-    fontSize: 12,
-    marginBottom: 10,
-    marginLeft: 0,
-  }
-});
 
 export default SignUpScreen;

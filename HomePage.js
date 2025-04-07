@@ -9,6 +9,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system';
+import { theme, globalStyles, HomeStyles } from './GlobalStyles';
 
 const { width, height } = Dimensions.get("window");
 
@@ -508,18 +509,18 @@ const HomePage = () => {
 
   return (
     <LinearGradient
-      colors={['#FFB6C1', '#ADD8E6', '#FFFFF0', '#FFFFF0','#ADD8E6', '#FFB6C1']}
-      style={styles.container}
+      colors={theme.gradients.main}
+      style={globalStyles.gradientContainer}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
-      <Text style={styles.speakNow}>"Speak Now, Feel Lighter"</Text>
+      <Text style={HomeStyles.speakNow}>"Speak Now, Feel Lighter"</Text>
 
-      <View style={styles.mainContent}>
+      <View style={HomeStyles.mainContent}>
         {/* Text Container - Positioned to ensure it's not covered by mic */}
         <Animated.View 
           style={[
-            styles.textContainer,
+            HomeStyles.textContainer,
             {
               opacity: listeningOpacity,
               // Positioned right of center to avoid the mic when it moves left
@@ -527,7 +528,7 @@ const HomePage = () => {
             }
           ]}
         >
-          <Text style={styles.listeningText}>
+          <Text style={HomeStyles.listeningText}>
             {displayText}
           </Text>
         </Animated.View>
@@ -535,7 +536,7 @@ const HomePage = () => {
         {/* Mic Container */}
         <Animated.View 
           style={[
-            styles.micContainer, 
+            HomeStyles.micContainer, 
             { 
               transform: [
                 { translateX: micPosition },
@@ -547,7 +548,7 @@ const HomePage = () => {
           <TouchableOpacity
             onPress={handleMicPress}
             activeOpacity={0.8}
-            style={styles.micTouchable}
+            style={HomeStyles.micTouchable}
             disabled={isPreparingRecording || isStoppingRecording}
           >
             <LottieView
@@ -555,39 +556,21 @@ const HomePage = () => {
               source={require("/Users/ravis/SayItHere/assets/Animation - 1740624439791 copy.json")}
               autoPlay={true}
               loop={false}
-              style={styles.mic}
+              style={HomeStyles.mic}
             />
           </TouchableOpacity>
         </Animated.View>
       </View>
 
-      {/* Recording status indicator */}
-      {/* {isRecording && (
-        <View style={styles.recordingStatus}>
-          <Text style={styles.recordingText}>
-           Recording • {formatDuration(recordingStartTime)}
-          </Text>
-        </View>
-      )} */}
-
-      {/* Processing indicator */}
-      {/* {(isPreparingRecording || isStoppingRecording) && (
-        <View style={styles.processingStatus}>
-          <Text style={styles.processingText}>
-            {isPreparingRecording ? "Preparing recording..." : "Processing recording..."}
-          </Text>
-        </View>
-      )} */}
-
       {/* Navbar */}
-      <View style={styles.navbar}>
-        <TouchableOpacity style={styles.navButton} activeOpacity={0.7}>
+      <View style={HomeStyles.navbar}>
+        <TouchableOpacity style={HomeStyles.navButton} activeOpacity={0.7}>
           <FontAwesome5 name="home" size={48} color="#696969" />
           
         </TouchableOpacity>
 
         <TouchableOpacity 
-          style={styles.chatButton} 
+          style={HomeStyles.chatButton} 
           activeOpacity={0.7}
           onPress={() => navigation.navigate("ChatBox")}
         >
@@ -595,7 +578,7 @@ const HomePage = () => {
         </TouchableOpacity>
 
         <TouchableOpacity 
-          style={styles.navButton} 
+          style={HomeStyles.navButton} 
           activeOpacity={0.7}
           onPress={() => navigation.navigate("Settings")}
         >
@@ -607,82 +590,5 @@ const HomePage = () => {
 };
 
 
-const styles = StyleSheet.create({
-  container: { 
-    flex: 1 
-  },
-  mainContent: { 
-    flex: 1, 
-    alignItems: "center", 
-    justifyContent: "center",
-    position: "relative"
-  },
-  micContainer: { 
-    alignItems: "center", 
-    justifyContent: "center", 
-    backgroundColor: "transparent",
-    zIndex: 1,
-    position: "absolute"
-  },
-  micTouchable: {
-    width: 300, 
-    height: 280,
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  mic: { 
-    width: 300, 
-    height: 280 
-  },
-  textContainer: {
-    zIndex: 2,
-    position: "absolute",
-    alignItems: "center",
-    justifyContent: "center"
-  },
-  speakNow: {
-    fontSize: 60,
-    fontFamily: "KolkerBrush",
-    color: "#DA291C",
-    textAlign: "center",
-    marginTop: 100,
-    textShadowColor: 'rgba(195, 41, 41, 0.4)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 3,
-  },
-  listeningText: {
-    fontSize: 60,
-    fontFamily: "KolkerBrush",
-    color: "#006400",
-    textAlign: "left",
-    lineHeight: 65,
-    textShadowColor: 'rgba(118, 65, 65, 0.4)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-    minWidth: 200,
-    includeFontPadding: false,
-    textAlignVertical: 'center'
-  },
-  chatButton: { 
-    width: 60, 
-    height: 60, 
-    borderRadius: 25, 
-    backgroundColor: "#696969", 
-    justifyContent: "center", 
-    alignItems: "center", 
-    elevation: 10 
-  },
-  navbar: { 
-    flexDirection: "row", 
-    justifyContent: "space-around", 
-    paddingHorizontal: 10, 
-    paddingVertical: 15, 
-    marginHorizontal: 10, 
-    marginBottom: 10 
-  },
-  navButton: { 
-    alignItems: "center" 
-  },
-});
 
 export default HomePage;

@@ -12,7 +12,6 @@ import ChatPage  from './ChatPage';
 import ConfidantChatBox from './ConfidantChatBox';
 import ConfidantChatPage from './ConfidantChatPage';
 import ForgotPassword from './ForgotPassword';
-// import VideoRecordingPage from './VideoRecordingPage';
 const Stack = createStackNavigator();
 
 const App = () => {
@@ -33,6 +32,7 @@ const App = () => {
         <Stack.Screen name="ConfidantChatBox" component={ConfidantChatBox}/>
         <Stack.Screen name="ConfidantChatPage" component={ConfidantChatPage} /> 
         <Stack.Screen name="ForgotPassword" component={ForgotPassword} />
+        {/* <Stack.Screen name="WebSocketService" component={WebSocketService} /> */}
         {/* <Stack.Screen name="VideoRecordingPage" component={VideoRecordingPage} /> */}
       </Stack.Navigator>
     </NavigationContainer>

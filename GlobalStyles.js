@@ -13,7 +13,7 @@ const theme = {
     error: 'red',
   },
   gradients: {
-    main: ['#DA70D6', '#ADD8E6', '#FFFACD', '#F8F8FF', '#F8F8FF', '#FFFACD', '#ADD8E6', '#DA70D6'],
+    main: ['#E6D6FF', '#ADD8E6', '#FFFACD', '#F8F8FF', '#F8F8FF', '#FFFACD', '#ADD8E6', '#E6D6FF'],
   },
   spacing: {
     xs: 5,
@@ -306,6 +306,55 @@ const HomeStyles = StyleSheet.create({
     includeFontPadding: false,
     textAlignVertical: 'center'
   },
+  timerSection: {
+    alignItems: 'center',
+    position: 'absolute',
+    bottom: 200,
+    width: '100%',
+  },
+  timerContainer: {
+    borderRadius: 10,
+    overflow: 'hidden',
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+  },
+  timerGradient: {
+    paddingVertical: 10,
+    paddingHorizontal: 70,
+    borderRadius: 20,
+  },
+  timerText: {
+    fontSize: 36,
+    fontWeight: 'bold',
+    color: 'dark red',
+    textShadowColor: 'rgba(0, 0, 0, 0.2)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
+  },
+  warningText: {
+    color: '#FFF',
+    textShadowColor: 'rgba(0, 0, 0, 0.4)',
+  },
+  messageContainer: {
+    marginTop: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+  },
+  messageText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#4A6FA5',
+    textAlign: 'center',
+  },
+  warningMessage: {
+    color: '#D32F2F',
+    fontWeight: 'bold',
+  },
   chatButton: { 
     width: 60, 
     height: 60, 
@@ -385,8 +434,8 @@ const ChatBoxStyles = StyleSheet.create ({
   messageItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.5)',
-    borderRadius: 12,
+    backgroundColor: '#E6D6FF',
+    borderRadius: 15,
     marginBottom: 12,
     padding: 14,
   },
@@ -435,7 +484,8 @@ const ChatBoxStyles = StyleSheet.create ({
     color: '#333',
   },
   timeText: {
-    fontSize: 14,
+    fontSize: 15,
+    fontWeight: 'bold',
     color: '#777',
   },
   messageText: {
@@ -512,5 +562,915 @@ const ChatBoxStyles = StyleSheet.create ({
   }
 });
 
+const SettingsStyles = StyleSheet.create ({
+  gradientContainer: {
+    flex: 1,
+  },
+  container: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: 20,
+    paddingHorizontal: 20,
+    paddingBottom: 15,
+  },
+  backButton: {
+    padding: 5,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginLeft: 15,
+    color: '#333',
+  },
+  contentContainer: {
+    flex: 1,
+    marginBottom: 80, // Added to prevent content from being hidden behind navbar
+  },
+  profileSection: {
+    alignItems: 'center',
+    paddingVertical: 30,
+  },
+  profileImageContainer: {
+    position: 'relative',
+    marginBottom: 15,
+  },
+  profileImage: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    borderWidth: 3,
+    borderColor: '#fff',
+    backgroundColor: '#f0f0f0',
+  },
+  profileImagePlaceholder: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    borderWidth: 3,
+    borderColor: '#fff',
+    backgroundColor: '#f0f0f0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  editButton: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#00BFFF',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#fff',
+  },
+  userName: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 5,
+  },
+  userEmail: {
+    fontSize: 16,
+    color: '#666',
+  },
+  optionsSection: {
+    paddingHorizontal: 30,
+    paddingBottom: 30,
+  },
+  optionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  optionIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f0f0f0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 15,
+  },
+  optionTextContainer: {
+    flex: 1,
+  },
+  optionTitle: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#333',
+    marginBottom: 3,
+  },
+  optionDescription: {
+    fontSize: 14,
+    color: '#888',
+  },
+  separator: {
+    height: 1,
+    backgroundColor: '#E5E5E5',
+    marginVertical: 5,
+  },
+  logoutOption: {
+    marginTop: 20,
+  },
+  logoutIcon: {
+    backgroundColor: '#ffe5ec',
+  },
+  logoutText: {
+    color: '#d8366f',
+    fontWeight: 'bold',
+  },
+  navbar: { 
+    position: "absolute",
+    bottom: 10,
+    width: "100%",
+    flexDirection: "row", 
+    justifyContent: "space-around", 
+    paddingHorizontal: 5, 
+    paddingVertical: 15,
+    borderTopWidth: 0,
+    borderTopColor: "#ddd",
+   
+    borderRadius: 10, // Added for rounded corners
+    marginHorizontal: 10, // Added for margin from edges
+  },
+  navButton: { 
+    alignItems: "center" 
+  },
+  chatButton: {
+    width: 60, 
+    height: 60, 
+    borderRadius: 25, 
+    backgroundColor: "#696969", 
+    justifyContent: "center", 
+    alignItems: "center", 
+    elevation: 10 
+  },
+  chatIconContainer: {
+    justifyContent: "center",
+    alignItems: "center",
+  }
+});
+
+const ChatPageStyles = StyleSheet.create ({
+  container: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f5f5f5',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#555',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  backButton: {
+    padding: 5,
+  },
+  headerAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginLeft: 5,
+  },
+  headerInfo: {
+    marginLeft: 10,
+    flex: 1,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: '#666',
+  },
+  errorBanner: {
+    backgroundColor: '#FF6B6B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 15,
+  },
+  errorText: {
+    color: '#fff',
+    fontSize: 14,
+    marginLeft: 5,
+  },
+  chatContainer: {
+    flex: 1,
+  },
+  messageList: {
+    paddingVertical: 15,
+    paddingHorizontal: 10,
+  },
+  emptyChatContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingTop: 100,
+  },
+  emptyChatText: {
+    color: '#888',
+    fontSize: 16,
+    textAlign: 'center',
+    maxWidth: '80%',
+  },
+  messageContainer: {
+    flexDirection: 'row',
+    marginVertical: 5,
+    maxWidth: '90%',
+  },
+  userMessageContainer: {
+    alignSelf: 'flex-end',
+    marginLeft: 50,
+  },
+  otherMessageContainer: {
+    alignSelf: 'flex-start',
+    marginRight: 50,
+  },
+  chatAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    marginRight: 5,
+  },
+  messageBubble: {
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    maxWidth: '100%',
+  },
+  audioMessageBubble: {
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    maxWidth: '100%',
+  },
+  userBubble: {
+    backgroundColor: '#0084FF',
+  },
+  otherBubble: {
+    backgroundColor: '#E4E6EB',
+  },
+  messageText: {
+    fontSize: 16,
+    marginBottom: 2,
+  },
+  userText: {
+    color: '#fff',
+  },
+  otherText: {
+    color: '#333',
+  },
+  messageTime: {
+    fontSize: 12,
+    color: '#999',
+  },
+  audioPlayer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+  audioWaveform: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 10,
+    height: 20,
+  },
+  waveformBar: {
+    width: 3,
+    marginHorizontal: 2,
+    borderRadius: 3,
+  },
+  audioDuration: {
+    fontSize: 14,
+    marginLeft: 5,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    backgroundColor: '#fff',
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+  },
+  textInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 20,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    maxHeight: 100,
+    fontSize: 16,
+    backgroundColor: '#f8f8f8',
+  },
+  sendButton: {
+    backgroundColor: '#0084FF',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  micButtonSmall: {
+    backgroundColor: '#0084FF',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  disabledButton: {
+    opacity: 0.5,
+  },
+  recordingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  recordingContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+    width: '80%',
+    alignItems: 'center',
+  },
+  recordingText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 20,
+    color: '#333',
+  },
+  stopRecordingButton: {
+    marginVertical: 10,
+  },
+  recordingHint: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 10,
+  },
+  processingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  processingContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+  },
+  processingText: {
+    fontSize: 16,
+    marginTop: 10,
+    color: '#333',
+  }
+})
+
+const ConfidantChatBoxStyles = StyleSheet.create ({
+  wrapper: {
+    flex: 1,
+    backgroundColor: '#F7F7F7',
+  },
+  container: {
+    flex: 1,
+    padding: 15,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingTop: 30, // Add padding at top for better spacing
+  },
+  messagesTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#333',
+  },
+  newMessageBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 1,
+    elevation: 2,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    borderRadius: 15,
+    paddingHorizontal: 15,
+    marginBottom: 15,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 1,
+    elevation: 1,
+  },
+  searchInput: {
+    flex: 1,
+    height: 45,
+    paddingLeft: 10,
+    color: '#333',
+  },
+  recentLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#555',
+    marginBottom: 10,
+  },
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    paddingBottom: 20,
+  },
+  messageItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E6D6FF',
+    borderRadius: 15,
+    marginBottom: 10,
+    padding: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 1,
+    elevation: 1,
+  },
+  newMessageItem: {
+    backgroundColor: '#F0F8FF',
+    borderLeftWidth: 3,
+    borderLeftColor: '#4682B4',
+  },
+  avatarContainer: {
+    position: 'relative',
+    marginRight: 12,
+  },
+  profileImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+  },
+  unreadBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    backgroundColor: '#FF6B6B',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  unreadText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  messageContent: {
+    flex: 1,
+  },
+  messageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  name: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  timeText: {
+    fontSize: 12,
+    color: '#888',
+  },
+  messageText: {
+    fontSize: 14,
+    color: '#666',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 50,
+  },
+  emptyIcon: {
+    width: 80,
+    height: 80,
+    opacity: 0.5,
+    marginBottom: 20,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#555',
+    marginBottom: 8,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#888',
+    textAlign: 'center',
+    paddingHorizontal: 30,
+  },
+  loadingContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#555',
+  },
+})
+
+const ConfidantChatPageStyles = StyleSheet.create ({
+  container: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f5f5f5',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#555',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  backButton: {
+    padding: 5,
+  },
+  headerAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginLeft: 5,
+  },
+  headerInfo: {
+    marginLeft: 10,
+    flex: 1,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: '#666',
+  },
+  errorBanner: {
+    backgroundColor: '#FF6B6B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 15,
+  },
+  errorText: {
+    color: '#fff',
+    fontSize: 14,
+    marginLeft: 5,
+  },
+  chatContainer: {
+    flex: 1,
+  },
+  messageList: {
+    paddingVertical: 15,
+    paddingHorizontal: 10,
+  },
+  emptyChatContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingTop: 100,
+  },
+  emptyChatText: {
+    color: '#888',
+    fontSize: 16,
+    textAlign: 'center',
+    maxWidth: '80%',
+  },
+  messageContainer: {
+    flexDirection: 'row',
+    marginVertical: 5,
+    maxWidth: '90%',
+  },
+  userMessageContainer: {
+    alignSelf: 'flex-end',
+    marginLeft: 50,
+  },
+  otherMessageContainer: {
+    alignSelf: 'flex-start',
+    marginRight: 50,
+  },
+  chatAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    marginRight: 5,
+  },
+  messageBubble: {
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    maxWidth: '100%',
+  },
+  audioMessageBubble: {
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    maxWidth: '100%',
+  },
+  userBubble: {
+    backgroundColor: '#0084FF',
+  },
+  otherBubble: {
+    backgroundColor: '#E4E6EB',
+  },
+  messageText: {
+    fontSize: 16,
+    marginBottom: 2,
+  },
+  userText: {
+    color: '#fff',
+  },
+  otherText: {
+    color: '#333',
+  },
+  messageTime: {
+    fontSize: 12,
+    color: '#999',
+  },
+  audioPlayer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+  audioWaveform: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 10,
+    height: 20,
+  },
+  waveformBar: {
+    width: 3,
+    marginHorizontal: 2,
+    borderRadius: 3,
+  },
+  audioDuration: {
+    fontSize: 14,
+    marginLeft: 5,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    backgroundColor: '#fff',
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+  },
+  textInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 20,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    maxHeight: 100,
+    fontSize: 16,
+    backgroundColor: '#f8f8f8',
+  },
+  sendButton: {
+    backgroundColor: '#0084FF',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  micButtonSmall: {
+    backgroundColor: '#0084FF',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  disabledButton: {
+    opacity: 0.5,
+  },
+  recordingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  recordingContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+    width: '80%',
+    alignItems: 'center',
+  },
+  recordingText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 20,
+    color: '#333',
+  },
+  stopRecordingButton: {
+    marginVertical: 10,
+  },
+  recordingHint: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 10,
+  },
+  processingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  processingContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+  },
+  processingText: {
+    fontSize: 16,
+    marginTop: 10,
+    color: '#333',
+  }
+})
+
+const ForgotPasswordStyles = StyleSheet.create ({
+  gradientContainer: {
+    flex: 1,
+  },
+  container: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+  },
+  backButton: {
+    padding: 5,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginLeft: 20,
+    color: '#333',
+  },
+  formContainer: {
+    paddingHorizontal: 30,
+    paddingTop: 30,
+  },
+  sectionTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    marginBottom: 10,
+    color: '#333',
+  },
+  instructions: {
+    fontSize: 16,
+    color: '#555',
+    marginBottom: 25,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#D3D3D3',
+    borderRadius: 8,
+    marginBottom: 15,
+    height: 50,
+    paddingHorizontal: 20,
+  },
+  inputIcon: {
+    marginRight: 10,
+  },
+  input: {
+    flex: 1,
+    height: 50,
+  },
+  errorText: {
+    color: 'red',
+    marginBottom: 10,
+    marginLeft: 20,
+  },
+  button: {
+    backgroundColor: '#00BFFF',
+    borderRadius: 8,
+    height: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 20,
+    marginBottom: 30,
+  },
+  buttonText: {
+    color: '#F8F8FF',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  resendContainer: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  timerText: {
+    fontSize: 16,
+    color: '#555',
+  },
+  resendText: {
+    fontSize: 16,
+    color: '#00BFFF',
+    fontWeight: 'bold',
+  },
+});
+
 // Export styles for different screens
-export { theme, globalStyles, loginStyles, signupStyles, HomeStyles, ChatBoxStyles };
+export { theme, globalStyles, loginStyles, signupStyles, HomeStyles, ChatBoxStyles, SettingsStyles, ChatPageStyles, ConfidantChatBoxStyles, ConfidantChatPageStyles, ForgotPasswordStyles};

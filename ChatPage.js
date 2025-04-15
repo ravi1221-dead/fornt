@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   View, 
   Text, 
-  StyleSheet, 
+  Stylesheet, 
   FlatList, 
   TouchableOpacity, 
   Image, 
@@ -20,11 +20,18 @@ import { Audio } from 'expo-av';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 // import { Platform } from 'react-native';
+import { theme, globalStyles, ChatPageStyles } from './GlobalStyles';
+import Constants from 'expo-constants';
 
 // Define your API base URL - use environment variables in production
-const API_BASE_URL = Platform.OS === 'android' 
-  ? 'http://10.0.2.2:5001/api'
-  : 'http://localhost:5001/api';
+// Define your API base URL
+const API_BASE_URL = Platform.OS === 'android'
+  ? Constants.isDevice
+    ? 'http://192.168.1.6:8080/api'  // Physical Android device
+    : 'http://10.0.2.2:8080/api'      // Android emulator
+  : Constants.isDevice
+    ? 'http://192.168.1.6:8080/api'   // Physical iOS device
+    : 'http://localhost:8080/api';    // iOS simulator
 
 // Create axios instance with default config
 const api = axios.create({
@@ -34,7 +41,6 @@ const api = axios.create({
     'Content-Type': 'application/json',
   }
 });
-
 // Add request interceptor for logging and auth
 api.interceptors.request.use(
   config => {
@@ -502,70 +508,119 @@ const ChatPage = () => {
     }
   };
   
-  // Start recording function
-  const startRecording = async () => {
-    const hasPermission = await getPermissions();
-    if (!hasPermission) return;
-    
-    try {
-      // Configure audio mode for recording
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
-        shouldDuckAndroid: true,
-        playThroughEarpieceAndroid: false,
-      });
-      
-      // Stop any playing audio
-      if (soundRef.current) {
-        await soundRef.current.unloadAsync();
-        setIsPlaying(false);
-        setCurrentlyPlayingId(null);
-      }
-      
-      // Create recording
-      const recording = new Audio.Recording();
-      await recording.prepareToRecordAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
-      await recording.startAsync();
-      
-      // Set recording state and start duration timer
-      setRecordingInstance(recording);
-      setIsRecording(true);
-      setRecordingDuration(0);
-      
-      // Start timer to track recording duration
-      timerRef.current = setInterval(() => {
-        setRecordingDuration(prev => prev + 1);
-      }, 1000);
-      
-    } catch (error) {
-      console.error('Error starting recording:', error);
-      Alert.alert('Recording Error', 'Failed to start recording');
-    }
-  };
+// Start recording function
+const startRecording = async () => {
+  // Don't start new recording if one is already in progress
+  if (isRecording || recordingInstance) return;
   
-  // Stop recording function
-  const stopRecording = async () => {
-    if (!recordingInstance) return;
+  const hasPermission = await getPermissions();
+  if (!hasPermission) return;
+  
+  try {
+    // Configure audio mode for recording
+    await Audio.setAudioModeAsync({
+      allowsRecordingIOS: true,
+      playsInSilentModeIOS: true,
+      shouldDuckAndroid: true,
+      playThroughEarpieceAndroid: false,
+    });
     
-    try {
-      // Clear duration timer
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
+    // Stop any playing audio
+    if (soundRef.current) {
+      await soundRef.current.unloadAsync();
+      soundRef.current = null;
+      setIsPlaying(false);
+      setCurrentlyPlayingId(null);
+    }
+    
+    // Clear any existing timer
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    
+    // Reset recording state
+    setRecordingDuration(0);
+    
+    // Create recording
+    const recording = new Audio.Recording();
+    await recording.prepareToRecordAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+    await recording.startAsync();
+    
+    // Set recording state and start duration timer
+    setRecordingInstance(recording);
+    setIsRecording(true);
+    
+    // Start timer to track recording duration
+    timerRef.current = setInterval(() => {
+      setRecordingDuration(prev => prev + 1);
+    }, 1000);
+    
+  } catch (error) {
+    console.error('Error starting recording:', error);
+    Alert.alert('Recording Error', 'Failed to start recording');
+    // Reset state in case of error
+    setIsRecording(false);
+    setRecordingDuration(0);
+    setRecordingInstance(null);
+  }
+};
+  
+// In ChatPage.js stopRecording function
+const stopRecording = async () => {
+  if (!recordingInstance || !isRecording) return; // Prevent multiple calls
+  
+  // Immediately set recording state to false to prevent multiple calls
+  setIsRecording(false);
+  
+  try {
+    // Clear duration timer
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null; // Make sure to null the reference
+    }
+    
+    // Capture the duration before stopping
+    const finalDuration = recordingDuration;
+    
+    // Skip if duration is 0 or very short (< 0.5 second)
+    if (finalDuration <= 0.5) {
+      console.log('Skipping too short recording');
+      setRecordingDuration(0);
+      setRecordingInstance(null);
+      return;
+    }
+    
+    // Stop recording
+    await recordingInstance.stopAndUnloadAsync();
+    
+    // Reset audio mode
+    await Audio.setAudioModeAsync({
+      allowsRecordingIOS: false,
+      playsInSilentModeIOS: true,
+    });
+    
+    // Get recording URI and add message
+    const uri = recordingInstance.getURI();
+    
+    // Only proceed if we have a valid URI and duration
+    if (uri && finalDuration > 0) {
+      const duration = formatDuration(finalDuration);
+      
+      // First check if a chat with this audio already exists
+      try {
+        const checkResponse = await api.get('/chats/check', {
+          params: { userId, audioUri: uri }
+        });
+        
+        if (checkResponse.data && checkResponse.data.exists) {
+          console.log(`Chat with audio ${uri} already exists, not creating duplicate`);
+          return;
+        }
+      } catch (error) {
+        console.log('Error checking for existing chat:', error);
+        // Continue with creation as this is just a precaution
       }
-      
-      // Stop recording
-      await recordingInstance.stopAndUnloadAsync();
-      
-      // Reset audio mode
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: false,
-        playsInSilentModeIOS: true,
-      });
-      
-      // Get recording URI and add message
-      const uri = recordingInstance.getURI();
-      const duration = formatDuration(recordingDuration);
       
       // Create unique identifier for the recording
       const timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
@@ -583,11 +638,6 @@ const ChatPage = () => {
       // Add message to the list
       setMessages(prevMessages => [...prevMessages, newMessage]);
       
-      // Reset recording state
-      setIsRecording(false);
-      setRecordingDuration(0);
-      setRecordingInstance(null);
-      
       // Handle the new recording (upload only, no automatic response)
       handleNewRecording(newMessage);
       
@@ -597,15 +647,19 @@ const ChatPage = () => {
           flatListRef.current.scrollToEnd({ animated: true });
         }, 100);
       }
-      
-    } catch (error) {
-      console.error('Error stopping recording:', error);
-      Alert.alert('Recording Error', 'Failed to save recording');
-      setIsRecording(false);
-      setRecordingDuration(0);
-      setRecordingInstance(null);
+    } else {
+      console.log('Invalid recording: ', { uri, duration: finalDuration });
     }
-  };
+    
+  } catch (error) {
+    console.error('Error stopping recording:', error);
+    Alert.alert('Recording Error', 'Failed to save recording');
+  } finally {
+    // Reset recording state
+    setRecordingDuration(0);
+    setRecordingInstance(null);
+  }
+};
   
   // Handle a new recording - only upload to backend, no automatic response
   const handleNewRecording = async (audioMessage) => {
@@ -685,19 +739,19 @@ const ChatPage = () => {
       // Audio message
       return (
         <View style={[
-          styles.messageContainer,
-          isUserMessage ? styles.userMessageContainer : styles.otherMessageContainer
+          ChatPageStyles.messageContainer,
+          isUserMessage ? ChatPageStyles.userMessageContainer : ChatPageStyles.otherMessageContainer
         ]}>
           {!isUserMessage && (
-            <Image source={item.profilePic || require('/Users/ravis/SayItHere/assets/mic.png')} style={styles.chatAvatar} />
+            <Image source={item.profilePic || require('/Users/ravis/SayItHere/assets/mic.png')} style={ChatPageStyles.chatAvatar} />
           )}
           
           <View style={[
-            styles.audioMessageBubble,
-            isUserMessage ? styles.userBubble : styles.otherBubble
+            ChatPageStyles.audioMessageBubble,
+            isUserMessage ? ChatPageStyles.userBubble : ChatPageStyles.otherBubble
           ]}>
             <TouchableOpacity 
-              style={styles.audioPlayer}
+              style={ChatPageStyles.audioPlayer}
               onPress={() => currentlyPlayingId === item.id ? stopAudio() : playAudio(item.audioUri, item.id)}
             >
               <FontAwesome5 
@@ -705,13 +759,13 @@ const ChatPage = () => {
                 size={18} 
                 color={isUserMessage ? "#fff" : "#333"} 
               />
-              <View style={styles.audioWaveform}>
+              <View style={ChatPageStyles.audioWaveform}>
                 {/* Simplified waveform visualization */}
                 {Array.from({ length: 10 }).map((_, i) => (
                   <View 
                     key={i} 
                     style={[
-                      styles.waveformBar,
+                      ChatPageStyles.waveformBar,
                       { 
                         height: 5 + Math.random() * 15,
                         backgroundColor: isUserMessage ? "#fff" : "#333"
@@ -720,11 +774,11 @@ const ChatPage = () => {
                   />
                 ))}
               </View>
-              <Text style={[styles.audioDuration, isUserMessage ? styles.userText : styles.otherText]}>
+              <Text style={[ChatPageStyles.audioDuration, isUserMessage ? ChatPageStyles.userText : ChatPageStyles.otherText]}>
                 {item.audioDuration}
               </Text>
             </TouchableOpacity>
-            <Text style={[styles.messageTime, isUserMessage ? styles.userText : styles.otherText]}>
+            <Text style={[ChatPageStyles.messageTime, isUserMessage ? ChatPageStyles.userText : ChatPageStyles.otherText]}>
               {item.timestamp}
             </Text>
           </View>
@@ -734,21 +788,21 @@ const ChatPage = () => {
       // Text message
       return (
         <View style={[
-          styles.messageContainer,
-          isUserMessage ? styles.userMessageContainer : styles.otherMessageContainer
+          ChatPageStyles.messageContainer,
+          isUserMessage ? ChatPageStyles.userMessageContainer : ChatPageStyles.otherMessageContainer
         ]}>
           {!isUserMessage && (
-            <Image source={item.profilePic || require('/Users/ravis/SayItHere/assets/mic.png')} style={styles.chatAvatar} />
+            <Image source={item.profilePic || require('/Users/ravis/SayItHere/assets/mic.png')} style={ChatPageStyles.chatAvatar} />
           )}
           
           <View style={[
-            styles.messageBubble,
-            isUserMessage ? styles.userBubble : styles.otherBubble
+            ChatPageStyles.messageBubble,
+            isUserMessage ? ChatPageStyles.userBubble : ChatPageStyles.otherBubble
           ]}>
-            <Text style={[styles.messageText, isUserMessage ? styles.userText : styles.otherText]}>
+            <Text style={[ChatPageStyles.messageText, isUserMessage ? ChatPageStyles.userText : ChatPageStyles.otherText]}>
               {item.text}
             </Text>
-            <Text style={[styles.messageTime, isUserMessage ? styles.userText : styles.otherText]}>
+            <Text style={[ChatPageStyles.messageTime, isUserMessage ? ChatPageStyles.userText : ChatPageStyles.otherText]}>
               {item.timestamp}
             </Text>
           </View>
@@ -759,24 +813,24 @@ const ChatPage = () => {
   
   if (isLoading) {
     return (
-      <View style={styles.loadingContainer}>
+      <View style={ChatPageStyles.loadingContainer}>
         <ActivityIndicator size="large" color="#ADD8E6" />
-        <Text style={styles.loadingText}>Loading chat...</Text>
+        <Text style={ChatPageStyles.loadingText}>Loading chat...</Text>
       </View>
     );
   }
   
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={ChatPageStyles.container}>
       {/* Chat header */}
       <LinearGradient
         colors={['#ADD8E6', '#E6E6FA']}
-        style={styles.header}
+        style={ChatPageStyles.header}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
         <TouchableOpacity 
-          style={styles.backButton}
+          style={ChatPageStyles.backButton}
           onPress={() => navigation.goBack()}
         >
           <Ionicons name="arrow-back" size={24} color="#333" />
@@ -784,12 +838,12 @@ const ChatPage = () => {
         
         <Image 
           source={require('/Users/ravis/SayItHere/assets/mic.png')}
-          style={styles.headerAvatar}
+          style={ChatPageStyles.headerAvatar}
         />
         
-        <View style={styles.headerInfo}>
-          <Text style={styles.headerTitle}>{chatName}</Text>
-          <Text style={styles.headerSubtitle}>
+        <View style={ChatPageStyles.headerInfo}>
+          <Text style={ChatPageStyles.headerTitle}>{chatName}</Text>
+          <Text style={ChatPageStyles.headerSubtitle}>
             {isRecording 
               ? `Recording... ${formatDuration(recordingDuration)}` 
               : isUploadingAudio
@@ -803,9 +857,9 @@ const ChatPage = () => {
       
       {/* Network error banner */}
       {networkError && (
-        <View style={styles.errorBanner}>
+        <View style={ChatPageStyles.errorBanner}>
           <Ionicons name="cloud-offline" size={16} color="#fff" />
-          <Text style={styles.errorText}>
+          <Text style={ChatPageStyles.errorText}>
             Working offline. Changes will sync when connection is restored.
           </Text>
         </View>
@@ -814,7 +868,7 @@ const ChatPage = () => {
       {/* Message list */}
       <LinearGradient
         colors={['#E6E6FA', '#FFFFF0', '#FFB6C1']}
-        style={styles.chatContainer}
+        style={ChatPageStyles.chatContainer}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
       >
@@ -823,12 +877,12 @@ const ChatPage = () => {
           data={messages}
           renderItem={renderMessageItem}
           keyExtractor={item => item.id}
-          contentContainerStyle={styles.messageList}
+          contentContainerStyle={ChatPageStyles.messageList}
           inverted={false}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            <View style={styles.emptyChatContainer}>
-              <Text style={styles.emptyChatText}>
+            <View style={ChatPageStyles.emptyChatContainer}>
+              <Text style={ChatPageStyles.emptyChatText}>
                 Start a conversation by typing or recording a message
               </Text>
             </View>
@@ -842,9 +896,9 @@ const ChatPage = () => {
       </LinearGradient>
       
       {/* Message input container */}
-      <View style={styles.inputContainer}>
+      <View style={ChatPageStyles.inputContainer}>
         <TextInput
-          style={styles.textInput}
+          style={ChatPageStyles.textInput}
           placeholder="Type a message..."
           value={textMessage}
           onChangeText={setTextMessage}
@@ -859,8 +913,8 @@ const ChatPage = () => {
         {textMessage.trim() ? (
           <TouchableOpacity 
             style={[
-              styles.sendButton,
-              isSendingText && styles.disabledButton
+              ChatPageStyles.sendButton,
+              isSendingText && ChatPageStyles.disabledButton
             ]}
             onPress={sendTextMessage}
             disabled={isSendingText || !textMessage.trim()}
@@ -874,8 +928,8 @@ const ChatPage = () => {
         ) : (
           <TouchableOpacity 
             style={[
-              styles.micButtonSmall,
-              (isRecording || isUploadingAudio) && styles.disabledButton
+              ChatPageStyles.micButtonSmall,
+              (isRecording || isUploadingAudio) && ChatPageStyles.disabledButton
             ]}
             onPress={startRecording}
             disabled={isRecording || isUploadingAudio}
@@ -887,283 +941,32 @@ const ChatPage = () => {
       
       {/* Recording overlay */}
       {isRecording && (
-        <View style={styles.recordingOverlay}>
-          <View style={styles.recordingContainer}>
-            <Text style={styles.recordingText}>
+        <View style={ChatPageStyles.recordingOverlay}>
+          <View style={ChatPageStyles.recordingContainer}>
+            <Text style={ChatPageStyles.recordingText}>
               Recording... {formatDuration(recordingDuration)}
             </Text>
             <TouchableOpacity 
-              style={styles.stopRecordingButton}
+              style={ChatPageStyles.stopRecordingButton}
               onPress={stopRecording}
             >
               <Ionicons name="stop-circle" size={48} color="#FF0000" />
             </TouchableOpacity>
-            <Text style={styles.recordingHint}>Tap to stop recording</Text>
+            <Text style={ChatPageStyles.recordingHint}>Tap to stop recording</Text>
           </View>
         </View>
       )}
       
       {/* Audio processing overlay */}
       {isUploadingAudio && (
-        <View style={styles.processingOverlay}>
-          <View style={styles.processingContainer}>
+        <View style={ChatPageStyles.processingOverlay}>
+          <View style={ChatPageStyles.processingContainer}>
             <ActivityIndicator size="large" color="#ADD8E6" />
-            <Text style={styles.processingText}>Processing audio...</Text>
+            <Text style={ChatPageStyles.processingText}>Processing audio...</Text>
           </View>
         </View>
       )}
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f5f5f5',
-  },
-  loadingText: {
-    marginTop: 10,
-    fontSize: 16,
-    color: '#555',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-  },
-  backButton: {
-    padding: 5,
-  },
-  headerAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    marginLeft: 5,
-  },
-  headerInfo: {
-    marginLeft: 10,
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#666',
-  },
-  errorBanner: {
-    backgroundColor: '#FF6B6B',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 15,
-  },
-  errorText: {
-    color: '#fff',
-    fontSize: 14,
-    marginLeft: 5,
-  },
-  chatContainer: {
-    flex: 1,
-  },
-  messageList: {
-    paddingVertical: 15,
-    paddingHorizontal: 10,
-  },
-  emptyChatContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingTop: 100,
-  },
-  emptyChatText: {
-    color: '#888',
-    fontSize: 16,
-    textAlign: 'center',
-    maxWidth: '80%',
-  },
-  messageContainer: {
-    flexDirection: 'row',
-    marginVertical: 5,
-    maxWidth: '90%',
-  },
-  userMessageContainer: {
-    alignSelf: 'flex-end',
-    marginLeft: 50,
-  },
-  otherMessageContainer: {
-    alignSelf: 'flex-start',
-    marginRight: 50,
-  },
-  chatAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    marginRight: 5,
-  },
-  messageBubble: {
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    maxWidth: '100%',
-  },
-  audioMessageBubble: {
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    maxWidth: '100%',
-  },
-  userBubble: {
-    backgroundColor: '#0084FF',
-  },
-  otherBubble: {
-    backgroundColor: '#E4E6EB',
-  },
-  messageText: {
-    fontSize: 16,
-    marginBottom: 2,
-  },
-  userText: {
-    color: '#fff',
-  },
-  otherText: {
-    color: '#333',
-  },
-  messageTime: {
-    fontSize: 12,
-    color: '#999',
-  },
-  audioPlayer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 5,
-  },
-  audioWaveform: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 10,
-    height: 20,
-  },
-  waveformBar: {
-    width: 3,
-    marginHorizontal: 2,
-    borderRadius: 3,
-  },
-  audioDuration: {
-    fontSize: 14,
-    marginLeft: 5,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    backgroundColor: '#fff',
-    borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
-  },
-  textInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    borderRadius: 20,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    maxHeight: 100,
-    fontSize: 16,
-    backgroundColor: '#f8f8f8',
-  },
-  sendButton: {
-    backgroundColor: '#0084FF',
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 8,
-  },
-  micButtonSmall: {
-    backgroundColor: '#0084FF',
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 8,
-  },
-  disabledButton: {
-    opacity: 0.5,
-  },
-  recordingOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 1000,
-  },
-  recordingContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    width: '80%',
-    alignItems: 'center',
-  },
-  recordingText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    color: '#333',
-  },
-  stopRecordingButton: {
-    marginVertical: 10,
-  },
-  recordingHint: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 10,
-  },
-  processingOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 1000,
-  },
-  processingContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
-    alignItems: 'center',
-  },
-  processingText: {
-    fontSize: 16,
-    marginTop: 10,
-    color: '#333',
-  }
-});
 export default ChatPage;

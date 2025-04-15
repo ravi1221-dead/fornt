@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, SafeAreaView, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, SafeAreaView, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useFonts, Knewave_400Regular } from "@expo-google-fonts/knewave";
@@ -8,9 +8,84 @@ import AppLoading from 'expo-app-loading';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { theme, globalStyles, loginStyles } from './GlobalStyles'; // Import the centralized styles
+import Constants from 'expo-constants';
+
+// Logger utility for consistent and informative logging
+const Logger = {
+  info: (component, message, data) => {
+    const timestamp = new Date().toISOString();
+    const prefix = `[${timestamp}][${component}] 🔵 INFO:`;
+    
+    if (data) {
+      console.log(`${prefix} ${message}`, data);
+    } else {
+      console.log(`${prefix} ${message}`);
+    }
+  },
+  
+  warn: (component, message, data) => {
+    const timestamp = new Date().toISOString();
+    const prefix = `[${timestamp}][${component}] 🟠 WARNING:`;
+    
+    if (data) {
+      console.warn(`${prefix} ${message}`, data);
+    } else {
+      console.warn(`${prefix} ${message}`);
+    }
+  },
+  
+  error: (component, message, error) => {
+    const timestamp = new Date().toISOString();
+    const prefix = `[${timestamp}][${component}] 🔴 ERROR:`;
+    
+    if (error && error.response) {
+      console.error(`${prefix} ${message} - Status: ${error.response.status}`);
+      console.error(`Response data:`, error.response.data);
+    } else if (error) {
+      console.error(`${prefix} ${message}`, error);
+    } else {
+      console.error(`${prefix} ${message}`);
+    }
+  },
+  
+  debug: (component, message, data) => {
+    const timestamp = new Date().toISOString();
+    const prefix = `[${timestamp}][${component}] 🟢 DEBUG:`;
+    
+    if (data) {
+      console.log(`${prefix} ${message}`, data);
+    } else {
+      console.log(`${prefix} ${message}`);
+    }
+  },
+  
+  api: (method, url, data, status) => {
+    const timestamp = new Date().toISOString();
+    const prefix = `[${timestamp}][API] 🌐 ${method}:`;
+    
+    console.log(`${prefix} ${url} - Status: ${status || 'pending'}`);
+    if (data) {
+      console.log(`Request/Response data:`, data);
+    }
+  }
+};
+
+// Define your API base URL based on platform
+const BASE_URL = Platform.select({
+  android: Constants.isDevice 
+    ? 'http://192.168.1.6:8080'  // Physical Android device
+    : 'http://10.0.2.2:8080',    // Android emulator
+  ios: Constants.isDevice
+    ? 'http://192.168.1.6:8080'  // Physical iOS device
+    : 'http://localhost:8080',   // iOS simulator
+  web: 'http://localhost:8080',
+  default: 'http://127.0.0.1:8080'
+});
+
+Logger.info('CONFIG', `API Base URL configured as: ${BASE_URL} for ${Platform.OS} (${Constants.isDevice ? 'physical device' : 'emulator/simulator'})`);
 
 const LoginScreen = ({ navigation }) => {
+  const COMPONENT = 'LoginScreen';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({
@@ -18,158 +93,369 @@ const LoginScreen = ({ navigation }) => {
     password: ''
   });
 
+  // Component mount logging
+  React.useEffect(() => {
+    Logger.info(COMPONENT, 'Component mounted');
+    return () => {
+      Logger.info(COMPONENT, 'Component unmounting');
+    };
+  }, []);
+
   let [fontsLoaded] = useFonts({
     Knewave_400Regular,
     KolkerBrush_400Regular
   });
 
   if (!fontsLoaded) {
+    Logger.debug(COMPONENT, 'Fonts not loaded yet, showing AppLoading');
     return <AppLoading />;
   }
 
   const handleLogin = async () => {
+    Logger.info(COMPONENT, 'Login attempt initiated', { email });
     setErrors({ email: '', password: '' });
     const newErrors = {};
-
+ 
     if (!email) {
       newErrors.email = 'Email is required';
+      Logger.warn(COMPONENT, 'Email validation failed: empty field');
     } else if (!/\S+@\S+\.\S+/.test(email)) {
       newErrors.email = 'Enter a valid email';
+      Logger.warn(COMPONENT, 'Email validation failed: invalid format', { email });
     }
-
+ 
     if (!password) {
       newErrors.password = 'Password is required';
+      Logger.warn(COMPONENT, 'Password validation failed: empty field');
     }
-
+ 
     if (Object.keys(newErrors).length > 0) {
+      Logger.warn(COMPONENT, 'Form validation failed', newErrors);
       setErrors(newErrors);
       return;
     }
-    const apiUrl = Platform.OS === 'ios' 
-    ? 'http://localhost:8080' 
-    : 'http://10.0.2.2:8080'; // For Android emulator
-    
+   
     try {
-      const response = await axios.post(`${apiUrl}/api/login`, { email, password });
-    
-      // The backend returns { message, user: { email, role }, redirect }
-      if (response.data.message === "Login successful!") {
-        const { email, role } = response.data.user;
+      Logger.info(COMPONENT, 'Form validation passed, attempting API login');
+      const url = `${BASE_URL}/login`;
+      const data = { email, password };
+      
+      Logger.api('POST', url, { email, password: '******' });
+      
+      const response = await axios.post(url, data, {
+        timeout: 5000,
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+
+      Logger.api('POST', url, { success: response.data.success }, response.status);
+ 
+      if (response.data.success) {
+        const { id, username, email, userType } = response.data.user;
+        Logger.info(COMPONENT, 'Login successful', { 
+          userId: id, 
+          username, 
+          email,
+          userType 
+        });
         
         // Store user data in AsyncStorage
-        const userData = { email, role };
-        await AsyncStorage.setItem('userData', JSON.stringify(userData));
-        console.log("Login response:", response.data);
+        const userData = { 
+          id,
+          username, 
+          email,
+          userType,
+          profileImage: response.data.profileImage || null 
+        };
         
-        // Navigate based on response
-        navigation.navigate('Home');
+        Logger.debug(COMPONENT, 'Saving user data to AsyncStorage');
+        await AsyncStorage.setItem('userData', JSON.stringify(userData));
+        Logger.debug(COMPONENT, 'User data saved successfully');
+ 
+        // Navigate based on userType
+        if (userType === 'confidant') {
+          Logger.info(COMPONENT, 'Navigating to ConfidantChatBox (confidant user)');
+          navigation.navigate('ConfidantChatBox');
+        } else {
+          // Default route for opinion seeker
+          Logger.info(COMPONENT, 'Navigating to Home (opinion seeker)', { userId: id });
+          navigation.navigate('Home', { userId: id });
+        }
       }
-    } 
-    catch (error) {
+    } catch (error) {
       if (error.response) {
         if (error.response.status === 401) {
+          Logger.error(COMPONENT, 'Login failed: Invalid credentials', error);
           Alert.alert("Login Failed", "Invalid email or password. Please try again.");
         } else if (error.response.status === 404) {
+          Logger.error(COMPONENT, 'Login failed: Email not registered', error);
           Alert.alert("Login Failed", "Email not registered. Please sign up first.");
         } else {
+          Logger.error(COMPONENT, 'Login failed: Unexpected server error', error);
           Alert.alert("Error", "An unexpected error occurred. Please try again.");
         }
       } else if (error.request) {
+        Logger.error(COMPONENT, 'Login failed: Network error', error);
         Alert.alert("Network Error", "Unable to connect to the server. Please check your internet connection.");
       } else {
-        console.error('Error', error.message);
+        Logger.error(COMPONENT, 'Login failed: Unexpected error', error);
         Alert.alert("Error", "An unexpected error occurred. Please try again.");
       }
     }
   };
 
-  return (
-    <LinearGradient
-      colors={theme.gradients.main}
-      style={globalStyles.gradientContainer}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-    >
-      <SafeAreaView style={globalStyles.container}>
-        {/* Header */}
-        <View style={loginStyles.header}>
-          <Text style={loginStyles.title}>Say  It  Here!</Text>
-          <View style={loginStyles.illustrationContainer}>
-            <Image 
-              source={require('./assets/image.png')} 
-              style={loginStyles.illustration} 
-              resizeMode="contain"
-            />
-          </View>
-        </View>
+  const testServerConnection = async () => {
+    Logger.info(COMPONENT, 'Testing server connection');
+    try {
+      const url = `${BASE_URL}/api/health-check`;
+      Logger.api('GET', url);
+      
+      const response = await axios.get(url);
+      Logger.api('GET', url, response.data, response.status);
+      
+      Logger.info(COMPONENT, 'Server connection successful', response.data);
+      Alert.alert("Connection Successful", "Server is reachable!");
+    } catch (error) {
+      Logger.error(COMPONENT, 'Server connection failed', error);
+      Alert.alert("Connection Failed", "Could not reach the server");
+    }
+  };
 
-        {/* Login Form */}
-        <View style={loginStyles.formContainer}>
-          <View style={[
-            loginStyles.inputContainer, 
-            errors.email && loginStyles.inputError
-          ]}>
-            <Icon name="person" size={20} color={theme.colors.lightText} style={loginStyles.inputIcon} />
-            <TextInput
-              style={loginStyles.input}
-              placeholder='Email'
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize='none'
-              keyboardType="email-address"
-            />
-          </View>
-          {errors.email && <Text style={loginStyles.errorText}>{errors.email}</Text>}
-          
-          <View style={[
-            loginStyles.inputContainer, 
-            errors.password && loginStyles.inputError
-          ]}>
-            <Icon name="lock" size={20} color={theme.colors.lightText} style={loginStyles.inputIcon} />
-            <TextInput
-              style={loginStyles.input}
-              placeholder='Password'
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
-          </View>
-          {errors.password && <Text style={loginStyles.errorText}>{errors.password}</Text>}
-          
-          <TouchableOpacity>
-            <Text style={loginStyles.forgotPassword}>Forgot Password?</Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity 
-            style={loginStyles.loginButton} 
-            onPress={handleLogin}
-          >
-            <Text style={loginStyles.loginButtonText}>Login</Text>
-          </TouchableOpacity>
-          
-          <View style={loginStyles.orContainer}>
-            <Text style={loginStyles.orText}>or Login</Text>
-            <Text style={loginStyles.usingText}>Using</Text>
-            <View style={loginStyles.socialContainer}>
-              <TouchableOpacity style={loginStyles.socialButton}>
-                <Image 
-                  source={require('./assets/Google-icon.png')} 
-                  style={loginStyles.socialIcon} 
-                />
-              </TouchableOpacity>
-            </View>
-          </View>
-          
-          <View style={loginStyles.signupContainer}>
-            <Text style={loginStyles.noAccountText}>Don't Have An Account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('SignUp')}>
-              <Text style={loginStyles.signupText}>Sign Up</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </SafeAreaView>
-    </LinearGradient>
-  );
-};
-
-export default LoginScreen;
+  // Handle Forgot Password action
+  const handleForgotPassword = () => {
+    Logger.info(COMPONENT, 'Forgot password requested', { email });
+    
+    // Validate email first
+    if (!email) {
+      Logger.warn(COMPONENT, 'Forgot password validation failed: empty email');
+      setErrors({
+        ...errors,
+        email: 'Please enter your email before requesting password reset'
+      });
+      return;
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      Logger.warn(COMPONENT, 'Forgot password validation failed: invalid email format', { email });
+      setErrors({
+        ...errors,
+        email: 'Enter a valid email'
+      });
+      return;
+    }
+    
+    // Clear any existing error for email
+    setErrors({
+      ...errors,
+      email: ''
+    });
+    
+    // Navigate to the ForgotPassword screen and pass the email
+    Logger.info(COMPONENT, 'Navigating to ForgotPassword screen', { email });
+    navigation.navigate('ForgotPassword', { email });
+  };
+ 
+   return (
+     <LinearGradient
+       colors={[ '#DA70D6','#ADD8E6','#FFFACD','#F8F8FF','#F8F8FF','#FFFACD','#ADD8E6','#DA70D6' ]}
+       style={styles.gradientContainer}
+       start={{ x: 0, y: 0 }}
+       end={{ x: 1, y: 1 }}
+     >
+       <SafeAreaView style={styles.container}>
+         {/* Header */}
+         <View style={styles.header}>
+           <Text style={styles.title}>Say  It  Here!</Text>
+           <View style={styles.illustrationContainer}>
+             <Image 
+               source={require('./assets/image.png')} 
+               style={styles.illustration} 
+               resizeMode="contain"
+             />
+           </View>
+         </View>
+ 
+         {/* Login Form */}
+         <View style={styles.formContainer}>
+           <View style={[
+             styles.inputContainer, 
+             errors.email && { borderColor: 'red', borderWidth: 2 }
+           ]}>
+             <Icon name="person" size={20} color="#888" style={styles.inputIcon} />
+             <TextInput
+               style={styles.input}
+               placeholder='Email'
+               value={email}
+               onChangeText={setEmail}
+               autoCapitalize='none'
+               keyboardType="email-address"
+             />
+           </View>
+           {errors.email && <Text style={{color: 'red', marginBottom: 10, marginLeft: 20}}>{errors.email}</Text>}
+ 
+           <View style={[
+             styles.inputContainer, 
+             errors.password && { borderColor: 'red', borderWidth: 2 }
+           ]}>
+             <Icon name="lock" size={20} color="#888" style={styles.inputIcon} />
+             <TextInput
+               style={styles.input}
+               placeholder='Password'
+               value={password}
+               onChangeText={setPassword}
+               secureTextEntry
+             />
+           </View>
+           {errors.password && <Text style={{color: 'red', marginBottom: 10, marginLeft: 20}}>{errors.password}</Text>}
+ 
+           
+           <TouchableOpacity onPress={handleForgotPassword}>
+             <Text style={styles.forgotPassword}>Forgot Password?</Text>
+           </TouchableOpacity>
+ 
+           <TouchableOpacity 
+             style={styles.loginButton} 
+             onPress={handleLogin}
+           >
+             <Text style={styles.loginButtonText}>Login</Text>
+           </TouchableOpacity>
+ 
+           <View style={styles.orContainer}>
+             <Text style={styles.orText}>or Login</Text>
+             <Text style={styles.usingText}>Using</Text>
+             <View style={styles.socialContainer}>
+               <TouchableOpacity style={styles.socialButton}>
+                 <Image 
+                   source={require('./assets/Google-icon.png')} 
+                   style={styles.socialIcon} 
+                 />
+               </TouchableOpacity>
+             </View>
+           </View>
+ 
+           <View style={styles.signupContainer}>
+             <Text style={styles.noAccountText}>Don't Have An Account? </Text>
+             <TouchableOpacity onPress={() => navigation.navigate('SignUp')}>
+               <Text style={styles.signupText}>Sign Up</Text>
+             </TouchableOpacity>
+           </View>
+         </View>
+       </SafeAreaView>
+     </LinearGradient>
+   );
+ };
+ 
+ const styles = StyleSheet.create({
+   gradientContainer: {
+     flex: 1,
+   },
+   container: {
+     flex: 1,
+     backgroundColor: 'transparent', 
+   },
+   header: {
+     paddingTop: 20,
+     paddingBottom: 0,
+   },
+   title: {
+     fontSize: 70,
+     fontWeight: 'bold',
+     fontFamily: 'KolkerBrush_400Regular',
+     paddingLeft: 30,
+     paddingTop: 10,
+     color: '#041E42',
+   },
+   illustrationContainer: {
+     backgroundColor: '#fbe7e7',
+     borderRadius: 20,
+     marginHorizontal: 60,
+     marginVertical: 15,
+     padding: 15,
+     alignItems: 'center',
+   },
+   illustration: {
+     width: 350,
+     height: 100,
+   },
+   formContainer: {
+     paddingHorizontal: 40,
+     paddingTop: 60,
+   },
+   inputContainer: {
+     flexDirection: 'row',
+     alignItems: 'center',
+     backgroundColor: '#D3D3D3',
+     borderRadius: 8,
+     marginBottom: 15,
+     height: 50,
+     paddingHorizontal: 20,
+   },
+   inputIcon: {
+     marginRight: 10,
+   },
+   input: {
+     flex: 1,
+     height: 50,
+   },
+   forgotPassword: {
+     textAlign: 'right',
+     color: '#333',
+     marginBottom: 20,
+     textDecorationLine: 'underline',
+   },
+   loginButton: {
+     backgroundColor: '#00BFFF',
+     borderRadius: 8,
+     height: 40,
+     width: '40%',
+     alignSelf: 'center',
+     justifyContent: 'center',
+     alignItems: 'center',
+     marginBottom: 35,
+   },
+   loginButtonText: {
+     color: '#F8F8FF',
+     fontSize: 26,
+     fontWeight: 'bold',
+   },
+   orContainer: {
+     flexDirection: 'row',
+     alignItems: 'center',
+     justifyContent: 'center',
+   },
+   orText: {
+     fontSize: 18,
+     fontWeight: 'regular',
+     marginRight: 10,
+     color: '#333',
+   },
+   usingText: {
+     fontSize: 26,
+     marginRight: 10,
+     color: '#333',
+   },
+   socialContainer: {
+     flexDirection: 'row',
+   },
+   socialButton: {
+     marginHorizontal: 5,
+   },
+   socialIcon: {
+     width: 24,
+     height: 24,
+   },
+   signupContainer: {
+     flexDirection: 'row',
+     justifyContent: 'center',
+     marginTop: 15,
+   },
+   noAccountText: {
+     fontSize: 16,
+     color: '#333',
+   },
+   signupText: {
+     fontSize: 16,
+     color: '#d8366f',
+     fontWeight: 'bold',
+   },
+});
+export default LoginScreen

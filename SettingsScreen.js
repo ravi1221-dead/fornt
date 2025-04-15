@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView } from 'react-native';
+import { View, Text, Image, TouchableOpacity, SafeAreaView, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
@@ -9,6 +9,7 @@ import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
 import * as ImagePicker from 'expo-image-picker';
 import AppLoading from 'expo-app-loading';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { theme, globalStyles, SettingsStyles } from './GlobalStyles';
 
 const SettingsScreen = ({ navigation, route }) => {
   // Load custom fonts
@@ -80,131 +81,131 @@ const SettingsScreen = ({ navigation, route }) => {
 
   return (
     <LinearGradient
-      colors={['#FFB6C1', '#ADD8E6', '#F8F8FF', '#F8F8FF', '#ADD8E6', '#FFB6C1']}
-      style={styles.gradientContainer}
+      colors={theme.gradients.main}
+      style={SettingsStyles.gradientContainer}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={SettingsStyles.container}>
         {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <View style={SettingsStyles.header}>
+          <TouchableOpacity style={SettingsStyles.backButton} onPress={() => navigation.goBack()}>
             <Icon name="arrow-back" size={24} color="#333" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Settings</Text>
+          <Text style={SettingsStyles.headerTitle}>Settings</Text>
         </View>
 
-        <ScrollView style={styles.contentContainer}>
+        <ScrollView style={SettingsStyles.contentContainer}>
           {/* Profile Section */}
-          <View style={styles.profileSection}>
-            <TouchableOpacity style={styles.profileImageContainer} onPress={pickImage}>
+          <View style={SettingsStyles.profileSection}>
+            <TouchableOpacity style={SettingsStyles.profileImageContainer} onPress={pickImage}>
               {profileImage ? (
                 <Image 
                   source={{ uri: profileImage }} 
-                  style={styles.profileImage} 
+                  style={SettingsStyles.profileImage} 
                 />
               ) : (
-                <View style={styles.profileImagePlaceholder}>
+                <View style={SettingsStyles.profileImagePlaceholder}>
                   <Icon name="person" size={50} color="#ccc" />
                 </View>
               )}
-              <TouchableOpacity style={styles.editButton} onPress={pickImage}>
+              <TouchableOpacity style={SettingsStyles.editButton} onPress={pickImage}>
                 <Icon name="edit" size={16} color="#FFF" />
               </TouchableOpacity>
             </TouchableOpacity>
-            <Text style={styles.userName}>{username || 'User'}</Text>
-            <Text style={styles.userEmail}>{email || 'user@example.com'}</Text>
+            <Text style={SettingsStyles.userName}>{username || 'User'}</Text>
+            <Text style={SettingsStyles.userEmail}>{email || 'user@example.com'}</Text>
           </View>
 
           {/* Options Section */}
-          <View style={styles.optionsSection}>
-            <TouchableOpacity style={styles.optionItem}>
-              <View style={styles.optionIconContainer}>
+          <View style={SettingsStyles.optionsSection}>
+            <TouchableOpacity style={SettingsStyles.optionItem}>
+              <View style={SettingsStyles.optionIconContainer}>
                 <Icon name="person" size={24} color="#333" />
               </View>
-              <View style={styles.optionTextContainer}>
-                <Text style={styles.optionTitle}>Profile</Text>
-                <Text style={styles.optionDescription}>Edit your personal information</Text>
+              <View style={SettingsStyles.optionTextContainer}>
+                <Text style={SettingsStyles.optionTitle}>Profile</Text>
+                <Text style={SettingsStyles.optionDescription}>Edit your personal information</Text>
               </View>
               <Icon name="chevron-right" size={24} color="#888" />
             </TouchableOpacity>
 
-            <View style={styles.separator} />
+            <View style={SettingsStyles.separator} />
             
-            <TouchableOpacity style={styles.optionItem}>
-              <View style={styles.optionIconContainer}>
+            <TouchableOpacity style={SettingsStyles.optionItem}>
+              <View style={SettingsStyles.optionIconContainer}>
                 <Icon name="info" size={24} color="#333" />
               </View>
-              <View style={styles.optionTextContainer}>
-                <Text style={styles.optionTitle}>About Us</Text>
-                <Text style={styles.optionDescription}>Learn more about our app</Text>
+              <View style={SettingsStyles.optionTextContainer}>
+                <Text style={SettingsStyles.optionTitle}>About Us</Text>
+                <Text style={SettingsStyles.optionDescription}>Learn more about our app</Text>
               </View>
               <Icon name="chevron-right" size={24} color="#888" />
             </TouchableOpacity>
             
-            <View style={styles.separator} />
+            <View style={SettingsStyles.separator} />
 
-            <TouchableOpacity style={styles.optionItem}>
-              <View style={styles.optionIconContainer}>
+            <TouchableOpacity style={SettingsStyles.optionItem}>
+              <View style={SettingsStyles.optionIconContainer}>
                 <Icon name="notifications" size={24} color="#333" />
               </View>
-              <View style={styles.optionTextContainer}>
-                <Text style={styles.optionTitle}>Notifications</Text>
-                <Text style={styles.optionDescription}>Manage notification settings</Text>
+              <View style={SettingsStyles.optionTextContainer}>
+                <Text style={SettingsStyles.optionTitle}>Notifications</Text>
+                <Text style={SettingsStyles.optionDescription}>Manage notification settings</Text>
               </View>
               <Icon name="chevron-right" size={24} color="#888" />
             </TouchableOpacity>
 
-            <View style={styles.separator} />
+            <View style={SettingsStyles.separator} />
 
-            <TouchableOpacity style={styles.optionItem}>
-              <View style={styles.optionIconContainer}>
+            <TouchableOpacity style={SettingsStyles.optionItem}>
+              <View style={SettingsStyles.optionIconContainer}>
                 <Icon name="security" size={24} color="#333" />
               </View>
-              <View style={styles.optionTextContainer}>
-                <Text style={styles.optionTitle}>Privacy & Security</Text>
-                <Text style={styles.optionDescription}>Manage your privacy settings</Text>
+              <View style={SettingsStyles.optionTextContainer}>
+                <Text style={SettingsStyles.optionTitle}>Privacy & Security</Text>
+                <Text style={SettingsStyles.optionDescription}>Manage your privacy settings</Text>
               </View>
               <Icon name="chevron-right" size={24} color="#888" />
             </TouchableOpacity>
             
-            <View style={styles.separator} />
+            <View style={SettingsStyles.separator} />
 
             <TouchableOpacity 
-              style={[styles.optionItem, styles.logoutOption]}
+              style={[SettingsStyles.optionItem, SettingsStyles.logoutOption]}
               onPress={handleLogout}
             >
-              <View style={[styles.optionIconContainer, styles.logoutIcon]}>
+              <View style={[SettingsStyles.optionIconContainer, SettingsStyles.logoutIcon]}>
                 <Icon name="logout" size={24} color="#d8366f" />
               </View>
-              <View style={styles.optionTextContainer}>
-                <Text style={[styles.optionTitle, styles.logoutText]}>Logout</Text>
+              <View style={SettingsStyles.optionTextContainer}>
+                <Text style={[SettingsStyles.optionTitle, SettingsStyles.logoutText]}>Logout</Text>
               </View>
             </TouchableOpacity>
           </View>
         </ScrollView>
         
         {/* Navbar */}
-        <View style={styles.navbar}>
+        <View style={SettingsStyles.navbar}>
           <TouchableOpacity 
-            style={styles.navButton} 
+            style={SettingsStyles.navButton} 
             activeOpacity={0.7}
             onPress={() => navigation.navigate("Home")}
           >
             <FontAwesome5 name="home" size={50} color="#696969" />
           </TouchableOpacity>
           <TouchableOpacity 
-            style={styles.chatButton} 
+            style={SettingsStyles.chatButton} 
             activeOpacity={0.7}
             onPress={() => navigation.navigate("ChatBox")}
             
           >
-            <View style={styles.chatIconContainer}>
+            <View style={SettingsStyles.chatIconContainer}>
               <Ionicons name="chatbubbles" size={38} color="#ADD8E6" />
             </View>
           </TouchableOpacity>
           <TouchableOpacity 
-            style={styles.navButton} 
+            style={SettingsStyles.navButton} 
             activeOpacity={0.7}
             onPress={() => navigation.navigate("Settings")}
           >
@@ -215,160 +216,4 @@ const SettingsScreen = ({ navigation, route }) => {
     </LinearGradient>
   );
 };
-
-const styles = StyleSheet.create({
-  gradientContainer: {
-    flex: 1,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 20,
-    paddingHorizontal: 20,
-    paddingBottom: 15,
-  },
-  backButton: {
-    padding: 5,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginLeft: 15,
-    color: '#333',
-  },
-  contentContainer: {
-    flex: 1,
-    marginBottom: 80, // Added to prevent content from being hidden behind navbar
-  },
-  profileSection: {
-    alignItems: 'center',
-    paddingVertical: 30,
-  },
-  profileImageContainer: {
-    position: 'relative',
-    marginBottom: 15,
-  },
-  profileImage: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 3,
-    borderColor: '#fff',
-    backgroundColor: '#f0f0f0',
-  },
-  profileImagePlaceholder: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 3,
-    borderColor: '#fff',
-    backgroundColor: '#f0f0f0',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  editButton: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    backgroundColor: '#00BFFF',
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#fff',
-  },
-  userName: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 5,
-  },
-  userEmail: {
-    fontSize: 16,
-    color: '#666',
-  },
-  optionsSection: {
-    paddingHorizontal: 30,
-    paddingBottom: 30,
-  },
-  optionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  optionIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#f0f0f0',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 15,
-  },
-  optionTextContainer: {
-    flex: 1,
-  },
-  optionTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#333',
-    marginBottom: 3,
-  },
-  optionDescription: {
-    fontSize: 14,
-    color: '#888',
-  },
-  separator: {
-    height: 1,
-    backgroundColor: '#E5E5E5',
-    marginVertical: 5,
-  },
-  logoutOption: {
-    marginTop: 20,
-  },
-  logoutIcon: {
-    backgroundColor: '#ffe5ec',
-  },
-  logoutText: {
-    color: '#d8366f',
-    fontWeight: 'bold',
-  },
-  navbar: { 
-    position: "absolute",
-    bottom: 10,
-    width: "100%",
-    flexDirection: "row", 
-    justifyContent: "space-around", 
-    paddingHorizontal: 5, 
-    paddingVertical: 15,
-    borderTopWidth: 0,
-    borderTopColor: "#ddd",
-   
-    borderRadius: 10, // Added for rounded corners
-    marginHorizontal: 10, // Added for margin from edges
-  },
-  navButton: { 
-    alignItems: "center" 
-  },
-  chatButton: {
-    width: 60, 
-    height: 60, 
-    borderRadius: 25, 
-    backgroundColor: "#696969", 
-    justifyContent: "center", 
-    alignItems: "center", 
-    elevation: 10 
-  },
-  chatIconContainer: {
-    justifyContent: "center",
-    alignItems: "center",
-  }
-});
-
 export default SettingsScreen;

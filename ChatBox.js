@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { 
-  View, Text, StyleSheet, 
+  View, Text, 
   FlatList, 
   TextInput, 
   TouchableOpacity, 
@@ -16,23 +16,86 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import { theme, globalStyles, ChatBoxStyles } from './GlobalStyles';
 
+// Logger utility for consistent and informative logging
+const Logger = {
+  info: (component, message, data) => {
+    const timestamp = new Date().toISOString();
+    const prefix = `[${timestamp}][${component}] 🔵 INFO:`;
+    
+    if (data) {
+      console.log(`${prefix} ${message}`, data);
+    } else {
+      console.log(`${prefix} ${message}`);
+    }
+  },
+  
+  warn: (component, message, data) => {
+    const timestamp = new Date().toISOString();
+    const prefix = `[${timestamp}][${component}] 🟠 WARNING:`;
+    
+    if (data) {
+      console.warn(`${prefix} ${message}`, data);
+    } else {
+      console.warn(`${prefix} ${message}`);
+    }
+  },
+  
+  error: (component, message, error) => {
+    const timestamp = new Date().toISOString();
+    const prefix = `[${timestamp}][${component}] 🔴 ERROR:`;
+    
+    if (error && error.response) {
+      console.error(`${prefix} ${message} - Status: ${error.response.status}`);
+      console.error(`Response data:`, error.response.data);
+    } else if (error) {
+      console.error(`${prefix} ${message}`, error);
+    } else {
+      console.error(`${prefix} ${message}`);
+    }
+  },
+  
+  debug: (component, message, data) => {
+    const timestamp = new Date().toISOString();
+    const prefix = `[${timestamp}][${component}] 🟢 DEBUG:`;
+    
+    if (data) {
+      console.log(`${prefix} ${message}`, data);
+    } else {
+      console.log(`${prefix} ${message}`);
+    }
+  },
+  
+  api: (method, url, data, status) => {
+    const timestamp = new Date().toISOString();
+    const prefix = `[${timestamp}][API] 🌐 ${method}:`;
+    
+    console.log(`${prefix} ${url} - Status: ${status || 'pending'}`);
+    if (data) {
+      console.log(`Request/Response data:`, data);
+    }
+  }
+};
 
-
+// Define your API base URL
 // Define your API base URL
 const API_BASE_URL = Platform.OS === 'android'
   ? Constants.isDevice
-    ? 'http://192.168.1.6:5001/api'  // Physical Android device
-    : 'http://10.0.2.2:5001/api'      // Android emulator
+    ? 'http://192.168.1.6:8080/api'  // Physical Android device
+    : 'http://10.0.2.2:8080/api'      // Android emulator
   : Constants.isDevice
-    ? 'http://192.168.1.6:5001/api'   // Physical iOS device
-    : 'http://localhost:8081/api';    // iOS simulator
+    ? 'http://192.168.1.6:8080/api'   // Physical iOS device
+    : 'http://localhost:8080/api';    // iOS simulator
+
+Logger.info('CONFIG', `API Base URL configured as: ${API_BASE_URL} for ${Platform.OS} (${Constants.isDevice ? 'physical device' : 'emulator/simulator'})`);
   
 // Helper functions
 const formatTimeStamp = () => new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
 const generateUniqueId = () => `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
 const ChatBox = ({ defaultUserId = 'default' }) => {
+  const COMPONENT = 'ChatBox';
   const navigation = useNavigation();
   const route = useRoute();
   const [sound, setSound] = useState();
@@ -53,22 +116,45 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
   // Store all processed URIs to prevent reprocessing on navigation
   const processedAudioUris = useRef(new Set());
   
+  // Component lifecycle logging
+  useEffect(() => {
+    Logger.info(COMPONENT, 'Component mounted with initial props', { 
+      defaultUserId, 
+      routeParams: route.params,
+      audioUri,
+      audioDuration,
+      timestamp,
+      isNewRecording
+    });
+    
+    return () => {
+      Logger.info(COMPONENT, 'Component unmounting');
+    };
+  }, []);
+  
   // Load user data from AsyncStorage
   useEffect(() => {
     const loadUserData = async () => {
+      Logger.debug(COMPONENT, 'Loading user data from AsyncStorage');
       try {
         const userData = await AsyncStorage.getItem('userData');
         if (userData) {
-          const { email } = JSON.parse(userData);
+          const parsedData = JSON.parse(userData);
+          const { email } = parsedData;
           if (email) {
-            console.log("Found user email from AsyncStorage:", email);
+            Logger.info(COMPONENT, `Found user email from AsyncStorage: ${email}`);
             setCurrentUserId(email);
             navigation.setParams({ userId: email });
+          } else {
+            Logger.warn(COMPONENT, 'User data found but no email present', parsedData);
           }
+        } else {
+          Logger.warn(COMPONENT, 'No user data found in AsyncStorage');
         }
       } catch (error) {
-        console.error('Error loading user data:', error);
+        Logger.error(COMPONENT, 'Error loading user data from AsyncStorage', error);
       } finally {
+        Logger.debug(COMPONENT, 'User data loading complete, setting userDataLoaded=true');
         setUserDataLoaded(true);
       }
     };
@@ -78,54 +164,105 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
 
   // Update userId when route params change
   useEffect(() => {
-    if (route.params?.userId && route.params.userId !== currentUserId) {
-      console.log("Updating userId from route params:", route.params.userId);
-      setCurrentUserId(route.params.userId);
+    if (route.params?.userId) {
+      Logger.debug(COMPONENT, `Route params userId check`, { 
+        current: currentUserId, 
+        new: route.params.userId, 
+        isDifferent: route.params.userId !== currentUserId 
+      });
+      
+      if (route.params.userId !== currentUserId) {
+        Logger.info(COMPONENT, `Updating userId from route params: ${route.params.userId}`);
+        setCurrentUserId(route.params.userId);
+      }
     }
   }, [route.params?.userId]);
 
   // Load chats once user data is loaded
   useEffect(() => {
+    Logger.debug(COMPONENT, 'User data loaded check', { userDataLoaded, currentUserId });
+    
     if (userDataLoaded && currentUserId) {
-      console.log("User data loaded, loading chats for:", currentUserId);
+      Logger.info(COMPONENT, `User data loaded, loading chats for: ${currentUserId}`);
       loadChatsFromBackend();
     }
   }, [userDataLoaded, currentUserId]);
 
   // Process new audio recordings
   useEffect(() => {
-    if (userDataLoaded && audioUri && isNewRecording && !processedAudioUris.current.has(audioUri)) {
-      console.log(`Processing new audio for user ${currentUserId}:`, audioUri);
-      processNewAudio();
+    Logger.debug(COMPONENT, 'New audio processing check', { 
+      userDataLoaded, 
+      audioUri, 
+      isNewRecording, 
+      alreadyProcessed: audioUri ? processedAudioUris.current.has(audioUri) : false 
+    });
+    
+    if (userDataLoaded && audioUri && isNewRecording) {
+      if (processedAudioUris.current.has(audioUri)) {
+        Logger.warn(COMPONENT, `Audio URI already processed, skipping: ${audioUri}`);
+      } else {
+        Logger.info(COMPONENT, `Processing new audio for user ${currentUserId}: ${audioUri}`);
+        processNewAudio();
+      }
     }
   }, [audioUri, isNewRecording, userDataLoaded]);
 
   // Cleanup sound when component unmounts
   useEffect(() => {
-    return sound ? () => { sound.unloadAsync(); } : undefined;
+    return sound ? () => {
+      Logger.debug(COMPONENT, 'Cleaning up sound resource');
+      sound.unloadAsync();
+    } : undefined;
   }, [sound]);
 
   // Load chats from backend API
   const loadChatsFromBackend = async () => {
+    Logger.info(COMPONENT, `Starting loadChatsFromBackend for user: ${currentUserId}`);
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const timeoutId = setTimeout(() => {
+        Logger.warn(COMPONENT, 'API request timeout, aborting fetch');
+        controller.abort();
+      }, 5000);
       
-      console.log(`Loading chats for user: ${currentUserId}`);
-      const response = await axios.get(`${API_BASE_URL}/chats`, {
-        params: { userId: currentUserId }
+      const url = `${API_BASE_URL}/chats`;
+      Logger.api('GET', url, { userId: currentUserId });
+      
+      const response = await axios.get(url, {
+        params: { userId: currentUserId },
+        signal: controller.signal
       });
       
       clearTimeout(timeoutId);
+      Logger.api('GET', url, response.data, response.status);
       
       if (response.data?.chats) {
         const backendChats = response.data.chats;
-        console.log(`Found ${backendChats.length} chats for user ${currentUserId} from backend`);
+        Logger.info(COMPONENT, `Found ${backendChats.length} chats for user ${currentUserId} from backend`);
         
-        setMessages(transformBackendChats(backendChats));
-        updateConfidantCounter(backendChats);
+        // Log first few chats for debug purposes
+        if (response.data?.chats) {
+          const backendChats = response.data.chats;
+          Logger.info(COMPONENT, `Found ${backendChats.length} chats for user ${currentUserId} from backend`);
+          
+          // Deduplicate chats by chatId
+          const uniqueChats = {};
+          backendChats.forEach(chat => {
+            // If chat doesn't exist or this one is newer, use this one
+            if (!uniqueChats[chat.chatId] || 
+                new Date(chat.updatedAt) > new Date(uniqueChats[chat.chatId].updatedAt)) {
+              uniqueChats[chat.chatId] = chat;
+            }
+          });
+          
+          const uniqueChatsArray = Object.values(uniqueChats);
+          Logger.info(COMPONENT, `Deduplicated to ${uniqueChatsArray.length} unique chats`);
+          
+          setMessages(transformBackendChats(uniqueChatsArray));
+          updateConfidantCounter(uniqueChatsArray);
+        }
       } else {
-        console.log(`No chats found for user ${currentUserId} in backend`);
+        Logger.info(COMPONENT, `No chats found for user ${currentUserId} in backend`);
         setMessages([]);
         setConfidantCounter(0);
       }
@@ -133,7 +270,7 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
       await loadProcessedUris();
       setIsLoading(false);
     } catch (error) {
-      console.error(`Error loading chats from backend for user ${currentUserId}:`, error);
+      Logger.error(COMPONENT, `Error loading chats from backend for user ${currentUserId}`, error);
       setMessages([]);
       setIsLoading(false);
     }
@@ -141,105 +278,192 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
 
   // Transform backend chats to frontend format
   const transformBackendChats = (backendChats) => {
-    return backendChats.map(chat => ({
-      id: chat.chatId,
-      name: chat.conversationName || `Confidant ${chat.confidantNumber}`,
-      message: chat.lastMessagePreview || `Audio (${chat.lastMessageDuration || "0:00"})`,
-      time: new Date(chat.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-      profilePic: require('/Users/ravis/SayItHere/assets/mic.png'),
-      unread: chat.unreadCount || 0,
-      audioUri: chat.lastMessageMediaUrl,
-      audioDuration: chat.lastMessageDuration || "0:00",
-      isNew: false,
-      confidantNumber: chat.confidantNumber || 0,
-      userId: currentUserId
-    }));
+    Logger.debug(COMPONENT, `Transforming ${backendChats.length} backend chats to frontend format`);
+    
+    const transformedChats = backendChats.map(chat => {
+      const frontendChat = {
+        id: chat.chatId,
+        name: chat.conversationName || `Confidant ${chat.confidantNumber}`,
+        message: chat.lastMessagePreview || `Audio (${chat.lastMessageDuration || "0:00"})`,
+        time: new Date(chat.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+        profilePic: require('/Users/ravis/SayItHere/assets/mic.png'),
+        unread: chat.unreadCount || 0,
+        audioUri: chat.lastMessageMediaUrl,
+        audioDuration: chat.lastMessageDuration || "0:00",
+        isNew: false,
+        confidantNumber: chat.confidantNumber || 0,
+        userId: currentUserId,
+        // Add this line to ensure we have the raw timestamp for sorting
+        updatedAt: new Date(chat.updatedAt)
+      };
+      
+      return frontendChat;
+    });
+    
+    Logger.debug(COMPONENT, `Transformed ${transformedChats.length} chats to frontend format`);
+    return transformedChats;
   };
 
   // Update confidant counter based on backend data
   const updateConfidantCounter = (backendChats) => {
-   if (backendChats.length > 0 ){
-    const maxConfidantNumber = Math.max(
-      ...backendChats.map(chat => chat.confidantNumber || 0), 
-      0
-    );
-    setConfidantCounter(maxConfidantNumber);
-    console.log(`Updated confidant counter to: ${maxConfidantNumber}`);
-   }
+    Logger.debug(COMPONENT, 'Updating confidant counter from backend chats', { chatCount: backendChats.length });
+   
+    if (backendChats.length > 0) {
+      const confidantNumbers = backendChats.map(chat => chat.confidantNumber || 0);
+      const maxConfidantNumber = Math.max(...confidantNumbers, 0);
+      
+      Logger.info(COMPONENT, `Confidant numbers found: [${confidantNumbers.join(', ')}], max: ${maxConfidantNumber}`);
+      setConfidantCounter(maxConfidantNumber);
+    } else {
+      Logger.info(COMPONENT, 'No chats found, keeping confidant counter at 0');
+    }
   };
 
   // Load processed URIs from AsyncStorage
   const loadProcessedUris = async () => {
+    Logger.debug(COMPONENT, 'Loading processed URIs from AsyncStorage');
     try {
-      const savedProcessedUris = await AsyncStorage.getItem(`user_${currentUserId}_processedAudioUris`);
+      const storageKey = `user_${currentUserId}_processedAudioUris`;
+      const savedProcessedUris = await AsyncStorage.getItem(storageKey);
+      
       if (savedProcessedUris) {
-        processedAudioUris.current = new Set(JSON.parse(savedProcessedUris));
+        const parsedUris = JSON.parse(savedProcessedUris);
+        processedAudioUris.current = new Set(parsedUris);
+        Logger.info(COMPONENT, `Loaded ${parsedUris.length} processed URIs from storage`);
       } else {
+        Logger.info(COMPONENT, 'No processed URIs found in storage, initializing empty set');
         processedAudioUris.current = new Set();
       }
     } catch (error) {
-      console.error("Error loading processed URIs:", error);
+      Logger.error(COMPONENT, "Error loading processed URIs from AsyncStorage", error);
       processedAudioUris.current = new Set();
+    }
+  };
+  const checkChatExists = async (audioUri) => {
+    Logger.info(COMPONENT, `Checking if chat with audio ${audioUri} already exists`);
+    try {
+      const url = `${API_BASE_URL}/chats/check`;
+      Logger.api('GET', url, { userId: currentUserId, audioUri });
+      
+      const response = await axios.get(url, {
+        params: { userId: currentUserId, audioUri }
+      });
+      
+      Logger.api('GET', url, response.data, response.status);
+      
+      if (response.data?.exists) {
+        Logger.info(COMPONENT, `Chat with audio ${audioUri} already exists with ID: ${response.data.chatId}`);
+        return response.data.chatId;
+      }
+      
+      Logger.info(COMPONENT, `No existing chat found with audio ${audioUri}`);
+      return null;
+    } catch (error) {
+      Logger.error(COMPONENT, `Error checking if chat exists for audio ${audioUri}`, error);
+      return null;
     }
   };
 
   // Save processed URIs to AsyncStorage
   const saveProcessedUris = async () => {
+    Logger.debug(COMPONENT, 'Saving processed URIs to AsyncStorage');
     try {
+      const storageKey = `user_${currentUserId}_processedAudioUris`;
       const urisArray = Array.from(processedAudioUris.current);
-      await AsyncStorage.setItem(
-        `user_${currentUserId}_processedAudioUris`, 
-        JSON.stringify(urisArray)
-      );
+      
+      Logger.info(COMPONENT, `Saving ${urisArray.length} processed URIs to storage`);
+      await AsyncStorage.setItem(storageKey, JSON.stringify(urisArray));
+      
+      Logger.debug(COMPONENT, 'Successfully saved processed URIs');
     } catch (error) {
-      console.error("Error saving processed URIs:", error);
+      Logger.error(COMPONENT, "Error saving processed URIs to AsyncStorage", error);
     }
   };
 
   // Process a new audio recording
   const processNewAudio = async () => {
-    try {
+    Logger.info(COMPONENT, `Processing new audio: ${audioUri}`);
+    try {    
+      
+      // First check if URI is already in our processed set
+      if (processedAudioUris.current.has(audioUri)) {
+        Logger.warn(COMPONENT, `Audio URI already processed locally, skipping: ${audioUri}`);
+        return;
+      }    
+      
+      const existingChatId = await checkChatExists(audioUri);
+      if (existingChatId) {
+        Logger.warn(COMPONENT, `Chat with audio ${audioUri} already exists on server with ID: ${existingChatId}`);
+        
+        // Mark as processed locally
+        processedAudioUris.current.add(audioUri);
+        await saveProcessedUris();
+        
+        // Refresh chats to show the existing chat
+        await loadChatsFromBackend();
+        return;
+      }
+      
       // Mark URI as processed to prevent duplicate processing
       processedAudioUris.current.add(audioUri);
       await saveProcessedUris();
+      Logger.debug(COMPONENT, 'Added URI to processed set and saved to storage');
       
       // First, get current confidant count to determine the next number
       const nextConfidantNumber = confidantCounter + 1;
-      console.log(`Creating new confidant with number: ${nextConfidantNumber}`);
+      Logger.info(COMPONENT, `Creating new confidant with number: ${nextConfidantNumber}`, {
+        currentCounter: confidantCounter,
+        nextCounter: nextConfidantNumber
+      });
       
       // Generate unique chat ID
       const newChatId = `user_${currentUserId}_confidant-${Date.now()}`;
+      Logger.debug(COMPONENT, `Generated new chat ID: ${newChatId}`);
       
       // Create chat in backend with incremented confidant number
+      Logger.info(COMPONENT, 'Creating new chat in backend', { 
+        chatId: newChatId, 
+        audioUri: audioUri,
+        confidantNumber: nextConfidantNumber
+      });
+      
       const finalChatId = await createNewChatInBackend(newChatId, audioUri, audioDuration, nextConfidantNumber);
       
       if (finalChatId) {
+        Logger.info(COMPONENT, `Chat created successfully with ID: ${finalChatId}, creating initial audio message`);
+        
         // Create initial audio message only - removed welcome texts
         await createInitialAudioMessage(finalChatId);
         
         // Update local confidant counter
+        Logger.debug(COMPONENT, `Updating local confidant counter to: ${nextConfidantNumber}`);
         setConfidantCounter(nextConfidantNumber);
         
         // Refresh chats from backend to show the new chat
+        Logger.info(COMPONENT, 'Refreshing chats from backend after creating new chat');
         await loadChatsFromBackend();
+      } else {
+        Logger.error(COMPONENT, 'Failed to create new chat in backend, no finalChatId returned');
       }
     } catch (error) {
-      console.error("Error processing new audio:", error);
+      Logger.error(COMPONENT, "Error processing new audio", error);
       // Remove from processed set to allow retry
       processedAudioUris.current.delete(audioUri);
+      Logger.debug(COMPONENT, `Removed ${audioUri} from processed set to allow retry`);
       await saveProcessedUris();
     }
   };
 
   // Create a new chat in the backend with confidant number
   const createNewChatInBackend = async (chatId, audioUri, audioDuration, confidantNumber) => {
+    Logger.info(COMPONENT, `Creating new chat in backend with ID: ${chatId}`);
     try {
       const chatData = {
         chatId: chatId,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         participants: [currentUserId, `confidant-auto`],
-        conversationName: `Confidant ${confidantNumber}`,  // Include number in name
+        conversationName: `Confidant ${confidantNumber}`,
         conversationType: 'audio',
         lastMessagePreview: `Audio (${audioDuration})`,
         lastMessageType: 'audio',
@@ -247,31 +471,42 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
         lastMessageDuration: audioDuration,
         unreadCount: 1,
         userId: currentUserId,
-        confidantNumber: confidantNumber  // Add confidant number to chat data
+        confidantNumber: confidantNumber,
+        // Make sure this is set to true for new chats
+        isNew: true
       };
       
-      console.log("Creating new chat in backend:", chatData);
+      const url = `${API_BASE_URL}/chats`;
+      Logger.api('POST', url, chatData);
       
-      const response = await axios.post(`${API_BASE_URL}/chats`, chatData);
+      const response = await axios.post(url, chatData);
+      Logger.api('POST', url, response.data, response.status);
       
       if (response.data?.success) {
-        console.log("Chat created successfully in backend:", response.data);
+        Logger.info(COMPONENT, "Chat created successfully in backend", { 
+          chatId: response.data.chatId || chatId,
+          confidantNumber: response.data.confidantNumber || confidantNumber
+        });
+        
         if (response.data.confidantNumber) {
           setConfidantCounter(response.data.confidantNumber);
+          Logger.debug(COMPONENT, `Updated confidant counter from response: ${response.data.confidantNumber}`);
         }
+        
         return response.data.chatId || chatId;
       } else {
-        console.error("Failed to create chat in backend:", response.data);
+        Logger.error(COMPONENT, "Failed to create chat in backend", response.data);
         return null;
       }
     } catch (error) {
-      console.error("Error creating chat in backend:", error);
+      Logger.error(COMPONENT, "Error creating chat in backend", error);
       return null;
     }
   };
 
   // Create just the initial audio message without welcome texts
   const createInitialAudioMessage = async (chatId) => {
+    Logger.info(COMPONENT, `Creating initial audio message for chat: ${chatId}`);
     try {
       // Only create the audio message, no initial text messages
       const audioMessage = {
@@ -282,18 +517,31 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
         audioDuration: audioDuration
       };
       
-      // Create audio message in backend
-      await createMessageInBackend(chatId, audioMessage);
+      Logger.debug(COMPONENT, 'Audio message data', audioMessage);
       
-      return true;
+      // Create audio message in backend
+      const success = await createMessageInBackend(chatId, audioMessage);
+      
+      if (success) {
+        Logger.info(COMPONENT, `Successfully created initial audio message in backend for chat: ${chatId}`);
+      } else {
+        Logger.warn(COMPONENT, `Failed to create initial audio message in backend for chat: ${chatId}`);
+      }
+      
+      return success;
     } catch (error) {
-      console.error("Error creating initial audio message:", error);
+      Logger.error(COMPONENT, `Error creating initial audio message for chat: ${chatId}`, error);
       throw error;
     }
   };
 
   // Create a message in the backend
   const createMessageInBackend = async (chatId, message) => {
+    Logger.info(COMPONENT, `Creating message in backend for chat: ${chatId}`, { 
+      messageId: message.id, 
+      type: message.type 
+    });
+    
     try {
       const messageData = {
         chatId: chatId,
@@ -308,33 +556,58 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
         audioDuration: message.audioDuration || null
       };
       
-      console.log("Creating message in backend:", messageData);
+      const url = `${API_BASE_URL}/messages`;
+      Logger.api('POST', url, messageData);
       
-      const response = await axios.post(`${API_BASE_URL}/messages`, messageData);
+      const response = await axios.post(url, messageData);
+      Logger.api('POST', url, response.data, response.status);
       
-      return response.data?.success || false;
+      if (response.data?.success) {
+        Logger.info(COMPONENT, `Message created successfully in backend for chat: ${chatId}`);
+        return true;
+      } else {
+        Logger.warn(COMPONENT, `Failed to create message in backend for chat: ${chatId}`, response.data);
+        return false;
+      }
     } catch (error) {
-      console.error("Error creating message in backend:", error);
+      Logger.error(COMPONENT, `Error creating message in backend for chat: ${chatId}`, error);
       return false;
     }
   };
 
   // Mark message as read in backend
   const markMessageAsReadInBackend = async (chatId) => {
+    Logger.info(COMPONENT, `Marking messages as read in backend for chat: ${chatId}`);
     try {
-      const response = await axios.put(`${API_BASE_URL}/chats/${chatId}/read`, {
-        userId: currentUserId
-      });
+      const url = `${API_BASE_URL}/chats/${chatId}/read`;
+      const data = { userId: currentUserId };
+      Logger.api('PUT', url, data);
       
-      return response.data?.success || false;
+      const response = await axios.put(url, data);
+      Logger.api('PUT', url, response.data, response.status);
+      
+      if (response.data?.success) {
+        Logger.info(COMPONENT, `Successfully marked messages as read for chat: ${chatId}`);
+        return true;
+      } else {
+        Logger.warn(COMPONENT, `Failed to mark messages as read for chat: ${chatId}`, response.data);
+        return false;
+      }
     } catch (error) {
-      console.error("Error marking message as read in backend:", error);
+      Logger.error(COMPONENT, `Error marking messages as read for chat: ${chatId}`, error);
       return false;
     }
   };
 
   // Navigate to chat page
   const navigateToChatPage = (item) => {
+    Logger.info(COMPONENT, `Navigating to chat page`, { 
+      chatId: item.id, 
+      chatName: item.name,
+      confidantNumber: item.confidantNumber || 1,
+      hasUnread: item.unread > 0
+    });
+    
     navigation.navigate("ChatPage", { 
       chatId: item.id, 
       audioUri: item.audioUri, 
@@ -347,9 +620,11 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
     
     // Mark message as read
     if (item.unread > 0) {
+      Logger.debug(COMPONENT, `Chat has ${item.unread} unread messages, marking as read`);
       markMessageAsReadInBackend(item.id);
       
       // Update UI immediately
+      Logger.debug(COMPONENT, 'Updating local message state to reflect read status');
       const updatedMessages = messages.map(msg => 
         msg.id === item.id 
           ? {...msg, unread: 0, isNew: false} 
@@ -359,99 +634,155 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
       setMessages(updatedMessages);
     }
   };
-
-  // Filter messages based on search and user ID
-  const filteredMessages = messages.filter(message => {
+// Update your sorting function in the ChatBox component
+const sortedMessages = [...messages].sort((a, b) => {
+  // First prioritize chats marked as "new"
+  if (a.isNew && !b.isNew) return -1;
+  if (!a.isNew && b.isNew) return 1;
+  
+  // Then sort by actual timestamp objects if available
+  if (a.updatedAt && b.updatedAt) {
+    // Convert string timestamps to Date objects if they aren't already
+    const aDate = a.updatedAt instanceof Date ? a.updatedAt : new Date(a.updatedAt);
+    const bDate = b.updatedAt instanceof Date ? b.updatedAt : new Date(b.updatedAt);
+    // Sort newest first
+    return bDate - aDate;
+  }
+  
+  // Fallback to time string comparison if no timestamp objects
+  const aTimeParts = a.time.split(':').map(Number);
+  const bTimeParts = b.time.split(':').map(Number);
+  
+  // Compare hours
+  if (aTimeParts[0] !== bTimeParts[0]) {
+    return bTimeParts[0] - aTimeParts[0]; // Descending order (newer first)
+  }
+  
+  // Compare minutes if hours are the same
+  return bTimeParts[1] - aTimeParts[1]; // Descending order (newer first)
+});
+  
+  // Then use sortedMessages for filtering
+  const filteredMessages = sortedMessages.filter(message => {
     const matchesSearch = searchQuery === '' || 
                       message.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                       message.message?.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesSearch;
   });
 
+  // // Filter messages based on search and user ID
+  // const filteredMessages = messages.filter(message => {
+  //   const matchesSearch = searchQuery === '' || 
+  //                     message.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+  //                     message.message?.toLowerCase().includes(searchQuery.toLowerCase());
+  //   return matchesSearch;
+  // });
+  
+  Logger.debug(COMPONENT, `Filtering messages`, {
+    totalMessages: messages.length,
+    filteredCount: filteredMessages.length,
+    searchQuery: searchQuery || '(empty)'
+  });
+
   // Render loading state
   if (isLoading) {
+    Logger.debug(COMPONENT, 'Rendering loading state');
     return (
-      <View style={[styles.wrapper, styles.loadingContainer]}>
+      <View style={[ChatBoxStyles.wrapper, ChatBoxStyles.loadingContainer]}>
         <ActivityIndicator size="large" color="#ADD8E6" />
-        <Text style={styles.loadingText}>Loading your chats...</Text>
+        <Text style={ChatBoxStyles.loadingText}>Loading your chats...</Text>
       </View>
     );
   }
 
   // Render message item
-  const renderMessageItem = ({ item }) => (
-    <TouchableOpacity 
-      style={[
-        styles.messageItem,
-        item.isNew && styles.newMessageItem
-      ]}
-      onPress={() => navigateToChatPage(item)}
-    >
-      <View style={styles.avatarContainer}>
-        <Image source={item.profilePic} style={styles.profileImage} />
-        {item.unread > 0 && (
-          <View style={styles.unreadBadge}>
-            <Text style={styles.unreadText}>{item.unread}</Text>
-          </View>
-        )}
-      </View>
-      <View style={styles.messageContent}>
-        <View style={styles.messageHeader}>
-          <Text style={styles.name}>{item.name}</Text>
-          <Text style={styles.timeText}>{item.time}</Text>
+  const renderMessageItem = ({ item }) => {
+    Logger.debug(COMPONENT, `Rendering message item`, { 
+      id: item.id, 
+      name: item.name, 
+      isNew: item.isNew,
+      unread: item.unread
+    });
+    
+    return (
+      <TouchableOpacity 
+        style={[
+          ChatBoxStyles.messageItem,
+          item.isNew && ChatBoxStyles.newMessageItem
+        ]}
+        onPress={() => navigateToChatPage(item)}
+      >
+        <View style={ChatBoxStyles.avatarContainer}>
+          <Image source={item.profilePic} style={ChatBoxStyles.profileImage} />
+          {item.unread > 0 && (
+            <View style={ChatBoxStyles.unreadBadge}>
+              <Text style={ChatBoxStyles.unreadText}>{item.unread}</Text>
+            </View>
+          )}
         </View>
-        <Text style={styles.messageText} numberOfLines={1}>{item.message}</Text>
-      </View>
-    </TouchableOpacity>
-  );
+        <View style={ChatBoxStyles.messageContent}>
+          <View style={ChatBoxStyles.messageHeader}>
+            <Text style={ChatBoxStyles.name}>{item.name}</Text>
+            <Text style={ChatBoxStyles.timeText}>{item.time}</Text>
+          </View>
+          <Text style={ChatBoxStyles.messageText} numberOfLines={1}>{item.message}</Text>
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
   // Render empty state
-  const renderEmptyState = () => (
-    <View style={styles.emptyContainer}>
-      <Image 
-        source={require('/Users/ravis/SayItHere/assets/mic.png')} 
-        style={styles.emptyIcon} 
-      />
-      <Text style={styles.emptyTitle}>No Chats Yet</Text>
-      <Text style={styles.emptyText}>
-        Record an audio on the home page to create your first Confidant chat
-      </Text>
-    </View>
-  );
+  const renderEmptyState = () => {
+    Logger.debug(COMPONENT, 'Rendering empty state (no chats)');
+    return (
+      <View style={ChatBoxStyles.emptyContainer}>
+        <Image 
+          source={require('/Users/ravis/SayItHere/assets/mic.png')} 
+          style={ChatBoxStyles.emptyIcon} 
+        />
+        <Text style={ChatBoxStyles.emptyTitle}>No Chats Yet</Text>
+        <Text style={ChatBoxStyles.emptyText}>
+          Record an audio on the home page to create your first Confidant chat
+        </Text>
+      </View>
+    );
+  };
 
   // Render empty search results
-  const renderEmptySearch = () => (
-    <View style={styles.emptyContainer}>
-      <Text style={styles.emptyText}>No chats match your search</Text>
-    </View>
-  );
-
+  const renderEmptySearch = () => {
+    Logger.debug(COMPONENT, 'Rendering empty search results');
+    return (
+      <View style={ChatBoxStyles.emptyContainer}>
+        <Text style={ChatBoxStyles.emptyText}>No chats match your search</Text>
+      </View>
+    );
+  };
   // Render main content
   return (
-    <View style={styles.wrapper}>
+    <View style={ChatBoxStyles.wrapper}>
       <LinearGradient
-        colors={['#FFB6C1', '#ADD8E6', '#FFFFF0', '#FFFFF0','#ADD8E6', '#FFB6C1']}
-        style={styles.container}
+        colors={theme.gradients.main}
+        style={ChatBoxStyles.container}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
         {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.messagesTitle}>
+        <View style={ChatBoxStyles.header}>
+          <Text style={ChatBoxStyles.messagesTitle}>
             Messages {currentUserId !== 'default' && currentUserId.includes('@') 
               ? `(${currentUserId.split('@')[0]})` 
               : currentUserId !== 'default' ? `(${currentUserId})` : ''}
           </Text>
-          <TouchableOpacity style={styles.newMessageBtn}>
+          <TouchableOpacity style={ChatBoxStyles.newMessageBtn}>
             <Ionicons name="create-outline" size={24} color="#333" />
           </TouchableOpacity>
         </View>
 
         {/* Search bar */}
-        <View style={styles.searchContainer}>
+        <View style={ChatBoxStyles.searchContainer}>
           <Ionicons name="search-outline" size={20} color="#666" />
           <TextInput 
-            style={styles.searchInput}
+            style={ChatBoxStyles.searchInput}
             placeholder="Search Messages"
             placeholderTextColor="#666"
             value={searchQuery}
@@ -462,15 +793,15 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
         {filteredMessages.length > 0 ? (
           <>
             {/* Recent conversations label */}
-            <Text style={styles.recentLabel}>Recent</Text>
+            <Text style={ChatBoxStyles.recentLabel}>Recent</Text>
 
             {/* Conversations List */}
             <FlatList
               data={filteredMessages}
               renderItem={renderMessageItem}
               keyExtractor={item => item.id}
-              style={styles.list}
-              contentContainerStyle={styles.listContent}
+              style={ChatBoxStyles.list}
+              contentContainerStyle={ChatBoxStyles.listContent}
               ListEmptyComponent={renderEmptySearch}
             />
           </>
@@ -478,218 +809,38 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
       </LinearGradient>
 
       {/* Navigation Bar */}
-      <View style={styles.navbar}>
+      <View style={ChatBoxStyles.navbar}>
         <TouchableOpacity 
-          style={styles.navButton} 
+          style={ChatBoxStyles.navButton} 
           activeOpacity={0.7}
           onPress={() => navigation.navigate("Home", { userId: currentUserId })}
         >
           <FontAwesome5 name="home" size={48} color="#696969" />
-          <Text style={styles.navLabel}></Text>
+          <Text style={ChatBoxStyles.navLabel}></Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.chatButton} activeOpacity={0.7}>
-          <View style={styles.chatIconContainer}>
+        <TouchableOpacity style={ChatBoxStyles.chatButton} activeOpacity={0.7}>
+          <View style={ChatBoxStyles.chatIconContainer}>
             <Ionicons name="chatbubbles" size={38} color="#ADD8E6" />
           </View>
-          <Text style={[styles.navLabel, { color: '#007AFF' }]}></Text>
+          <Text style={[ChatBoxStyles.navLabel, { color: '#007AFF' }]}></Text>
         </TouchableOpacity>
 
         <TouchableOpacity 
-          style={styles.navButton} 
+          style={ChatBoxStyles.navButton} 
           activeOpacity={0.7}
           onPress={() => navigation.navigate("Settings", { userId: currentUserId })}
         >
           <Ionicons name="settings" size={48} color="#696969" />
-          <Text style={styles.navLabel}></Text>
+          <Text style={ChatBoxStyles.navLabel}></Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  wrapper: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  container: {
-    flex: 1,
-    padding: 16,
-    paddingBottom: 80, // Add extra padding at bottom to account for navbar
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-    paddingTop: 30, // Add padding at top for better spacing
-  },
-  messagesTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  newMessageBtn: {
-    padding: 8,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.5)',
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.7)',
-    borderRadius: 25,
-    paddingHorizontal: 16,
-    marginBottom: 20,
-    height: 44,
-  },
-  searchInput: {
-    flex: 1,
-    marginLeft: 10,
-    fontSize: 16,
-    color: '#333',
-  },
-  recentLabel: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#555',
-    marginBottom: 12,
-  },
-  list: {
-    flex: 1,
-  },
-  listContent: {
-    paddingBottom: 20, // Add padding to list content for better spacing
-  },
-  messageItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.5)',
-    borderRadius: 12,
-    marginBottom: 12,
-    padding: 14,
-  },
-  newMessageItem: {
-    backgroundColor: 'rgba(173, 216, 230, 0.3)',
-    borderLeftWidth: 4,
-    borderLeftColor: '#ADD8E6',
-  },
-  avatarContainer: {
-    position: 'relative',
-    marginRight: 16,
-  },
-  profileImage: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-  },
-  unreadBadge: {
-    position: 'absolute',
-    top: -5,
-    right: -5,
-    backgroundColor: '#FF6B6B',
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  unreadText: {
-    color: 'white',
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  messageContent: {
-    flex: 1,
-  },
-  messageHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  name: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-  },
-  timeText: {
-    fontSize: 14,
-    color: '#777',
-  },
-  messageText: {
-    fontSize: 15,
-    color: '#555',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 40,
-    paddingHorizontal: 20,
-  },
-  emptyIcon: {
-    width: 80,
-    height: 80,
-    marginBottom: 20,
-    opacity: 0.7,
-  },
-  emptyTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#555',
-    marginBottom: 10,
-  },
-  emptyText: {
-    fontSize: 16,
-    color: '#777',
-    textAlign: 'center',
-    lineHeight: 24,
-  },
-  // Updated navbar styles to match HomePage
-  navbar: {
-    flexDirection: "row", 
-    justifyContent: "space-around", 
-    paddingHorizontal: 10, 
-    paddingVertical: 10, 
-    marginHorizontal: 10, 
-    marginBottom: 0,
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0
-  },
-  navButton: { 
-    alignItems: "center" 
-  },
-  chatButton: { 
-    alignItems: "center" 
-  },
-  chatIconContainer: {
-    width: 60,
-    height: 60,
-    borderRadius: 25,
-    backgroundColor: '#696969',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 5,
-  },
-  navLabel: {
-    fontSize: 12,
-    color: '#696969',
-    marginTop: 2,
-  },
-  loadingContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F5F5F5',
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#555',
-  }
-});
+ 
 
 export default ChatBox;
+
+
+

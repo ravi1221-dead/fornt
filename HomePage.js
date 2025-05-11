@@ -941,7 +941,7 @@ const HomePage = () => {
           >
             <LottieView
               ref={micAnimation}
-              source={require("/Users/ravis/SayItHere/assets/Animation - 1740624439791 copy.json")}
+              source={require('./assets/Animation - 1740624439791 copy.json')}
               autoPlay={true}
               loop={false}
               style={HomeStyles.mic}

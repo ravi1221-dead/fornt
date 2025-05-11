@@ -79,14 +79,14 @@ const Logger = {
 };
 
 // Define your API base URL
-// Define your API base URL
 const API_BASE_URL = Platform.OS === 'android'
   ? Constants.isDevice
-    ? 'http://192.168.1.6:8080/api'  // Physical Android device
+    ? 'http://3.108.227.59:8081/api'  // Physical Android device
     : 'http://10.0.2.2:8080/api'      // Android emulator
   : Constants.isDevice
-    ? 'http://192.168.1.6:8080/api'   // Physical iOS device
-    : 'http://localhost:8080/api';    // iOS simulator
+    ? 'http://3.108.227.59:8081/api'   // Physical iOS device
+    : 'http://3.108.227.59:8081/api';  // iOS simulator
+    
 
 Logger.info('CONFIG', `API Base URL configured as: ${API_BASE_URL} for ${Platform.OS} (${Constants.isDevice ? 'physical device' : 'emulator/simulator'})`);
   
@@ -286,7 +286,7 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
         name: chat.conversationName || `Confidant ${chat.confidantNumber}`,
         message: chat.lastMessagePreview || `Audio (${chat.lastMessageDuration || "0:00"})`,
         time: new Date(chat.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-        profilePic: require('/Users/ravis/SayItHere/assets/mic.png'),
+        profilePic: require('./assets/mic.png'),
         unread: chat.unreadCount || 0,
         audioUri: chat.lastMessageMediaUrl,
         audioDuration: chat.lastMessageDuration || "0:00",
@@ -338,7 +338,8 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
       Logger.error(COMPONENT, "Error loading processed URIs from AsyncStorage", error);
       processedAudioUris.current = new Set();
     }
-  };
+  }; 
+  
   const checkChatExists = async (audioUri) => {
     Logger.info(COMPONENT, `Checking if chat with audio ${audioUri} already exists`);
     try {
@@ -364,6 +365,7 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
     }
   };
 
+
   // Save processed URIs to AsyncStorage
   const saveProcessedUris = async () => {
     Logger.debug(COMPONENT, 'Saving processed URIs to AsyncStorage');
@@ -378,13 +380,12 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
     } catch (error) {
       Logger.error(COMPONENT, "Error saving processed URIs to AsyncStorage", error);
     }
-  };
+  }; 
 
   // Process a new audio recording
   const processNewAudio = async () => {
     Logger.info(COMPONENT, `Processing new audio: ${audioUri}`);
     try {    
-      
       // First check if URI is already in our processed set
       if (processedAudioUris.current.has(audioUri)) {
         Logger.warn(COMPONENT, `Audio URI already processed locally, skipping: ${audioUri}`);
@@ -404,6 +405,11 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
         return;
       }
       
+      // ADDED: Upload the audio file to S3 first
+      Logger.info(COMPONENT, 'Uploading audio file to S3 before creating chat');
+      const s3AudioUrl = await uploadAudioToS3(audioUri);
+      Logger.info(COMPONENT, `Audio uploaded successfully, got S3 URL: ${s3AudioUrl}`);
+      
       // Mark URI as processed to prevent duplicate processing
       processedAudioUris.current.add(audioUri);
       await saveProcessedUris();
@@ -420,20 +426,21 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
       const newChatId = `user_${currentUserId}_confidant-${Date.now()}`;
       Logger.debug(COMPONENT, `Generated new chat ID: ${newChatId}`);
       
-      // Create chat in backend with incremented confidant number
+      // MODIFIED: Use the S3 audio URL instead of the local file URI
       Logger.info(COMPONENT, 'Creating new chat in backend', { 
         chatId: newChatId, 
-        audioUri: audioUri,
+        audioUri: s3AudioUrl, // Use the S3 URL here
         confidantNumber: nextConfidantNumber
       });
       
-      const finalChatId = await createNewChatInBackend(newChatId, audioUri, audioDuration, nextConfidantNumber);
+      // MODIFIED: Pass the S3 URL to createNewChatInBackend
+      const finalChatId = await createNewChatInBackend(newChatId, s3AudioUrl, audioDuration, nextConfidantNumber);
       
       if (finalChatId) {
         Logger.info(COMPONENT, `Chat created successfully with ID: ${finalChatId}, creating initial audio message`);
         
-        // Create initial audio message only - removed welcome texts
-        await createInitialAudioMessage(finalChatId);
+        // MODIFIED: Use the S3 URL in the initial audio message
+        await createInitialAudioMessage(finalChatId, s3AudioUrl);
         
         // Update local confidant counter
         Logger.debug(COMPONENT, `Updating local confidant counter to: ${nextConfidantNumber}`);
@@ -452,13 +459,15 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
       Logger.debug(COMPONENT, `Removed ${audioUri} from processed set to allow retry`);
       await saveProcessedUris();
     }
-  };
-
+  }; 
+  
   // Create a new chat in the backend with confidant number
   const createNewChatInBackend = async (chatId, audioUri, audioDuration, confidantNumber) => {
     Logger.info(COMPONENT, `Creating new chat in backend with ID: ${chatId}`);
     try {
+      // FIXED: Added id field to ensure primary key is set for DynamoDB
       const chatData = {
+        id: chatId, // Add this primary key field for DynamoDB
         chatId: chatId,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -467,7 +476,7 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
         conversationType: 'audio',
         lastMessagePreview: `Audio (${audioDuration})`,
         lastMessageType: 'audio',
-        lastMessageMediaUrl: audioUri,
+        lastMessageMediaUrl: audioUri, // This will now be the S3 URL
         lastMessageDuration: audioDuration,
         unreadCount: 1,
         userId: currentUserId,
@@ -503,9 +512,9 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
       return null;
     }
   };
-
+  
   // Create just the initial audio message without welcome texts
-  const createInitialAudioMessage = async (chatId) => {
+  const createInitialAudioMessage = async (chatId, s3AudioUrl) => {
     Logger.info(COMPONENT, `Creating initial audio message for chat: ${chatId}`);
     try {
       // Only create the audio message, no initial text messages
@@ -513,7 +522,7 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
         id: Date.now().toString(),
         sender: 'me',
         type: 'audio',
-        audioUri: audioUri,
+        audioUri: s3AudioUrl || audioUri, // Use S3 URL if provided, fall back to local URI
         audioDuration: audioDuration
       };
       
@@ -533,6 +542,56 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
       Logger.error(COMPONENT, `Error creating initial audio message for chat: ${chatId}`, error);
       throw error;
     }
+  };  
+  
+  // Upload audio file to S3 via the backend API
+  const uploadAudioToS3 = async (audioUri) => {
+    Logger.info(COMPONENT, `Uploading audio to S3: ${audioUri}`);
+    try {
+      // Create a FormData object to send the file
+      const formData = new FormData();
+      
+      // Get the file name from the URI
+      const uriParts = audioUri.split('/');
+      const fileName = uriParts[uriParts.length - 1];
+      
+      // For React Native, we need to create a file object with specific properties
+      // that will be recognized by axios and the server
+      formData.append('file', {
+        uri: Platform.OS === 'ios' ? audioUri.replace('file://', '') : audioUri,
+        type: 'audio/m4a', // Adjust if your recordings use a different format
+        name: fileName
+      });
+      
+      Logger.debug(COMPONENT, 'Preparing to send audio file to server', { 
+        fileName,
+        endpoint: `${API_BASE_URL}/audio/upload` 
+      });
+      
+      // Send the file to the audio controller endpoint
+      const response = await axios.post(`${API_BASE_URL}/audio/upload`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+        // Add a longer timeout for file uploads
+        timeout: 30000 // 30 seconds
+      });
+      
+      if (response.status === 200 && response.data) {
+        Logger.info(COMPONENT, 'Audio uploaded successfully to S3', { s3Url: response.data });
+        return response.data; // This should be the S3 URL returned by your controller
+      } else {
+        Logger.warn(COMPONENT, 'Audio upload response was not as expected', { 
+          status: response.status,
+          data: response.data
+        });
+        throw new Error('Unexpected response from server');
+      }
+    } catch (error) {
+      Logger.error(COMPONENT, 'Error uploading audio to S3', error);
+      // If there's a network error or server error, throw it up the chain
+      throw error;
+    }
   };
 
   // Create a message in the backend
@@ -544,6 +603,7 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
     
     try {
       const messageData = {
+        id: message.id, // FIXED: Added id field for DynamoDB primary key
         chatId: chatId,
         messageId: message.id,
         senderId: message.sender === 'me' ? currentUserId : `confidant-auto`,
@@ -634,34 +694,35 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
       setMessages(updatedMessages);
     }
   };
-// Update your sorting function in the ChatBox component
-const sortedMessages = [...messages].sort((a, b) => {
-  // First prioritize chats marked as "new"
-  if (a.isNew && !b.isNew) return -1;
-  if (!a.isNew && b.isNew) return 1;
   
-  // Then sort by actual timestamp objects if available
-  if (a.updatedAt && b.updatedAt) {
-    // Convert string timestamps to Date objects if they aren't already
-    const aDate = a.updatedAt instanceof Date ? a.updatedAt : new Date(a.updatedAt);
-    const bDate = b.updatedAt instanceof Date ? b.updatedAt : new Date(b.updatedAt);
-    // Sort newest first
-    return bDate - aDate;
-  }
-  
-  // Fallback to time string comparison if no timestamp objects
-  const aTimeParts = a.time.split(':').map(Number);
-  const bTimeParts = b.time.split(':').map(Number);
-  
-  // Compare hours
-  if (aTimeParts[0] !== bTimeParts[0]) {
-    return bTimeParts[0] - aTimeParts[0]; // Descending order (newer first)
-  }
-  
-  // Compare minutes if hours are the same
-  return bTimeParts[1] - aTimeParts[1]; // Descending order (newer first)
-});
-  
+  // Update your sorting function in the ChatBox component
+  const sortedMessages = [...messages].sort((a, b) => {
+    // First prioritize chats marked as "new"
+    if (a.isNew && !b.isNew) return -1;
+    if (!a.isNew && b.isNew) return 1;
+    
+    // Then sort by actual timestamp objects if available
+    if (a.updatedAt && b.updatedAt) {
+      // Convert string timestamps to Date objects if they aren't already
+      const aDate = a.updatedAt instanceof Date ? a.updatedAt : new Date(a.updatedAt);
+      const bDate = b.updatedAt instanceof Date ? b.updatedAt : new Date(b.updatedAt);
+      // Sort newest first
+      return bDate - aDate;
+    }
+    
+    // Fallback to time string comparison if no timestamp objects
+    const aTimeParts = a.time.split(':').map(Number);
+    const bTimeParts = b.time.split(':').map(Number);
+    
+    // Compare hours
+    if (aTimeParts[0] !== bTimeParts[0]) {
+      return bTimeParts[0] - aTimeParts[0]; // Descending order (newer first)
+    }
+    
+    // Compare minutes if hours are the same
+    return bTimeParts[1] - aTimeParts[1]; // Descending order (newer first)
+  });
+    
   // Then use sortedMessages for filtering
   const filteredMessages = sortedMessages.filter(message => {
     const matchesSearch = searchQuery === '' || 
@@ -670,30 +731,12 @@ const sortedMessages = [...messages].sort((a, b) => {
     return matchesSearch;
   });
 
-  // // Filter messages based on search and user ID
-  // const filteredMessages = messages.filter(message => {
-  //   const matchesSearch = searchQuery === '' || 
-  //                     message.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-  //                     message.message?.toLowerCase().includes(searchQuery.toLowerCase());
-  //   return matchesSearch;
-  // });
   
   Logger.debug(COMPONENT, `Filtering messages`, {
     totalMessages: messages.length,
     filteredCount: filteredMessages.length,
     searchQuery: searchQuery || '(empty)'
   });
-
-  // Render loading state
-  if (isLoading) {
-    Logger.debug(COMPONENT, 'Rendering loading state');
-    return (
-      <View style={[ChatBoxStyles.wrapper, ChatBoxStyles.loadingContainer]}>
-        <ActivityIndicator size="large" color="#ADD8E6" />
-        <Text style={ChatBoxStyles.loadingText}>Loading your chats...</Text>
-      </View>
-    );
-  }
 
   // Render message item
   const renderMessageItem = ({ item }) => {
@@ -737,7 +780,7 @@ const sortedMessages = [...messages].sort((a, b) => {
     return (
       <View style={ChatBoxStyles.emptyContainer}>
         <Image 
-          source={require('/Users/ravis/SayItHere/assets/mic.png')} 
+          source={require('./assets/mic.png')} 
           style={ChatBoxStyles.emptyIcon} 
         />
         <Text style={ChatBoxStyles.emptyTitle}>No Chats Yet</Text>
@@ -838,9 +881,4 @@ const sortedMessages = [...messages].sort((a, b) => {
     </View>
   );
 };
- 
-
 export default ChatBox;
-
-
-

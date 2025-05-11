@@ -71,21 +71,22 @@ const Logger = {
 };
 
 // Define your API base URL based on platform
-const BASE_URL = Platform.select({
-  android: Constants.isDevice 
-    ? 'http://192.168.1.6:8080'  // Physical Android device
-    : 'http://10.0.2.2:8080',    // Android emulator
-  ios: Constants.isDevice
-    ? 'http://192.168.1.6:8080'  // Physical iOS device
-    : 'http://localhost:8080',   // iOS simulator
-  web: 'http://localhost:8080',
-  default: 'http://127.0.0.1:8080'
-});
+const BASE_URL = 'http://43.205.212.84:8081'; // Your EC2 public IP and port
 
 Logger.info('CONFIG', `API Base URL configured as: ${BASE_URL} for ${Platform.OS} (${Constants.isDevice ? 'physical device' : 'emulator/simulator'})`);
 
+// Helper function to generate a UUID
+const generateUUID = () => {
+  // This creates a RFC4122 version 4 compliant UUID
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+};
+
 const SignUpScreen = ({ navigation }) => {
   const COMPONENT = 'SignUpScreen';
+  const [id, setId] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -93,15 +94,20 @@ const SignUpScreen = ({ navigation }) => {
 
   // New state for tracking validation errors
   const [errors, setErrors] = useState({
+    id: '',
     username: '',
     email: '',
     password: '',
     confirmPassword: ''
   });
 
-  // Component mount logging
+  // Generate a UUID when component mounts
   useEffect(() => {
     Logger.info(COMPONENT, 'Component mounted');
+    const uuid = generateUUID();
+    setId(uuid);
+    Logger.debug(COMPONENT, 'Auto-generated ID for new user', { id: uuid });
+    
     return () => {
       Logger.info(COMPONENT, 'Component unmounting');
     };
@@ -119,10 +125,11 @@ const SignUpScreen = ({ navigation }) => {
 
   // Function to handle signup and send data to backend
   const handleSignUp = async () => {
-    Logger.info(COMPONENT, 'Sign up attempt initiated', { username, email });
+    Logger.info(COMPONENT, 'Sign up attempt initiated', { username, email, id });
     
     // Reset previous errors
     setErrors({
+      id: '',
       username: '',
       email: '',
       password: '',
@@ -138,6 +145,13 @@ const SignUpScreen = ({ navigation }) => {
     const newErrors = {};
 
     // Validate all fields
+    if (!id) {
+      // Generate a new ID if somehow missing
+      const newId = generateUUID();
+      setId(newId);
+      Logger.info(COMPONENT, 'Generated missing ID on submit', { id: newId });
+    }
+
     if (!username) {
       newErrors.username = 'Username is required';
       Logger.warn(COMPONENT, 'Username validation failed: empty field');
@@ -181,8 +195,10 @@ const SignUpScreen = ({ navigation }) => {
 
     // Proceed with API request if validation passes
     try {
-      const url = `${BASE_URL}/signup`;
+      // Match the endpoint in AuthController which is "/api/users/signup"
+      const url = `${BASE_URL}/api/users/signup`;
       const data = {
+        id,
         username,
         email,
         password,
@@ -190,6 +206,7 @@ const SignUpScreen = ({ navigation }) => {
       };
       
       Logger.api('POST', url, { 
+        id,
         username, 
         email, 
         password: '******', 
@@ -197,40 +214,52 @@ const SignUpScreen = ({ navigation }) => {
       });
       
       const response = await axios.post(url, data);
-      Logger.api('POST', url, { success: !!response.data.message }, response.status);
+      Logger.api('POST', url, { success: response.data.success }, response.status);
       
-      Logger.info(COMPONENT, 'Signup successful', { username, email });
+      if (response.data.success) {
+        Logger.info(COMPONENT, 'Signup successful', { username, email, id });
 
-      // Save user data to AsyncStorage
-      const userData = {
-        username,
-        email,
-        profileImage: null
-      };
+        // Save user data to AsyncStorage
+        const userData = {
+          id,
+          username,
+          email,
+          userType: 'user', // Default user type
+          profileImage: null
+        };
 
-      Logger.debug(COMPONENT, 'Saving user data to AsyncStorage');
-      await AsyncStorage.setItem('userData', JSON.stringify(userData));
-      Logger.debug(COMPONENT, 'User data saved successfully');
+        Logger.debug(COMPONENT, 'Saving user data to AsyncStorage');
+        await AsyncStorage.setItem('userData', JSON.stringify(userData));
+        Logger.debug(COMPONENT, 'User data saved successfully');
 
-      Alert.alert("Success", response.data.message);
-      Logger.info(COMPONENT, 'Navigating to Login screen after successful signup');
-      navigation.navigate("Login"); // Navigate to login after successful signup
+        Alert.alert("Success", response.data.message || "User registered successfully!");
+        Logger.info(COMPONENT, 'Navigating to Login screen after successful signup');
+        navigation.navigate("Login"); // Navigate to login after successful signup
+      } else {
+        Logger.error(COMPONENT, 'Signup failed: Server returned success=false', response.data);
+        Alert.alert("Error", response.data.message || "Failed to sign up. Try again.");
+      }
     } catch (error) {
       // Check for specific error scenarios
       if (error.response) {
         if (error.response.status === 409) {
-          // Username or email already exists
-          if (error.response.data.includes('username')) {
-            Logger.error(COMPONENT, 'Signup failed: Username already taken', error);
-            setErrors(prev => ({...prev, username: 'Username is already taken'}));
+          // Handle conflict errors
+          const errorMsg = error.response.data.message || error.response.data;
+          Logger.error(COMPONENT, `Signup failed: ${errorMsg}`, error);
+          
+          if (typeof errorMsg === 'string') {
+            if (errorMsg.includes('username')) {
+              setErrors(prev => ({...prev, username: 'Username is already taken'}));
+            }
+            if (errorMsg.includes('email')) {
+              setErrors(prev => ({...prev, email: 'Email is already registered'}));
+            }
           }
-          if (error.response.data.includes('email')) {
-            Logger.error(COMPONENT, 'Signup failed: Email already registered', error);
-            setErrors(prev => ({...prev, email: 'Email is already registered'}));
-          }
+          
+          Alert.alert("Registration Failed", errorMsg);
         } else {
           Logger.error(COMPONENT, 'Signup failed: Server error', error);
-          Alert.alert("Error", "Failed to sign up. Try again.");
+          Alert.alert("Error", error.response.data.message || "Failed to sign up. Try again.");
         }
       } else {
         Logger.error(COMPONENT, 'Signup failed: Unexpected error', error);

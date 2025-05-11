@@ -1247,6 +1247,30 @@ const ConfidantChatPageStyles = StyleSheet.create ({
     paddingVertical: 8,
     maxWidth: '100%',
   },
+  mediaButtonsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: 90, // Adjust width as needed
+  },
+  videoButtonSmall: {
+    backgroundColor: '#4682B4', // A different blue to distinguish from mic button
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 10,
+  },
+  // If your micButtonSmall wasn't defined before, add this too:
+  micButtonSmall: {
+    backgroundColor: '#1E90FF',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   userBubble: {
     backgroundColor: '#0084FF',
   },

@@ -22,11 +22,11 @@ import { theme, globalStyles, } from './GlobalStyles';
 
 export const BASE_URL = Platform.OS === 'android'
   ? Constants.isDevice
-    ? 'http://192.168.1.6:8080'    // Physical Android device
+    ? 'http://3.108.227.59:8081'    // Physical Android device
     : 'http://10.0.2.2:8080'       // Android emulator
   : Constants.isDevice
-    ? 'http://192.168.1.6:8080'    // Physical iOS device
-    : 'http://localhost:8080';     // iOS simulator
+    ? 'http://3.108.227.59:8081'    // Physical iOS device
+    : 'http://3.108.227.59:8081';     // iOS simulator
 
 export const API_URL = BASE_URL;
 export const API_BASE_URL = `${BASE_URL}/api`;
@@ -272,7 +272,7 @@ const ConfidantChatBox = ({ defaultUserId = 'default' }) => {
         name: chatInfo?.conversationName || `Opinion Seeker ${newCounter}`,
         message: previewMessage,
         time: new Date(messageData.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-        profilePic: require('/Users/ravis/SayItHere/assets/mic.png'),
+        profilePic: require('./assets/mic.png'),
         unread: 1,
         audioUri: messageData.mediaUrl,
         audioDuration: messageData.audioDuration,
@@ -478,7 +478,7 @@ const ConfidantChatBox = ({ defaultUserId = 'default' }) => {
             name: chat.conversationName,
             message: chat.lastMessagePreview || 'No messages yet',
             time: new Date(chat.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-            profilePic: require('/Users/ravis/SayItHere/assets/mic.png'),
+            profilePic: require('./assets/mic.png'),
             unread: chat.unreadCount || 0,
             audioUri: chat.lastMessageMediaUrl,
             audioDuration: chat.lastMessageDuration,
@@ -666,7 +666,7 @@ const ConfidantChatBox = ({ defaultUserId = 'default' }) => {
             name: `Opinion Seeker ${chatSeekerNumber}`,
             message: `Audio (${duration})`,
             time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-            profilePic: require('/Users/ravis/SayItHere/assets/mic.png'),
+            profilePic: require('./assets/mic.png'),
             unread: 0, // 0 since this user created it
             audioUri: audioUrl,
             audioDuration: duration,
@@ -950,7 +950,7 @@ const ConfidantChatBox = ({ defaultUserId = 'default' }) => {
         ) : (
           <View style={ConfidantChatBoxStyles.emptyContainer}>
             <Image 
-              source={require('/Users/ravis/SayItHere/assets/mic.png')} 
+              source={require('./assets/mic.png')} 
               style={ConfidantChatBoxStyles.emptyIcon} 
             />
             <Text style={ConfidantChatBoxStyles.emptyTitle}>No Opinion Requests Yet</Text>

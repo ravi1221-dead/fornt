@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Image, SafeAreaView, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialIcons';
@@ -9,6 +9,8 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import * as SplashScreen from 'expo-splash-screen';
+
 
 // Logger utility for consistent and informative logging
 const Logger = {
@@ -71,16 +73,7 @@ const Logger = {
 };
 
 // Define your API base URL based on platform
-const BASE_URL = Platform.select({
-  android: Constants.isDevice 
-    ? 'http://192.168.1.6:8080'  // Physical Android device
-    : 'http://10.0.2.2:8080',    // Android emulator
-  ios: Constants.isDevice
-    ? 'http://192.168.1.6:8080'  // Physical iOS device
-    : 'http://localhost:8080',   // iOS simulator
-  web: 'http://localhost:8080',
-  default: 'http://127.0.0.1:8080'
-});
+const BASE_URL = 'http://3.108.227.59:8081'; // Your EC2 public IP and port
 
 Logger.info('CONFIG', `API Base URL configured as: ${BASE_URL} for ${Platform.OS} (${Constants.isDevice ? 'physical device' : 'emulator/simulator'})`);
 
@@ -94,7 +87,7 @@ const LoginScreen = ({ navigation }) => {
   });
 
   // Component mount logging
-  React.useEffect(() => {
+  useEffect(() => {
     Logger.info(COMPONENT, 'Component mounted');
     return () => {
       Logger.info(COMPONENT, 'Component unmounting');
@@ -137,7 +130,8 @@ const LoginScreen = ({ navigation }) => {
    
     try {
       Logger.info(COMPONENT, 'Form validation passed, attempting API login');
-      const url = `${BASE_URL}/login`;
+      // Match the endpoint in AuthController which is "/api/users/login"
+      const url = `${BASE_URL}/api/users/login`;
       const data = { email, password };
       
       Logger.api('POST', url, { email, password: '******' });
@@ -166,15 +160,17 @@ const LoginScreen = ({ navigation }) => {
           username, 
           email,
           userType,
-          profileImage: response.data.profileImage || null 
+          profileImage: response.data.user.profileImage || null 
         };
         
         Logger.debug(COMPONENT, 'Saving user data to AsyncStorage');
         await AsyncStorage.setItem('userData', JSON.stringify(userData));
         Logger.debug(COMPONENT, 'User data saved successfully');
  
-        // Navigate based on userType
-        if (userType === 'confidant') {
+        // Handle the redirectTo path from the backend
+        const redirectPath = response.data.redirectTo;
+        
+        if (redirectPath === '/confidant-chat') {
           Logger.info(COMPONENT, 'Navigating to ConfidantChatBox (confidant user)');
           navigation.navigate('ConfidantChatBox');
         } else {
@@ -182,6 +178,9 @@ const LoginScreen = ({ navigation }) => {
           Logger.info(COMPONENT, 'Navigating to Home (opinion seeker)', { userId: id });
           navigation.navigate('Home', { userId: id });
         }
+      } else {
+        Logger.error(COMPONENT, 'Login failed: Server returned success=false', response.data);
+        Alert.alert("Login Failed", response.data.message || "Invalid email or password. Please try again.");
       }
     } catch (error) {
       if (error.response) {
@@ -193,7 +192,7 @@ const LoginScreen = ({ navigation }) => {
           Alert.alert("Login Failed", "Email not registered. Please sign up first.");
         } else {
           Logger.error(COMPONENT, 'Login failed: Unexpected server error', error);
-          Alert.alert("Error", "An unexpected error occurred. Please try again.");
+          Alert.alert("Error", error.response.data.message || "An unexpected error occurred. Please try again.");
         }
       } else if (error.request) {
         Logger.error(COMPONENT, 'Login failed: Network error', error);
@@ -202,23 +201,6 @@ const LoginScreen = ({ navigation }) => {
         Logger.error(COMPONENT, 'Login failed: Unexpected error', error);
         Alert.alert("Error", "An unexpected error occurred. Please try again.");
       }
-    }
-  };
-
-  const testServerConnection = async () => {
-    Logger.info(COMPONENT, 'Testing server connection');
-    try {
-      const url = `${BASE_URL}/api/health-check`;
-      Logger.api('GET', url);
-      
-      const response = await axios.get(url);
-      Logger.api('GET', url, response.data, response.status);
-      
-      Logger.info(COMPONENT, 'Server connection successful', response.data);
-      Alert.alert("Connection Successful", "Server is reachable!");
-    } catch (error) {
-      Logger.error(COMPONENT, 'Server connection failed', error);
-      Alert.alert("Connection Failed", "Could not reach the server");
     }
   };
 

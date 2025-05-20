@@ -1,43 +1,62 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, Image, TouchableOpacity, SafeAreaView, ScrollView } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import Icon from 'react-native-vector-icons/MaterialIcons';
-import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
-import Ionicons from 'react-native-vector-icons/Ionicons';
+import React, { useState, useEffect, useCallback } from "react";
+import {
+  View,
+  Text,
+  Image,
+  TouchableOpacity,
+  SafeAreaView,
+  ScrollView,
+} from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Icon from "react-native-vector-icons/MaterialIcons";
+import FontAwesome5 from "react-native-vector-icons/FontAwesome5";
+import Ionicons from "react-native-vector-icons/Ionicons";
 import { useFonts, Knewave_400Regular } from "@expo-google-fonts/knewave";
 import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
-import * as ImagePicker from 'expo-image-picker';
-import AppLoading from 'expo-app-loading';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { theme, globalStyles, SettingsStyles } from './GlobalStyles';
+import * as ImagePicker from "expo-image-picker";
+//import AppLoading from 'expo-app-loading';
+import * as SplashScreen from "expo-splash-screen";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { theme, globalStyles, SettingsStyles } from "./GlobalStyles";
+
+SplashScreen.preventAutoHideAsync();
 
 const SettingsScreen = ({ navigation, route }) => {
   // Load custom fonts
   let [fontsLoaded] = useFonts({
     Knewave_400Regular,
-    KolkerBrush_400Regular
+    KolkerBrush_400Regular,
   });
 
   // State for user data
   const [profileImage, setProfileImage] = useState(null);
-  const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    const hideSplash = async () => {
+      if (fontsLoaded) {
+        await SplashScreen.hideAsync();
+      }
+    };
+    hideSplash();
+  }, [fontsLoaded]);
 
   // Fetch user data from AsyncStorage on component mount
   useEffect(() => {
     const loadUserData = async () => {
       try {
-        const userData = await AsyncStorage.getItem('userData');
+        const userData = await AsyncStorage.getItem("userData");
         if (userData) {
           const parsedUserData = JSON.parse(userData);
-          setUsername(parsedUserData.username || '');
-          setEmail(parsedUserData.email || '');
+          setUsername(parsedUserData.username || "");
+          setEmail(parsedUserData.email || "");
           if (parsedUserData.profileImage) {
             setProfileImage(parsedUserData.profileImage);
           }
         }
       } catch (error) {
-        console.error('Error loading user data:', error);
+        console.error("Error loading user data:", error);
       }
     };
 
@@ -54,29 +73,32 @@ const SettingsScreen = ({ navigation, route }) => {
 
     if (!result.canceled) {
       setProfileImage(result.assets[0].uri);
-      
+
       // Save the updated profile image
       try {
-        const userData = await AsyncStorage.getItem('userData');
+        const userData = await AsyncStorage.getItem("userData");
         if (userData) {
           const parsedUserData = JSON.parse(userData);
           parsedUserData.profileImage = result.assets[0].uri;
-          await AsyncStorage.setItem('userData', JSON.stringify(parsedUserData));
+          await AsyncStorage.setItem(
+            "userData",
+            JSON.stringify(parsedUserData)
+          );
         }
       } catch (error) {
-        console.error('Error updating profile image:', error);
+        console.error("Error updating profile image:", error);
       }
     }
   };
 
   const handleLogout = async () => {
     // Clear user data from AsyncStorage on logout
-    await AsyncStorage.removeItem('userData');
+    await AsyncStorage.removeItem("userData");
     navigation.navigate("Login");
   };
 
   if (!fontsLoaded) {
-    return <AppLoading />;
+    return null;
   }
 
   return (
@@ -89,7 +111,10 @@ const SettingsScreen = ({ navigation, route }) => {
       <SafeAreaView style={SettingsStyles.container}>
         {/* Header */}
         <View style={SettingsStyles.header}>
-          <TouchableOpacity style={SettingsStyles.backButton} onPress={() => navigation.goBack()}>
+          <TouchableOpacity
+            style={SettingsStyles.backButton}
+            onPress={() => navigation.goBack()}
+          >
             <Icon name="arrow-back" size={24} color="#333" />
           </TouchableOpacity>
           <Text style={SettingsStyles.headerTitle}>Settings</Text>
@@ -98,23 +123,31 @@ const SettingsScreen = ({ navigation, route }) => {
         <ScrollView style={SettingsStyles.contentContainer}>
           {/* Profile Section */}
           <View style={SettingsStyles.profileSection}>
-            <TouchableOpacity style={SettingsStyles.profileImageContainer} onPress={pickImage}>
+            <TouchableOpacity
+              style={SettingsStyles.profileImageContainer}
+              onPress={pickImage}
+            >
               {profileImage ? (
-                <Image 
-                  source={{ uri: profileImage }} 
-                  style={SettingsStyles.profileImage} 
+                <Image
+                  source={{ uri: profileImage }}
+                  style={SettingsStyles.profileImage}
                 />
               ) : (
                 <View style={SettingsStyles.profileImagePlaceholder}>
                   <Icon name="person" size={50} color="#ccc" />
                 </View>
               )}
-              <TouchableOpacity style={SettingsStyles.editButton} onPress={pickImage}>
+              <TouchableOpacity
+                style={SettingsStyles.editButton}
+                onPress={pickImage}
+              >
                 <Icon name="edit" size={16} color="#FFF" />
               </TouchableOpacity>
             </TouchableOpacity>
-            <Text style={SettingsStyles.userName}>{username || 'User'}</Text>
-            <Text style={SettingsStyles.userEmail}>{email || 'user@example.com'}</Text>
+            <Text style={SettingsStyles.userName}>{username || "User"}</Text>
+            <Text style={SettingsStyles.userEmail}>
+              {email || "user@example.com"}
+            </Text>
           </View>
 
           {/* Options Section */}
@@ -125,24 +158,28 @@ const SettingsScreen = ({ navigation, route }) => {
               </View>
               <View style={SettingsStyles.optionTextContainer}>
                 <Text style={SettingsStyles.optionTitle}>Profile</Text>
-                <Text style={SettingsStyles.optionDescription}>Edit your personal information</Text>
+                <Text style={SettingsStyles.optionDescription}>
+                  Edit your personal information
+                </Text>
               </View>
               <Icon name="chevron-right" size={24} color="#888" />
             </TouchableOpacity>
 
             <View style={SettingsStyles.separator} />
-            
+
             <TouchableOpacity style={SettingsStyles.optionItem}>
               <View style={SettingsStyles.optionIconContainer}>
                 <Icon name="info" size={24} color="#333" />
               </View>
               <View style={SettingsStyles.optionTextContainer}>
                 <Text style={SettingsStyles.optionTitle}>About Us</Text>
-                <Text style={SettingsStyles.optionDescription}>Learn more about our app</Text>
+                <Text style={SettingsStyles.optionDescription}>
+                  Learn more about our app
+                </Text>
               </View>
               <Icon name="chevron-right" size={24} color="#888" />
             </TouchableOpacity>
-            
+
             <View style={SettingsStyles.separator} />
 
             <TouchableOpacity style={SettingsStyles.optionItem}>
@@ -151,7 +188,9 @@ const SettingsScreen = ({ navigation, route }) => {
               </View>
               <View style={SettingsStyles.optionTextContainer}>
                 <Text style={SettingsStyles.optionTitle}>Notifications</Text>
-                <Text style={SettingsStyles.optionDescription}>Manage notification settings</Text>
+                <Text style={SettingsStyles.optionDescription}>
+                  Manage notification settings
+                </Text>
               </View>
               <Icon name="chevron-right" size={24} color="#888" />
             </TouchableOpacity>
@@ -163,49 +202,64 @@ const SettingsScreen = ({ navigation, route }) => {
                 <Icon name="security" size={24} color="#333" />
               </View>
               <View style={SettingsStyles.optionTextContainer}>
-                <Text style={SettingsStyles.optionTitle}>Privacy & Security</Text>
-                <Text style={SettingsStyles.optionDescription}>Manage your privacy settings</Text>
+                <Text style={SettingsStyles.optionTitle}>
+                  Privacy & Security
+                </Text>
+                <Text style={SettingsStyles.optionDescription}>
+                  Manage your privacy settings
+                </Text>
               </View>
               <Icon name="chevron-right" size={24} color="#888" />
             </TouchableOpacity>
-            
+
             <View style={SettingsStyles.separator} />
 
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[SettingsStyles.optionItem, SettingsStyles.logoutOption]}
               onPress={handleLogout}
             >
-              <View style={[SettingsStyles.optionIconContainer, SettingsStyles.logoutIcon]}>
+              <View
+                style={[
+                  SettingsStyles.optionIconContainer,
+                  SettingsStyles.logoutIcon,
+                ]}
+              >
                 <Icon name="logout" size={24} color="#d8366f" />
               </View>
               <View style={SettingsStyles.optionTextContainer}>
-                <Text style={[SettingsStyles.optionTitle, SettingsStyles.logoutText]}>Logout</Text>
+                <Text
+                  style={[
+                    SettingsStyles.optionTitle,
+                    SettingsStyles.logoutText,
+                  ]}
+                >
+                  Logout
+                </Text>
               </View>
             </TouchableOpacity>
           </View>
         </ScrollView>
-        
+
         {/* Navbar */}
         <View style={SettingsStyles.navbar}>
-          <TouchableOpacity 
-            style={SettingsStyles.navButton} 
+          <TouchableOpacity
+            style={SettingsStyles.navButton}
             activeOpacity={0.7}
             onPress={() => navigation.navigate("Home")}
           >
             <FontAwesome5 name="home" size={50} color="#696969" />
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={SettingsStyles.chatButton} 
+          <TouchableOpacity
+            style={SettingsStyles.chatButton}
             activeOpacity={0.7}
             onPress={() => navigation.navigate("ChatBox")}
-            
           >
             <View style={SettingsStyles.chatIconContainer}>
               <Ionicons name="chatbubbles" size={38} color="#ADD8E6" />
             </View>
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={SettingsStyles.navButton} 
+          <TouchableOpacity
+            style={SettingsStyles.navButton}
             activeOpacity={0.7}
             onPress={() => navigation.navigate("Settings")}
           >

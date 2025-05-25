@@ -24,11 +24,11 @@ import { theme, globalStyles } from "./GlobalStyles";
 export const BASE_URL =
   Platform.OS === "android"
     ? Constants.isDevice
-      ? "http://3.108.227.59:8081" // Physical Android device
-      : "http://10.0.2.2:8080" // Android emulator
+      ? "https://sayit-here.com/" // Physical Android device
+      : "https://sayit-here.com/" // Android emulator
     : Constants.isDevice
-    ? "http://3.108.227.59:8081" // Physical iOS device
-    : "http://3.108.227.59:8081"; // iOS simulator
+    ? "http://3.108.227.59:8443" // Physical iOS device
+    : "http://3.108.227.59:8443"; // iOS simulator
 
 export const API_URL = BASE_URL;
 export const API_BASE_URL = `${BASE_URL}/api`;

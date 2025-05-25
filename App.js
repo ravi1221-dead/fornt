@@ -1,7 +1,7 @@
 import React, { useEffect, useCallback, useState } from "react";
 import { NavigationContainer } from "@react-navigation/native";
 import { createStackNavigator } from "@react-navigation/stack";
-import * as SplashScreen from "expo-splash-screen";
+//import * as SplashScreen from "expo-splash-screen";
 
 // Import screens
 import LoginScreen from "./LoginScreen";
@@ -16,7 +16,7 @@ import ForgotPassword from "./ForgotPassword";
 import VideoRecording from "./VideoRecording";
 import AudioDebugger from "./AudioDebugger";
 const Stack = createStackNavigator();
-SplashScreen.preventAutoHideAsync();
+//SplashScreen.preventAutoHideAsync();
 
 const App = () => {
   return (

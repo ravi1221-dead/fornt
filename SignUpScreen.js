@@ -83,7 +83,8 @@ const Logger = {
 };
 
 // Define your API base URL based on platform
-const BASE_URL = "http://43.205.212.84:8081"; // Your EC2 public IP and port
+const BASE_URL = "https://sayit-here.com/";
+//"http://43.205.212.84:8081"; // Your EC2 public IP and port
 
 Logger.info(
   "CONFIG",

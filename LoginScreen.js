@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -83,7 +83,7 @@ const Logger = {
 };
 
 // Define your API base URL based on platform
-const BASE_URL = "http://localhost:8081";
+const BASE_URL = "https://sayit-here.com/";
 //'http://3.108.227.59:8081'; // Your EC2 public IP and port
 
 Logger.info(
@@ -114,12 +114,16 @@ const LoginScreen = ({ navigation }) => {
     Knewave_400Regular,
     KolkerBrush_400Regular,
   });
-
-  const onLayoutRootView = useCallback(async () => {
-    if (!fontsLoaded) {
-      await SplashScreen.hideAsync();
+  useEffect(() => {
+    if (fontsLoaded) {
+      SplashScreen.hideAsync();
     }
   }, [fontsLoaded]);
+  //const onLayoutRootView = useCallback(async () => {
+  //if (!fontsLoaded) {
+  //await SplashScreen.hideAsync();
+  //}
+  //}, [fontsLoaded]);
   if (!fontsLoaded) {
     Logger.debug(COMPONENT, "Fonts not loaded yet, returning null");
     return null;
@@ -154,6 +158,7 @@ const LoginScreen = ({ navigation }) => {
       Logger.info(COMPONENT, "Form validation passed, attempting API login");
       // Match the endpoint in AuthController which is "/api/users/login"
       const url = `${BASE_URL}/api/users/login`;
+      console.log(url);
       const data = { email, password };
 
       Logger.api("POST", url, { email, password: "******" });

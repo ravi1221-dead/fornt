@@ -7,6 +7,7 @@ import {
   Image,
   ActivityIndicator,
   SafeAreaView,
+  StyleSheet,
   Alert,
   TextInput,
   Keyboard,
@@ -19,10 +20,11 @@ import { Audio } from "expo-av";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import axios from "axios";
 import Constants from "expo-constants";
-import { theme, globalStyles, ConfidantChatPageStyles } from "./GlobalStyles";
+// import { theme, globalStyles, ConfidantChatPageStyles } from "./GlobalStyles";
 import NetInfo from "@react-native-community/netinfo";
 import * as FileSystem from "expo-file-system";
-import AudioDebugger from "./AudioDebugger";
+import { Video } from 'expo-av';
+import { Modal, StatusBar } from 'react-native';
 
 // Define your API base URL
 const API_BASE_URL =
@@ -31,8 +33,8 @@ const API_BASE_URL =
       ? "https://sayit-here.com//api" // Physical Android device
       : "https://sayit-here.com//api" // Android emulator
     : Constants.isDevice
-    ? "http://3.108.227.59:8443/api" // Physical iOS device
-    : "http://3.108.227.59:8443/api"; // iOS simulator
+    ? "http://3.108.227.59:8443//api" // Physical iOS device
+    : "http://3.108.227.59:8443//api"; // iOS simulator
 
 // Create axios instance with default config
 const api = axios.create({
@@ -76,9 +78,10 @@ const ConfidantChatPage = () => {
 
   // Extract params with default values
   const chatId = route.params?.chatId || `chat-${Date.now()}`;
-  const initialAudioUri = route.params?.audioUri;
-  const initialAudioDuration = route.params?.audioDuration || "0:00";
+  const initialVideoUri = route.params?.videoUri;
+  const initialVideoDuration = route.params?.videoDuration || "0:00";
   const isNewChat = route.params?.isNewChat || false;
+  const isNewVideo = route.params?.isNewVideo || false;
   const chatName = route.params?.chatName || "Chat";
   const confidantNumber = route.params?.confidantNumber || 1;
   const userId = route.params?.userId || "default";
@@ -88,18 +91,21 @@ const ConfidantChatPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentlyPlayingId, setCurrentlyPlayingId] = useState(null);
-  const [isUploadingAudio, setIsUploadingAudio] = useState(false);
   const [networkError, setNetworkError] = useState(false);
   const [messageQueue, setMessageQueue] = useState([]);
   const [isOffline, setIsOffline] = useState(false);
   const [textMessage, setTextMessage] = useState("");
   const [isSendingText, setIsSendingText] = useState(false);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [fullscreenVideo, setFullscreenVideo] = useState(null);
+  const [isFullscreenVisible, setIsFullscreenVisible] = useState(false);
 
   // Refs
   const soundRef = useRef(null);
   const isMountedRef = useRef(true);
   const networkRetryTimerRef = useRef(null);
   const flatListRef = useRef(null);
+  const videoRefs = useRef({}); // Store video refs for each message
 
   // Cleanup when component unmounts
   useEffect(() => {
@@ -111,6 +117,12 @@ const ConfidantChatPage = () => {
       if (networkRetryTimerRef.current) {
         clearInterval(networkRetryTimerRef.current);
       }
+      // Cleanup video refs
+      Object.values(videoRefs.current).forEach(ref => {
+        if (ref && ref.unloadAsync) {
+          ref.unloadAsync();
+        }
+      });
     };
   }, []);
 
@@ -133,15 +145,84 @@ const ConfidantChatPage = () => {
     };
   }, []);
 
+  // Handle new video from VideoRecording page
   useEffect(() => {
-    // Log the Expo Audio library version
-    console.log("Expo Audio version:", Audio.VERSION);
+    if (isNewVideo && initialVideoUri) {
+      console.log("Adding new video message:", initialVideoUri);
+      addNewVideoMessage();
+    }
+  }, [isNewVideo, initialVideoUri]);
 
-    // Check if the device can play audio
-    Audio.getPermissionsAsync().then(({ status }) => {
-      console.log("Audio permissions status:", status);
-    });
-  }, []);
+  useEffect(() => {
+    if (messages.length > 0) {
+      console.log('[VIDEO_DEBUG] Current messages:', messages.length);
+      messages.forEach(msg => {
+        if (msg.type === 'video') {
+          debugVideoMessage(msg);
+        }
+      });
+    }
+  }, [messages]);
+
+  // Add new video message to chat
+  const addNewVideoMessage = async () => {
+    try {
+      const timestamp = new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    
+      const newMessage = {
+        id: route.params?.videoMessageId || `video-msg-${Date.now()}`,
+        sender: "me",
+        type: "video",
+        videoUri: initialVideoUri, // This should be the local URI first
+        videoDuration: initialVideoDuration,
+        timestamp: timestamp,
+        userId: userId,
+      };
+
+      // Add message to the list IMMEDIATELY with local URI
+      setMessages((prevMessages) => [...prevMessages, newMessage]);
+
+      // Upload to S3 in background and update the message
+      if (initialVideoUri.startsWith("file://")) {
+        try {
+          setIsUploadingVideo(true);
+          const s3Url = await uploadVideoToS3(initialVideoUri);
+        
+          // Update the message with S3 URL
+          setMessages((prevMessages) => 
+            prevMessages.map(msg => 
+              msg.id === newMessage.id 
+                ? { ...msg, videoUri: s3Url }  
+                : msg
+            )
+          );
+        
+          // Update the message object for backend
+          newMessage.videoUri = s3Url;
+        } catch (uploadError) {
+          console.error("Error uploading video to S3:", uploadError);
+          // Continue with local URI
+        } finally {
+          setIsUploadingVideo(false);
+        }
+      }
+
+      // Send to backend
+      await createMessageInBackend(newMessage);
+
+      // Scroll to bottom
+      if (flatListRef.current) {
+        setTimeout(() => {
+          flatListRef.current.scrollToEnd({ animated: true });
+        }, 100);
+      }
+    } catch (error) {
+      console.error("Error adding new video message:", error);
+    }
+  };
 
   // Process pending messages
   const processMessageQueue = async () => {
@@ -193,14 +274,16 @@ const ConfidantChatPage = () => {
           sender: msg.senderId === userId ? "me" : "other",
           text: msg.messageContent || "",
           type: msg.messageType || "text",
-          audioUri: msg.mediaUrl || null,
-          audioDuration: msg.audioDuration || "0:00",
+          audioUri: msg.messageType === "audio" ? msg.mediaUrl : null,
+          audioDuration: msg.messageType === "audio" ? msg.audioDuration : "0:00",
+          videoUri: msg.messageType === "video" ? msg.mediaUrl : null,
+          videoDuration: msg.messageType === "video" ? msg.audioDuration : "0:00",
           timestamp: new Date(msg.timestamp).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
           }),
           senderName: msg.senderId === userId ? "You" : chatName,
-          profilePic: require("./assets/mic_clean.png"),
+          profilePic: require("./assets/mic.png"),
           userId: userId,
         }));
 
@@ -267,7 +350,7 @@ const ConfidantChatPage = () => {
           setMessages(parsedMessages);
           setIsLoading(false);
         }
-      } else if (isNewChat && initialAudioUri) {
+      } else if (isNewChat && initialVideoUri) {
         createInitialChat();
       } else {
         if (isMountedRef.current) {
@@ -296,7 +379,7 @@ const ConfidantChatPage = () => {
           chatId: chatIdToUse,
           participants: [userId, `confidant-${confidantNumber}`],
           conversationName: chatName,
-          conversationType: "audio",
+          conversationType: "video",
           userId: userId,
           confidantNumber: confidantNumber,
         });
@@ -314,25 +397,25 @@ const ConfidantChatPage = () => {
     // Initialize with empty array
     let initialMessages = [];
 
-    // Add initial audio message if provided
-    if (initialAudioUri) {
+    // Add initial video message if provided
+    if (initialVideoUri) {
       // If it's a local URI, upload to S3 first
-      let finalAudioUri = initialAudioUri;
-      if (initialAudioUri.startsWith("file://")) {
+      let finalVideoUri = initialVideoUri;
+      if (initialVideoUri.startsWith("file://")) {
         try {
-          finalAudioUri = await uploadAudioToS3(initialAudioUri);
+          finalVideoUri = await uploadVideoToS3(initialVideoUri);
         } catch (error) {
-          console.error("Error uploading initial audio to S3:", error);
+          console.error("Error uploading initial video to S3:", error);
           // Continue with local URI as fallback
         }
       }
 
       initialMessages.push({
-        id: `msg-initial-audio-${Date.now() + 2}`,
+        id: `msg-initial-video-${Date.now() + 2}`,
         sender: "me",
-        type: "audio",
-        audioUri: finalAudioUri,
-        audioDuration: initialAudioDuration,
+        type: "video",
+        videoUri: finalVideoUri,
+        videoDuration: initialVideoDuration,
         timestamp: new Date().toLocaleTimeString([], {
           hour: "2-digit",
           minute: "2-digit",
@@ -374,7 +457,7 @@ const ConfidantChatPage = () => {
     try {
       // Transform message to backend format
       const messageData = {
-        id: message.id, // Added id field for DynamoDB primary key
+        id: message.id,
         chatId: chatId,
         messageId: message.id,
         senderId: message.sender === "me" ? userId : `confidant-auto`,
@@ -382,18 +465,18 @@ const ConfidantChatPage = () => {
         timestamp: new Date().toISOString(),
         readBy: [],
         messageType: message.type || "text",
-        mediaUrl: message.audioUri || null,
-        mediaStatus: message.audioUri ? "completed" : null,
-        audioDuration: message.audioDuration || null,
+        mediaUrl: message.videoUri || message.audioUri || null,
+        mediaStatus: (message.videoUri || message.audioUri) ? "completed" : null,
+        audioDuration: message.videoDuration || message.audioDuration || null,
       };
 
-      // If it's an audio message and we need to upload the file
+      // If it's a video message and we need to upload the file
       if (
-        message.type === "audio" &&
-        message.audioUri &&
-        message.audioUri.startsWith("file://")
+        message.type === "video" &&
+        message.videoUri &&
+        message.videoUri.startsWith("file://")
       ) {
-        const s3Url = await uploadAudioToS3(message.audioUri);
+        const s3Url = await uploadVideoToS3(message.videoUri);
         messageData.mediaUrl = s3Url;
       }
 
@@ -418,9 +501,10 @@ const ConfidantChatPage = () => {
       return false;
     }
   };
+
+  // Get signed URL for audio files (keep for incoming audio messages)
   const getSignedUrl = async (audioUri) => {
-    // Check if this is an S3 URL
-    console.log("started pre signedurl");
+    console.log("Getting signed URL for audio:", audioUri);
 
     audioUri = String(audioUri);
 
@@ -428,49 +512,44 @@ const ConfidantChatPage = () => {
       try {
         console.log("Getting presigned URL for S3 audio:", audioUri);
 
-        // Extract the key from the S3 URL - everything after the bucket name
         const bucketName = "sayithereuploadaudio";
         const s3Key = audioUri.split(
           bucketName + ".s3.ap-south-1.amazonaws.com/"
         )[1];
-        console.log(s3Key);
+        
         if (!s3Key) {
           console.error("Could not extract S3 key from URI:", audioUri);
-          return audioUri; // Return original URI if we can't parse it
+          return audioUri;
         }
 
-        // Call your backend API to get a signed URL
-        console.log();
         const response = await axios.get(
-          "http://3.108.227.59:8443/api/audio/signed-url",
+          "https://sayit-here.com//api/audio/signed-url",
           {
             params: { key: s3Key },
           }
         );
-        console.log("response.data:", JSON.stringify(response.data, null, 2));
 
         if (response.data && response.data.signedUrl) {
           console.log("Got presigned URL:", response.data.signedUrl);
           return response.data.signedUrl;
         } else {
           console.error("Failed to get presigned URL:", response.data);
-          return audioUri; // Return original URI as fallback
+          return audioUri;
         }
       } catch (error) {
         console.error("Error getting signed URL:", error);
-        return audioUri; // Return original URI as fallback
+        return audioUri;
       }
     }
-    console.log("ended");
 
-    // Return original URI if it's not an S3 URL
     return audioUri;
   };
-  // Upload audio to S3 via backend API
-  const uploadAudioToS3 = async (fileUri) => {
+
+  // Upload video to S3 via backend API
+  const uploadVideoToS3 = async (fileUri) => {
     try {
-      console.log(`Uploading audio file to S3: ${fileUri}`);
-      setIsUploadingAudio(true);
+      console.log(`Uploading video file to S3: ${fileUri}`);
+      setIsUploadingVideo(true);
 
       // Create form data for the file upload
       const formData = new FormData();
@@ -479,14 +558,14 @@ const ConfidantChatPage = () => {
       const fileName = fileUri.split("/").pop();
 
       // Append the file to the form data
-      formData.append("file", {
+      formData.append("video", {
         uri: fileUri,
-        name: fileName || `audio_${Date.now()}.m4a`,
-        type: "audio/m4a",
+        name: fileName || `video_${Date.now()}.mp4`,
+        type: "video/mp4",
       });
 
-      // Send the file to the audio controller endpoint
-      const response = await fetch(`${API_BASE_URL}/audio/upload`, {
+      // Send the file to the video controller endpoint
+      const response = await fetch(`${API_BASE_URL}/upload-video`, {
         method: "POST",
         body: formData,
         headers: {
@@ -499,15 +578,15 @@ const ConfidantChatPage = () => {
       }
 
       // Get the S3 URL from the response
-      const audioUrl = await response.text();
-      console.log("Audio uploaded to S3:", audioUrl);
+      const videoUrl = await response.text();
+      console.log("Video uploaded to S3:", videoUrl);
 
-      return audioUrl;
+      return videoUrl;
     } catch (error) {
-      console.error("Error uploading audio to S3:", error);
+      console.error("Error uploading video to S3:", error);
       throw error;
     } finally {
-      setIsUploadingAudio(false);
+      setIsUploadingVideo(false);
     }
   };
 
@@ -535,7 +614,7 @@ const ConfidantChatPage = () => {
   useEffect(() => {
     // Try to load from backend first
     loadChatMessagesFromBackend();
-  }, [chatId, initialAudioUri, isNewChat, userId]);
+  }, [chatId, initialVideoUri, isNewChat, userId]);
 
   // Save chat messages whenever they change
   useEffect(() => {
@@ -616,6 +695,7 @@ const ConfidantChatPage = () => {
     });
   };
 
+  // Audio playback functions (keep for incoming audio messages)
   const playAudio = async (audioUri, messageId) => {
     try {
       console.log(`[AUDIO] Starting playback for: ${audioUri}`);
@@ -626,14 +706,14 @@ const ConfidantChatPage = () => {
         await stopAudio();
       }
 
-      // Set audio mode for playback - do this once in component mount instead
+      // Set audio mode for playback
       console.log("[AUDIO] Setting audio mode...");
       await Audio.setAudioModeAsync({
         allowsRecordingIOS: false,
         playsInSilentModeIOS: true,
         staysActiveInBackground: true,
-        interruptionModeIOS: 1, // Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX
-        interruptionModeAndroid: 1, // Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX
+        interruptionModeIOS: 1,
+        interruptionModeAndroid: 1,
         shouldDuckAndroid: true,
         playThroughEarpieceAndroid: false,
       });
@@ -641,7 +721,7 @@ const ConfidantChatPage = () => {
       // Determine final playback URI
       let playbackUri = audioUri;
 
-      // If S3 URL, use directly as we're skipping signed URL for now
+      // If S3 URL, use directly
       if (audioUri.includes("s3.ap-south-1.amazonaws.com")) {
         console.log("[AUDIO] Using S3 URL directly");
         playbackUri = audioUri;
@@ -668,9 +748,8 @@ const ConfidantChatPage = () => {
             console.log("[AUDIO] Playback finished normally");
             cleanupSound(soundObject);
           } else if (status.isPlaying) {
-            // Optional: Track playback progress (reduce logging frequency)
+            // Optional: Track playback progress
             if (status.positionMillis % 5000 < 1000) {
-              // Log every ~5 seconds
               console.log(
                 `[AUDIO] Playing: ${Math.round(
                   status.positionMillis / 1000
@@ -698,7 +777,7 @@ const ConfidantChatPage = () => {
         // Load with optimized options
         const loadOptions = {
           progressUpdateIntervalMillis: 1000,
-          shouldPlay: true, // Auto-play immediately
+          shouldPlay: true,
         };
 
         // Load and play in one operation for faster response
@@ -767,7 +846,7 @@ const ConfidantChatPage = () => {
     }
   };
 
-  // Define the missing cleanupSound function
+  // Define the cleanupSound function
   const cleanupSound = async (sound) => {
     try {
       if (sound) {
@@ -832,22 +911,341 @@ const ConfidantChatPage = () => {
       }
     };
   }, []);
-  // Audio playback status update callback
-  const onPlaybackStatusUpdate = (status) => {
-    if (status.didJustFinish) {
-      if (soundRef.current) {
-        soundRef.current.unloadAsync();
-        soundRef.current = null;
+
+  // Add this function to debug message data
+  const debugVideoMessage = (message) => {
+    console.log('[VIDEO_DEBUG] Message data:', {
+      id: message.id,
+      type: message.type,
+      videoUri: message.videoUri,
+      videoDuration: message.videoDuration,
+      sender: message.sender,
+      timestamp: message.timestamp
+    });
+  
+    // Check if video URI is accessible
+    if (message.videoUri && message.videoUri.startsWith('file://')) {
+      FileSystem.getInfoAsync(message.videoUri)
+        .then(info => {
+          console.log('[VIDEO_DEBUG] File info:', info);
+        })
+        .catch(error => {
+          console.error('[VIDEO_DEBUG] File access error:', error);
+        });
+    }
+  };
+
+  const getVideoSignedUrl = async (videoUri) => {
+    console.log("Getting signed URL for video:", videoUri);
+
+    // Ensure videoUri is a clean string
+    videoUri = String(videoUri).trim();
+    
+    // Remove any potential JSON artifacts or extra characters
+    videoUri = videoUri.replace(/['"{}]/g, '');
+    
+    console.log("Cleaned video URI:", videoUri);
+
+    // Check if it's an S3 URL that needs signing
+    if (videoUri.includes("s3.ap-south-1.amazonaws.com")) {
+      try {
+        console.log("Getting presigned URL for S3 video:", videoUri);
+
+        // Extract the bucket name and key from the S3 URL
+        const bucketName = "sayithereuploadvideos";
+        
+        // More robust key extraction
+        let s3Key;
+        const bucketUrl = `${bucketName}.s3.ap-south-1.amazonaws.com/`;
+        const keyStartIndex = videoUri.indexOf(bucketUrl);
+        
+        if (keyStartIndex !== -1) {
+          s3Key = videoUri.substring(keyStartIndex + bucketUrl.length);
+          // Clean the key of any trailing characters or artifacts
+          s3Key = s3Key.trim().replace(/['"{}]/g, '');
+          
+          // Remove any query parameters that might be attached
+          const queryIndex = s3Key.indexOf('?');
+          if (queryIndex !== -1) {
+            s3Key = s3Key.substring(0, queryIndex);
+          }
+          
+          console.log("Extracted S3 key:", s3Key);
+        }
+        
+        if (!s3Key || s3Key === '') {
+          console.error("Could not extract S3 key from video URI:", videoUri);
+          return videoUri;
+        }
+
+        // Validate the key format (should end with .mp4 or other video extension)
+        if (!s3Key.match(/\.(mp4|mov|avi|wmv|flv|webm|mkv)$/i)) {
+          console.warn("S3 key doesn't appear to have a valid video extension:", s3Key);
+        }
+
+        console.log("Making request to backend with key:", s3Key);
+
+        // Call your backend API to get signed URL for video
+        const response = await axios.get(
+          "https://sayit-here.com/api/video/signed-url",
+          {
+            params: { key: s3Key },
+            timeout: 10000 // 10 second timeout
+          }
+        );
+
+        console.log("Backend response:", JSON.stringify(response.data, null, 2));
+
+        if (response.data && response.data.signedUrl) {
+          console.log("Got presigned video URL:", response.data.signedUrl);
+          return response.data.signedUrl;
+        } else {
+          console.error("Failed to get presigned video URL:", response.data);
+          return videoUri;
+        }
+      } catch (error) {
+        console.error("Error getting video signed URL:", error);
+        if (error.response) {
+          console.error("Error response data:", error.response.data);
+          console.error("Error response status:", error.response.status);
+        }
+        return videoUri;
       }
+    }
+
+    return videoUri;
+  };
+  
+  // Enhanced video playback functions with debugging
+  const playVideo = async (videoUri, messageId) => {
+    try {
+      // Clean the URI first
+      videoUri = String(videoUri).trim().replace(/['"{}]/g, '');
+      
+      console.log(`[VIDEO] Starting playback for cleaned URI: ${videoUri}`);
+      console.log(`[VIDEO] Message ID: ${messageId}`);
+  
+      // Check if videoUri is valid
+      if (!videoUri) {
+        console.error('[VIDEO] No video URI provided');
+        Alert.alert("Video Error", "No video file found");
+        return;
+      }
+
+      // Get signed URL if it's an S3 video
+      let playbackUri = videoUri;
+      if (videoUri.includes("s3.ap-south-1.amazonaws.com")) {
+        try {
+          console.log('[VIDEO] Getting signed URL for S3 video...');
+          playbackUri = await getVideoSignedUrl(videoUri);
+          console.log('[VIDEO] Got signed URL for playback:', playbackUri);
+        } catch (signedUrlError) {
+          console.error('[VIDEO] Error getting signed URL:', signedUrlError);
+          Alert.alert("Video Access Error", "Could not get secure video URL. Please try again.");
+          return; // Don't fallback to original URI for S3 videos without signed URL
+        }
+      }
+
+      // Validate that we have a proper playback URI
+      if (!playbackUri || playbackUri === videoUri && videoUri.includes("s3.ap-south-1.amazonaws.com")) {
+        console.error('[VIDEO] Failed to get signed URL for S3 video');
+        Alert.alert("Video Error", "Could not access video file. Please try again.");
+        return;
+      }
+
+      // Check if it's a local file and verify it exists
+      if (playbackUri.startsWith('file://')) {
+        try {
+          const fileInfo = await FileSystem.getInfoAsync(playbackUri);
+          console.log('[VIDEO] Local file info:', fileInfo);
+          if (!fileInfo.exists) {
+            console.error('[VIDEO] Local video file does not exist');
+            Alert.alert("Video Error", "Video file not found");
+            return;
+          }
+        } catch (fileError) {
+          console.error('[VIDEO] Error checking local file:', fileError);
+        }
+      }
+  
+      // Stop any currently playing video
+      Object.keys(videoRefs.current).forEach(id => {
+        if (id !== messageId && videoRefs.current[id]) {
+          videoRefs.current[id].pauseAsync();
+        }
+      });
+
+      // Stop any audio if playing
+      if (soundRef.current) {
+        await stopAudio();
+      }
+
+      // Check if video ref exists
+      if (!videoRefs.current[messageId]) {
+        console.error(`[VIDEO] No video ref found for message: ${messageId}`);
+        Alert.alert("Video Error", "Video player not ready");
+        return;
+      }
+
+      // For S3 videos, reload with signed URL
+      if (videoUri.includes("s3.ap-south-1.amazonaws.com")) {
+        console.log('[VIDEO] Reloading video with signed URL');
+        try {
+          await videoRefs.current[messageId].unloadAsync();
+          await videoRefs.current[messageId].loadAsync(
+            { uri: playbackUri },
+            { shouldPlay: true }
+          );
+        } catch (loadError) {
+          console.error('[VIDEO] Error loading video with signed URL:', loadError);
+          Alert.alert("Video Error", "Could not load video. Please try again.");
+          return;
+        }
+      } else {
+        // For non-S3 videos, just play
+        await videoRefs.current[messageId].playAsync();
+      }
+
+      setIsPlaying(true);
+      setCurrentlyPlayingId(messageId);
+      console.log('[VIDEO] Video playback started successfully');
+  
+    } catch (error) {
+      console.error(`[VIDEO] Error playing video:`, error);
+    
+      // Provide more specific error messages
+      if (error.message.includes('403') || error.message.includes('Forbidden')) {
+        Alert.alert("Access Denied", "You don't have permission to access this video file.");
+      } else if (error.message.includes('network') || error.message.includes('timeout')) {
+        Alert.alert("Network Error", "Please check your internet connection and try again.");
+      } else if (error.message.includes('Unable to resolve host')) {
+        Alert.alert("Connection Error", "Could not connect to video server. Please check your internet connection.");
+      } else {
+        Alert.alert("Video Error", `Could not play this video: ${error.message}`);
+      }
+      
+      // Reset state on error
       setIsPlaying(false);
       setCurrentlyPlayingId(null);
     }
   };
+
+
+  const pauseVideo = async (messageId) => {
+    try {
+      if (videoRefs.current[messageId]) {
+        await videoRefs.current[messageId].pauseAsync();
+        setIsPlaying(false);
+        setCurrentlyPlayingId(null);
+      }
+    } catch (error) {
+      console.error(`[VIDEO] Error pausing video:`, error);
+    }
+  };
+
+  // Enhanced video status update with debugging
+  const onVideoPlaybackStatusUpdate = (status, messageId) => {
+    console.log(`[VIDEO] Status update for ${messageId}:`, {
+      isLoaded: status.isLoaded,
+      isPlaying: status.isPlaying,
+      didJustFinish: status.didJustFinish,
+      error: status.error
+    });
+
+    if (status.error) {
+      console.error(`[VIDEO] Playback error for ${messageId}:`, status.error);
+    }
+
+    if (status.didJustFinish) {
+      console.log(`[VIDEO] Playback finished for ${messageId}`);
+      setIsPlaying(false);
+      setCurrentlyPlayingId(null);
+    }
+  };
+
+  const openFullscreenVideo = (videoItem) => {
+    setFullscreenVideo(videoItem);
+    setIsFullscreenVisible(true);
+    // Pause any currently playing video in chat
+    if (currentlyPlayingId) {
+      pauseVideo(currentlyPlayingId);
+    }
+  };
+
+  const closeFullscreenVideo = () => {
+    setIsFullscreenVisible(false);
+    setFullscreenVideo(null);
+  };
+
+  const handleVideoEnd = () => {
+    // Auto close when video ends
+    closeFullscreenVideo();
+  };
+
+  // Fullscreen Video Modal Component
+  const FullscreenVideoModal = ({ video, visible, onClose, onVideoEnd }) => {
+    if (!visible || !video) return null;
+
+    return (
+      <Modal
+        visible={visible}
+        animationType="fade"
+        presentationStyle="fullScreen"
+      >
+        <View style={ConfidantChatPageStyles.fullscreenContainer}>
+          <StatusBar hidden />
+        
+          {/* Close button */}
+          <TouchableOpacity
+            style={ConfidantChatPageStyles.fullscreenCloseButton}
+            onPress={onClose}
+          >
+            <Ionicons name="close" size={30} color="white" />
+          </TouchableOpacity>
+
+          {/* Fullscreen video */}
+          <Video
+            source={{ 
+              uri: video.videoUri,
+              headers: video.videoUri.includes('amazonaws.com') ? {
+                 'Cache-Control': 'no-cache'
+              } : undefined
+            }}
+            style={ConfidantChatPageStyles.fullscreenVideoPlayer}
+            resizeMode="contain"
+            shouldPlay={true}
+            isLooping={false}
+            useNativeControls={true}
+            onPlaybackStatusUpdate={(status) => {
+              if (status.didJustFinish) {
+                onVideoEnd();
+              }
+            }}
+          />
+
+          {/* Video info at bottom */}
+          <View style={ConfidantChatPageStyles.fullscreenVideoInfo}>
+            <Text style={ConfidantChatPageStyles.fullscreenVideoDuration}>
+              {video.videoDuration}
+            </Text>
+            <Text style={ConfidantChatPageStyles.fullscreenVideoTime}>
+              {video.timestamp}
+            </Text>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
+
+
+
+  // Updated renderMessageItem function
   const renderMessageItem = ({ item }) => {
     const isUserMessage = item.sender === "me";
 
-    if (item.type === "audio") {
-      // Audio message
+    if (item.type === "video") {
+      // Video message with Instagram-style UI
       return (
         <View
           style={[
@@ -859,17 +1257,136 @@ const ConfidantChatPage = () => {
         >
           {!isUserMessage && (
             <Image
-              source={item.profilePic || require("./assets/mic_clean.png")}
+              source={item.profilePic || require("./assets/mic.png")}
               style={ConfidantChatPageStyles.chatAvatar}
             />
           )}
 
           <View
             style={[
-              ConfidantChatPageStyles.audioMessageBubble,
+              ConfidantChatPageStyles.videoMessageBubble,
               isUserMessage
                 ? ConfidantChatPageStyles.userBubble
                 : ConfidantChatPageStyles.otherBubble,
+            ]}
+          > 
+            <TouchableOpacity
+              style={ConfidantChatPageStyles.videoContainer}
+              onPress={() => openFullscreenVideo(item)} // Open fullscreen
+              activeOpacity={0.9}
+            >
+              <Video
+                ref={(ref) => {
+                  if (ref) {
+                    videoRefs.current[item.id] = ref;
+                    console.log(`[VIDEO] Video ref set for message: ${item.id}`);
+                  }
+                }}
+                source={{ 
+                  uri: item.videoUri,
+                  headers: item.videoUri.includes('amazonaws.com') ? {
+                      'Cache-Control': 'no-cache'
+                  }  : undefined
+                }}
+                style={ConfidantChatPageStyles.videoPlayer}
+                resizeMode="cover" // Changed to cover for Instagram-style
+                shouldPlay={currentlyPlayingId === item.id && isPlaying}
+                isLooping={false}
+                useNativeControls={false}
+                onPlaybackStatusUpdate={(status) => {
+                  console.log(`[VIDEO] Status for ${item.id}:`, {
+                    isLoaded: status.isLoaded,
+                    isPlaying: status.isPlaying,
+                    error: status.error,
+                    uri: status.uri
+                  });
+                  onVideoPlaybackStatusUpdate(status, item.id);
+                }}
+                onError={(error) => {
+                  console.error('Video playback error:', error);
+                }}
+                 onLoad={(status) => {
+                 console.log('Video loaded successfully:', status);
+                }}
+                onLoadStart={() => {
+                  console.log(`[VIDEO] Started loading video for ${item.id}`);
+                }}
+              />
+            
+              {/* Play/Pause overlay */}
+              <View style={ConfidantChatPageStyles.videoOverlay}>
+                <TouchableOpacity
+                  style={ConfidantChatPageStyles.playPauseButton}
+                  onPress={async (e) => {
+                    e.stopPropagation(); // Prevent fullscreen trigger
+                    if (currentlyPlayingId === item.id && isPlaying) {
+                      await pauseVideo(item.id);
+                    } else {
+                      await playVideo(item.videoUri, item.id);
+                    }
+                  }}
+                >
+                  <Ionicons
+                    name={
+                      currentlyPlayingId === item.id && isPlaying
+                        ? "pause"
+                        : "play"
+                    }
+                    size={24}
+                    color="white"
+                  />
+                </TouchableOpacity>
+              
+                {/* Fullscreen indicator */}
+                <View style={ConfidantChatPageStyles.fullscreenIndicator}>
+                  <Ionicons name="expand" size={16} color="white" />
+                </View>
+              </View>
+            </TouchableOpacity>
+        
+            <View style={ConfidantChatPageStyles.videoInfo}>
+              <Text style={ConfidantChatPageStyles.videoDuration}>
+                {item.videoDuration}
+              </Text>
+              <Text
+                style={[
+                  ConfidantChatPageStyles.messageTime,
+                  isUserMessage
+                    ? ConfidantChatPageStyles.userText
+                    : ConfidantChatPageStyles.otherText,
+                 ]}
+             >
+                {item.timestamp}
+              </Text>
+            </View>
+          </View>
+
+          {isUserMessage && (
+            <Image
+              source={item.profilePic || require("./assets/mic.png")}
+              style={ConfidantChatPageStyles.chatAvatar}
+            />
+          )}
+         </View>
+     );
+    } else if (item.type === "audio") {
+      // Audio message
+      return (
+        <View
+          style={[
+            ConfidantChatPageStyles.messageContainer,
+            ConfidantChatPageStyles.otherMessageContainer,
+          ]}
+        >
+          <Image
+            source={item.profilePic || require("./assets/mic.png")}
+            style={ConfidantChatPageStyles.chatAvatar}
+          />
+
+          <View
+            style={[
+              ConfidantChatPageStyles.audioMessageBubble,
+              ConfidantChatPageStyles.otherBubble,
             ]}
           >
             <TouchableOpacity
@@ -878,7 +1395,7 @@ const ConfidantChatPage = () => {
                 if (currentlyPlayingId === item.id) {
                   await stopAudio();
                 } else {
-                  const signedUrl = await getSignedUrl(item.audioUri); // await the Promise
+                  const signedUrl = await getSignedUrl(item.audioUri);
                   playAudio(signedUrl, item.id);
                 }
               }}
@@ -886,10 +1403,9 @@ const ConfidantChatPage = () => {
               <FontAwesome5
                 name={currentlyPlayingId === item.id ? "pause" : "play"}
                 size={18}
-                color={isUserMessage ? "#fff" : "#333"}
+                color="#333"
               />
               <View style={ConfidantChatPageStyles.audioWaveform}>
-                {/* Simplified waveform visualization */}
                 {Array.from({ length: 10 }).map((_, i) => (
                   <View
                     key={i}
@@ -897,7 +1413,7 @@ const ConfidantChatPage = () => {
                       ConfidantChatPageStyles.waveformBar,
                       {
                         height: 5 + Math.random() * 15,
-                        backgroundColor: isUserMessage ? "#fff" : "#333",
+                        backgroundColor: "#333",
                       },
                     ]}
                   />
@@ -906,9 +1422,7 @@ const ConfidantChatPage = () => {
               <Text
                 style={[
                   ConfidantChatPageStyles.audioDuration,
-                  isUserMessage
-                    ? ConfidantChatPageStyles.userText
-                    : ConfidantChatPageStyles.otherText,
+                  ConfidantChatPageStyles.otherText,
                 ]}
               >
                 {item.audioDuration}
@@ -917,9 +1431,7 @@ const ConfidantChatPage = () => {
             <Text
               style={[
                 ConfidantChatPageStyles.messageTime,
-                isUserMessage
-                  ? ConfidantChatPageStyles.userText
-                  : ConfidantChatPageStyles.otherText,
+                ConfidantChatPageStyles.otherText,
               ]}
             >
               {item.timestamp}
@@ -940,7 +1452,7 @@ const ConfidantChatPage = () => {
         >
           {!isUserMessage && (
             <Image
-              source={item.profilePic || require("./assets/mic_clean.png")}
+              source={item.profilePic || require("./assets/mic.png")}
               style={ConfidantChatPageStyles.chatAvatar}
             />
           )}
@@ -974,11 +1486,19 @@ const ConfidantChatPage = () => {
               {item.timestamp}
             </Text>
           </View>
+
+          {isUserMessage && (
+            <Image
+              source={item.profilePic || require("./assets/mic.png")}
+              style={ConfidantChatPageStyles.chatAvatar}
+            />
+          )}
         </View>
       );
     }
   };
 
+  // Complete main component return (replace your existing return statement)
   if (isLoading) {
     return (
       <View style={ConfidantChatPageStyles.loadingContainer}>
@@ -1005,15 +1525,15 @@ const ConfidantChatPage = () => {
         </TouchableOpacity>
 
         <Image
-          source={require("./assets/mic_clean.png")}
+          source={require("./assets/mic.png")}
           style={ConfidantChatPageStyles.headerAvatar}
         />
 
         <View style={ConfidantChatPageStyles.headerInfo}>
           <Text style={ConfidantChatPageStyles.headerTitle}>{chatName}</Text>
           <Text style={ConfidantChatPageStyles.headerSubtitle}>
-            {isUploadingAudio
-              ? "Processing..."
+            {isUploadingVideo
+              ? "Processing video..."
               : networkError
               ? "Working offline"
               : "Online"}
@@ -1051,7 +1571,7 @@ const ConfidantChatPage = () => {
               <Text style={ConfidantChatPageStyles.emptyChatText}>
                 Start a conversation by typing or recording a video message
               </Text>
-            </View>
+             </View>
           }
           onContentSizeChange={() => {
             if (messages.length > 0 && flatListRef.current) {
@@ -1095,42 +1615,380 @@ const ConfidantChatPage = () => {
           <TouchableOpacity
             style={[
               ConfidantChatPageStyles.videoButtonSmall,
-              isUploadingAudio && ConfidantChatPageStyles.disabledButton,
+              isUploadingVideo && ConfidantChatPageStyles.disabledButton,
             ]}
             onPress={navigateToVideoRecording}
-            disabled={isUploadingAudio}
+            disabled={isUploadingVideo}
           >
             <Ionicons name="videocam" size={24} color="#fff" />
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Audio processing overlay */}
-      {isUploadingAudio && (
+      {/* Video processing overlay */}
+      {isUploadingVideo && (
         <View style={ConfidantChatPageStyles.processingOverlay}>
           <View style={ConfidantChatPageStyles.processingContainer}>
             <ActivityIndicator size="large" color="#ADD8E6" />
             <Text style={ConfidantChatPageStyles.processingText}>
-              Processing audio...
+              Processing video...
             </Text>
           </View>
         </View>
       )}
 
-      {/* Debug Panel - only in development mode */}
-      {__DEV__ && (
-        <AudioDebugger
-          audioState={{
-            isPlaying,
-            currentlyPlayingId,
-            isOffline,
-            networkError,
-            messageQueue: messageQueue.length,
-          }}
-        />
-      )}
+      {/* Fullscreen Video Modal */}
+      <FullscreenVideoModal
+        video={fullscreenVideo}
+        visible={isFullscreenVisible}
+        onClose={closeFullscreenVideo}
+        onVideoEnd={handleVideoEnd}
+      />
     </SafeAreaView>
   );
 };
+
+const ConfidantChatPageStyles = StyleSheet.create({
+  // Main container styles
+  container: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f5f5f5',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 16,
+    color: '#555',
+  },
+
+  // Header styles
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  backButton: {
+    padding: 5,
+  },
+  headerAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginLeft: 5,
+  },
+  headerInfo: {
+    marginLeft: 10,
+    flex: 1,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: '#666',
+  },
+
+  // Error banner
+  errorBanner: {
+    backgroundColor: '#FF6B6B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 15,
+  },
+  errorText: {
+    color: '#fff',
+    fontSize: 14,
+    marginLeft: 5,
+  },
+
+  // Chat container
+  chatContainer: {
+    flex: 1,
+  },
+  messageList: {
+    paddingVertical: 15,
+    paddingHorizontal: 10,
+  },
+  emptyChatContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingTop: 100,
+  },
+  emptyChatText: {
+    color: '#888',
+    fontSize: 16,
+    textAlign: 'center',
+    maxWidth: '80%',
+  },
+
+  // Message container styles
+  messageContainer: {
+    flexDirection: 'row',
+    marginVertical: 5,
+    maxWidth: '90%',
+  },
+  userMessageContainer: {
+    alignSelf: 'flex-end',
+    marginLeft: 50,
+  },
+  otherMessageContainer: {
+    alignSelf: 'flex-start',
+    marginRight: 50,
+  },
+  chatAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    marginHorizontal: 5,
+  },
+
+  // Message bubble styles
+  messageBubble: {
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    maxWidth: '100%',
+  },
+  userBubble: {
+    backgroundColor: '#0084FF',
+  },
+  otherBubble: {
+    backgroundColor: '#E4E6EB',
+  },
+  messageText: {
+    fontSize: 16,
+    marginBottom: 2,
+  },
+  userText: {
+    color: '#fff',
+  },
+  otherText: {
+    color: '#333',
+  },
+  messageTime: {
+    fontSize: 12,
+    color: '#999',
+  },
+
+  // Video message styles - Instagram-like
+  videoMessageBubble: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 8,
+    marginVertical: 4,
+    maxWidth: '85%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  videoContainer: {
+    position: 'relative',
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+  },
+  videoPlayer: {
+    width: 200,
+    height: 280, // Portrait aspect ratio like Instagram
+    backgroundColor: '#000',
+  },
+  videoOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  playPauseButton: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  fullscreenIndicator: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoInfo: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+    paddingHorizontal: 4,
+  },
+  videoDuration: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#666',
+  },
+
+  // Fullscreen video modal styles
+  fullscreenContainer: {
+    flex: 1,
+    backgroundColor: '#000',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  fullscreenCloseButton: {
+    position: 'absolute',
+    top: 50,
+    right: 20,
+    zIndex: 1000,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  fullscreenVideoPlayer: {
+    width: '100%',
+    height: '100%',
+  },
+  fullscreenVideoInfo: {
+    position: 'absolute',
+    bottom: 60,
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  fullscreenVideoDuration: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  fullscreenVideoTime: {
+    color: 'white',
+    fontSize: 14,
+  },
+
+  // Audio message styles
+  audioMessageBubble: {
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    maxWidth: '100%',
+  },
+  audioPlayer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+  audioWaveform: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 10,
+    height: 20,
+  },
+  waveformBar: {
+    width: 3,
+    marginHorizontal: 2,
+    borderRadius: 3,
+  },
+  audioDuration: {
+    fontSize: 14,
+    marginLeft: 5,
+  },
+
+  // Input container styles
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    backgroundColor: '#fff',
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+  },
+  textInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 20,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    maxHeight: 100,
+    fontSize: 16,
+    backgroundColor: '#f8f8f8',
+  },
+  sendButton: {
+    backgroundColor: '#0084FF',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  videoButtonSmall: {
+    backgroundColor: '#4682B4',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  disabledButton: {
+    opacity: 0.5,
+  },
+
+  // Processing overlay
+  processingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  processingContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+  },
+  processingText: {
+    fontSize: 16,
+    marginTop: 10,
+    color: '#333',
+  },
+});
 
 export default ConfidantChatPage;

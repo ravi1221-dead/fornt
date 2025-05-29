@@ -34,8 +34,8 @@ const API_BASE_URL =
       ? "https://sayit-here.com//api" // Physical Android device
       : "https://sayit-here.com//api" // Android emulator
     : Constants.isDevice
-    ? "http://3.108.227.59:8443/api" // Physical iOS device
-    : "http://3.108.227.59:8443/api"; // iOS simulator
+    ? "http://3.108.227.59:8443//api" // Physical iOS device
+    : "http://3.108.227.59:8443//api"; // iOS simulator
 
 // Create axios instance with default config
 const api = axios.create({
@@ -455,7 +455,7 @@ const ChatPage = () => {
         // Call your backend API to get a signed URL
         console.log();
         const response = await axios.get(
-          "http://3.108.227.59:8443/api/audio/signed-url",
+          "https://sayit-here.com//api/audio/signed-url",
           {
             params: { key: s3Key },
           }

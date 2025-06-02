@@ -23,14 +23,14 @@ import * as FileSystem from 'expo-file-system';
 // Configuration for different environments
 const DEV_API_URL = Platform.OS === 'android'
   ? Constants.isDevice
-    ? 'https://sayit-here.com/api'  // Physical Android device (removed double slash)
-    : 'https://sayit-here.com/api'      // Android emulator
+    ? 'https://sayit-here.com//api'  // Physical Android device (removed double slash)
+    : 'https://sayit-here.com//api'      // Android emulator
   : Constants.isDevice
-    ? 'https://sayit-here.com/api'   // Physical iOS device
-    : 'https://sayit-here.com/api';    // iOS simulator
+    ? 'https://sayit-here.com//api'   // Physical iOS device
+    : 'https://sayit-here.com//api';    // iOS simulator
 
 // Production API URL - update this with your actual production URL
-const PROD_API_URL = 'https://sayit-here.com/api';
+const PROD_API_URL = 'https://sayit-here.com//api';
 
 // Use environment variables if available, otherwise select based on __DEV__ flag
 const API_BASE_URL = process.env.REACT_APP_API_URL || (__DEV__ ? DEV_API_URL : PROD_API_URL);
@@ -178,32 +178,32 @@ const VideoRecording = () => {
     }
   };
   
-  // Process recorded video
+  // Process recorded video - FIXED VERSION
   const processVideo = async (videoUri) => {
     try {
       setIsProcessing(true);
       setProcessingMessage('Saving video to library...');
-      
+  
       // Save to media library first
       await MediaLibrary.saveToLibraryAsync(videoUri);
       console.log('Video saved to library');
-      
+  
       // Prepare video metadata
       const timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
       const messageId = `video-msg-${Date.now()}`;
       const duration = formatDuration(recordingDuration);
-      
-      setProcessingMessage('Uploading video...');
-      
-      // Upload video
-      const uploadedUrl = await uploadVideo(videoUri, messageId);
-      
-      setProcessingMessage('Finalizing...');
-      
-      // Navigate back to chat with the video information
-      navigation.navigate('ConfidantChat', {
+  
+      // DON'T UPLOAD HERE - just pass the local URI
+      console.log('Navigating back to chat with local video URI');
+  
+      // Reset processing state BEFORE navigation
+      setIsProcessing(false);
+      setProcessingMessage('Processing video...');
+  
+      // Navigate back to chat with the LOCAL video URI
+      navigation.navigate('ConfidantChatPage', {
         chatId: chatId,
-        videoUri: uploadedUrl || videoUri, // Use uploaded URL if available, fallback to local
+        videoUri: videoUri, // Pass LOCAL URI, not uploaded URL
         videoDuration: duration,
         videoMessageId: messageId,
         userId: userId,
@@ -211,14 +211,14 @@ const VideoRecording = () => {
         confidantNumber: confidantNumber,
         isNewVideo: true
       });
-      
+  
     } catch (error) {
       console.error('Error processing video:', error);
-      Alert.alert('Error', 'Failed to process video');
       setIsProcessing(false);
       setProcessingMessage('Processing video...');
+      Alert.alert('Error', 'Failed to process video: ' + error.message);
     }
-  }; 
+  };
   
   // Upload video to server with progress monitoring and enhanced error handling
   const uploadVideo = async (fileUri, messageId) => {
@@ -454,7 +454,6 @@ const VideoRecording = () => {
     </SafeAreaView>
   );
 };
-
 
 const styles = StyleSheet.create({
   container: {

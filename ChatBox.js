@@ -288,7 +288,7 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
         name: chat.conversationName || `Confidant ${chat.confidantNumber}`,
         message: chat.lastMessagePreview || `Audio (${chat.lastMessageDuration || "0:00"})`,
         time: new Date(chat.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-        profilePic: require('./assets/mic_clean.png'),
+        profilePic: require('./assets/mic.png'),
         unread: chat.unreadCount || 0,
         audioUri: chat.lastMessageMediaUrl,
         audioDuration: chat.lastMessageDuration || "0:00",
@@ -776,7 +776,7 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
     return (
       <View style={ChatBoxStyles.emptyContainer}>
         <Image 
-          source={require('./assets/mic_clean.png')} 
+          source={require('./assets/mic.png')} 
           style={ChatBoxStyles.emptyIcon} 
         />
         <Text style={ChatBoxStyles.emptyTitle}>No Chats Yet</Text>

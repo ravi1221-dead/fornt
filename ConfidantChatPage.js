@@ -33,8 +33,8 @@ const API_BASE_URL =
       ? "https://sayit-here.com//api" // Physical Android device
       : "https://sayit-here.com//api" // Android emulator
     : Constants.isDevice
-    ? "http://3.108.227.59:8443//api" // Physical iOS device
-    : "http://3.108.227.59:8443//api"; // iOS simulator
+    ? "https://sayit-here.com//api" // Physical iOS device
+    : "https://sayit-here.com//api"; // iOS simulator
 
 // Create axios instance with default config
 const api = axios.create({
@@ -354,7 +354,7 @@ const ConfidantChatPage = () => {
             minute: "2-digit",
           }),
           senderName: msg.senderId === userId ? "You" : chatName,
-          profilePic: require("./assets/mic_clean.png"),
+          profilePic: require("./assets/mic.png"),
           userId: userId,
         }));
 
@@ -1368,7 +1368,7 @@ const ConfidantChatPage = () => {
         >
           {!isUserMessage && (
             <Image
-              source={item.profilePic || require("./assets/mic_clean.png")}
+              source={item.profilePic || require("./assets/mic.png")}
               style={ConfidantChatPageStyles.chatAvatar}
             />
           )}
@@ -1506,7 +1506,7 @@ const ConfidantChatPage = () => {
 
           {isUserMessage && (
             <Image
-              source={item.profilePic || require("./assets/mic_clean.png")}
+              source={item.profilePic || require("./assets/mic.png")}
               style={ConfidantChatPageStyles.chatAvatar}
             />
           )}
@@ -1522,7 +1522,7 @@ const ConfidantChatPage = () => {
           ]}
         >
           <Image
-            source={item.profilePic || require("./assets/mic_clean.png")}
+            source={item.profilePic || require("./assets/mic.png")}
             style={ConfidantChatPageStyles.chatAvatar}
           />
 
@@ -1595,7 +1595,7 @@ const ConfidantChatPage = () => {
         >
           {!isUserMessage && (
             <Image
-              source={item.profilePic || require("./assets/mic_clean.png")}
+              source={item.profilePic || require("./assets/mic.png")}
               style={ConfidantChatPageStyles.chatAvatar}
             />
           )}
@@ -1632,7 +1632,7 @@ const ConfidantChatPage = () => {
 
           {isUserMessage && (
             <Image
-              source={item.profilePic || require("./assets/mic_clean.png")}
+              source={item.profilePic || require("./assets/mic.png")}
               style={ConfidantChatPageStyles.chatAvatar}
             />
           )}
@@ -1668,7 +1668,7 @@ const ConfidantChatPage = () => {
         </TouchableOpacity>
 
         <Image
-          source={require("./assets/mic_clean.png")}
+          source={require("./assets/mic.png")}
           style={ConfidantChatPageStyles.headerAvatar}
         />
 

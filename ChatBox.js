@@ -108,6 +108,7 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
   const [currentUserId, setCurrentUserId] = useState(route.params?.userId || defaultUserId);
   const [searchQuery, setSearchQuery] = useState('');
   
+  
   // Route parameters
   const audioUri = route.params?.audioUri;
   const audioDuration = route.params?.audioDuration || "0:10";
@@ -287,7 +288,7 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
         name: chat.conversationName || `Confidant ${chat.confidantNumber}`,
         message: chat.lastMessagePreview || `Audio (${chat.lastMessageDuration || "0:00"})`,
         time: new Date(chat.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
-        profilePic: require('./assets/mic_clean.png'),
+        profilePic: require('./assets/mic.png'),
         unread: chat.unreadCount || 0,
         audioUri: chat.lastMessageMediaUrl,
         audioDuration: chat.lastMessageDuration || "0:00",
@@ -549,48 +550,42 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
   const uploadAudioToS3 = async (audioUri) => {
     Logger.info(COMPONENT, `Uploading audio to S3: ${audioUri}`);
     try {
-      // Create a FormData object to send the file
       const formData = new FormData();
-      
-      // Get the file name from the URI
+    
       const uriParts = audioUri.split('/');
       const fileName = uriParts[uriParts.length - 1];
-      
-      // For React Native, we need to create a file object with specific properties
-      // that will be recognized by axios and the server
+    
+      // Send the M4A file - backend will handle conversion
       formData.append('file', {
         uri: Platform.OS === 'ios' ? audioUri.replace('file://', '') : audioUri,
-        type: 'audio/m4a', // Adjust if your recordings use a different format
+        type: 'audio/m4a', // Keep this as M4A
         name: fileName
       });
-      
-      Logger.debug(COMPONENT, 'Preparing to send audio file to server', { 
+    
+      Logger.debug(COMPONENT, 'Sending M4A file to backend for conversion', { 
         fileName,
         endpoint: `${API_BASE_URL}/audio/upload` 
       });
-      
-      // Send the file to the audio controller endpoint
+    
       const response = await axios.post(`${API_BASE_URL}/audio/upload`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
-        // Add a longer timeout for file uploads
-        timeout: 30000 // 30 seconds
+        timeout: 60000 // Increase timeout for conversion process (60 seconds)
       });
-      
+    
       if (response.status === 200 && response.data.url) {
-        Logger.info(COMPONENT, 'Audio uploaded successfully to S3', { s3Url: response.data });
-        return response.data.url; // This should be the S3 URL returned by your controller
-      } else {
-        Logger.warn(COMPONENT, 'Audio upload response was not as expected', { 
-          status: response.status,
-          data: response.data
+        Logger.info(COMPONENT, 'Audio converted and uploaded successfully', { 
+          originalFormat: 'M4A',
+          convertedFormat: 'MP3',
+          s3Url: response.data.url 
         });
+        return response.data.url; // This will now be the MP3 URL
+      } else {
         throw new Error('Unexpected response from server');
       }
     } catch (error) {
-      Logger.error(COMPONENT, 'Error uploading audio to S3', error);
-      // If there's a network error or server error, throw it up the chain
+      Logger.error(COMPONENT, 'Error uploading and converting audio', error);
       throw error;
     }
   };
@@ -781,7 +776,7 @@ const ChatBox = ({ defaultUserId = 'default' }) => {
     return (
       <View style={ChatBoxStyles.emptyContainer}>
         <Image 
-          source={require('./assets/mic_clean.png')} 
+          source={require('./assets/mic.png')} 
           style={ChatBoxStyles.emptyIcon} 
         />
         <Text style={ChatBoxStyles.emptyTitle}>No Chats Yet</Text>

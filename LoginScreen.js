@@ -8,6 +8,10 @@ import {
   Image,
   SafeAreaView,
   Alert,
+  KeyboardAvoidingView,
+  ScrollView,
+  Keyboard,
+  TouchableWithoutFeedback,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Icon from "react-native-vector-icons/MaterialIcons";
@@ -128,6 +132,11 @@ const LoginScreen = ({ navigation }) => {
     Logger.debug(COMPONENT, "Fonts not loaded yet, returning null");
     return null;
   }
+  // Dismiss keyboard function
+  const dismissKeyboard = () => {
+    Keyboard.dismiss();
+  };
+
   const handleLogin = async () => {
     Logger.info(COMPONENT, "Login attempt initiated", { email });
     setErrors({ email: "", password: "" });
@@ -319,96 +328,133 @@ const LoginScreen = ({ navigation }) => {
       end={{ x: 1, y: 1 }}
     >
       <SafeAreaView style={styles.container}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.title}>Say It Here!</Text>
-          <View style={styles.illustrationContainer}>
-            <Image
-              source={require("./assets/image_clean.png")}
-              style={styles.illustration}
-              resizeMode="contain"
-            />
-          </View>
-        </View>
+        <KeyboardAvoidingView
+          style={styles.keyboardAvoidingView}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+        >
+          <TouchableWithoutFeedback onPress={dismissKeyboard}>
+            <ScrollView
+              contentContainerStyle={styles.scrollContainer}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {/* Header */}
+              <View style={styles.header}>
+                <Text style={styles.title}>Say It Here!</Text>
+                <View style={styles.illustrationContainer}>
+                  <Image
+                    source={require("./assets/image_clean.png")}
+                    style={styles.illustration}
+                    resizeMode="contain"
+                  />
+                </View>
+              </View>
 
-        {/* Login Form */}
-        <View style={styles.formContainer}>
-          <View
-            style={[
-              styles.inputContainer,
-              errors.email && { borderColor: "red", borderWidth: 2 },
-            ]}
-          >
-            <Icon
-              name="person"
-              size={20}
-              color="#888"
-              style={styles.inputIcon}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Email"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
-          </View>
-          {errors.email && (
-            <Text style={{ color: "red", marginBottom: 10, marginLeft: 20 }}>
-              {errors.email}
-            </Text>
-          )}
+              {/* Login Form */}
+              <View style={styles.formContainer}>
+                <View
+                  style={[
+                    styles.inputContainer,
+                    errors.email && { borderColor: "red", borderWidth: 2 },
+                  ]}
+                >
+                  <Icon
+                    name="person"
+                    size={20}
+                    color="#888"
+                    style={styles.inputIcon}
+                  />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Email"
+                    value={email}
+                    onChangeText={setEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    returnKeyType="next"
+                    onSubmitEditing={() => {
+                      // Focus next input or dismiss keyboard
+                      dismissKeyboard();
+                    }}
+                  />
+                </View>
+                {errors.email && (
+                  <Text
+                    style={{ color: "red", marginBottom: 10, marginLeft: 20 }}
+                  >
+                    {errors.email}
+                  </Text>
+                )}
 
-          <View
-            style={[
-              styles.inputContainer,
-              errors.password && { borderColor: "red", borderWidth: 2 },
-            ]}
-          >
-            <Icon name="lock" size={20} color="#888" style={styles.inputIcon} />
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
-          </View>
-          {errors.password && (
-            <Text style={{ color: "red", marginBottom: 10, marginLeft: 20 }}>
-              {errors.password}
-            </Text>
-          )}
+                <View
+                  style={[
+                    styles.inputContainer,
+                    errors.password && { borderColor: "red", borderWidth: 2 },
+                  ]}
+                >
+                  <Icon
+                    name="lock"
+                    size={20}
+                    color="#888"
+                    style={styles.inputIcon}
+                  />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Password"
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry
+                    returnKeyType="done"
+                    onSubmitEditing={handleLogin}
+                  />
+                </View>
+                {errors.password && (
+                  <Text
+                    style={{ color: "red", marginBottom: 10, marginLeft: 20 }}
+                  >
+                    {errors.password}
+                  </Text>
+                )}
 
-          <TouchableOpacity onPress={handleForgotPassword}>
-            <Text style={styles.forgotPassword}>Forgot Password?</Text>
-          </TouchableOpacity>
+                <TouchableOpacity onPress={handleForgotPassword}>
+                  <Text style={styles.forgotPassword}>Forgot Password?</Text>
+                </TouchableOpacity>
 
-          <TouchableOpacity style={styles.loginButton} onPress={handleLogin}>
-            <Text style={styles.loginButtonText}>Login</Text>
-          </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.loginButton}
+                  onPress={handleLogin}
+                >
+                  <Text style={styles.loginButtonText}>Login</Text>
+                </TouchableOpacity>
 
-          <View style={styles.orContainer}>
-            <Text style={styles.orText}>or Login</Text>
-            <Text style={styles.usingText}>Using</Text>
-            <View style={styles.socialContainer}>
-              <TouchableOpacity style={styles.socialButton}>
-                <Image
-                  source={require("./assets/Google-icon.png")}
-                  style={styles.socialIcon}
-                />
-              </TouchableOpacity>
-            </View>
-          </View>
+                <View style={styles.orContainer}>
+                  <Text style={styles.orText}>or Login</Text>
+                  <Text style={styles.usingText}>Using</Text>
+                  <View style={styles.socialContainer}>
+                    <TouchableOpacity style={styles.socialButton}>
+                      <Image
+                        source={require("./assets/Google-icon.png")}
+                        style={styles.socialIcon}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
 
-          <View style={styles.signupContainer}>
-            <Text style={styles.noAccountText}>Don't Have An Account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate("SignUp")}>
-              <Text style={styles.signupText}>Sign Up</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+                <View style={styles.signupContainer}>
+                  <Text style={styles.noAccountText}>
+                    Don't Have An Account?{" "}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => navigation.navigate("SignUp")}
+                  >
+                    <Text style={styles.signupText}>Sign Up</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </ScrollView>
+          </TouchableWithoutFeedback>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </LinearGradient>
   );
@@ -421,6 +467,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "transparent",
+  },
+  keyboardAvoidingView: {
+    flex: 1,
+  },
+  scrollContainer: {
+    flexGrow: 1,
+    justifyContent: "space-between",
   },
   header: {
     paddingTop: 20,
@@ -449,6 +502,7 @@ const styles = StyleSheet.create({
   formContainer: {
     paddingHorizontal: 40,
     paddingTop: 60,
+    paddingBottom: 20,
   },
   inputContainer: {
     flexDirection: "row",
@@ -465,6 +519,11 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     height: 50,
+  },
+  errorText: {
+    color: "red",
+    marginBottom: 10,
+    marginLeft: 20,
   },
   forgotPassword: {
     textAlign: "right",

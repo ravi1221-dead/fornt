@@ -302,7 +302,7 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
           hour: "2-digit",
           minute: "2-digit",
         }),
-        profilePic: require("./assets/mic_clean.png"),
+        profilePic: require("./assets/chat_icon.png"),
         unread: 1,
         audioUri: messageData.mediaUrl,
         audioDuration: messageData.audioDuration,
@@ -542,7 +542,7 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
               hour: "2-digit",
               minute: "2-digit",
             }),
-            profilePic: require("./assets/mic_clean.png"),
+            profilePic: require("./assets/chat_icon.png"),
             unread: chat.unreadCount || 0,
             audioUri: chat.lastMessageMediaUrl,
             audioDuration: chat.lastMessageDuration,
@@ -756,7 +756,7 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
               hour: "2-digit",
               minute: "2-digit",
             }),
-            profilePic: require("./assets/mic_clean.png"),
+            profilePic: require("./assets/chat_icon.png"),
             unread: 0, // 0 since this user created it
             audioUri: audioUrl,
             audioDuration: duration,
@@ -1092,7 +1092,7 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
         ) : (
           <View style={ConfidantChatBoxStyles.emptyContainer}>
             <Image
-              source={require("./assets/mic_clean.png")}
+              source={require("./assets/chat_icon.png")}
               style={ConfidantChatBoxStyles.emptyIcon}
             />
             <Text style={ConfidantChatBoxStyles.emptyTitle}>

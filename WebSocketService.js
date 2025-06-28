@@ -1,371 +1,699 @@
-import { Client } from '@stomp/stompjs';
-import SockJS from 'sockjs-client';
-import { Platform } from 'react-native';
-import Constants from 'expo-constants';
-
-// Define base URL using the same logic as your current code
-export const BASE_URL = Platform.OS === 'android'
-  ? Constants.isDevice
-    ? 'http://192.168.1.6:8080'    // Physical Android device
-    : 'http://10.0.2.2:8080'       // Android emulator
-  : Constants.isDevice
-    ? 'http://192.168.1.6:8080'    // Physical iOS device
-    : 'http://localhost:8081';     // iOS simulator
-
-// Simple EventEmitter implementation for React Native
-class EventEmitter {
-  constructor() {
-    this.events = {};
-    this.maxListeners = 10;
-  }
-
-  on(event, listener) {
-    if (!this.events[event]) {
-      this.events[event] = [];
-    }
-    
-    if (this.events[event].length >= this.maxListeners) {
-      console.warn(`Warning: Event "${event}" has exceeded the maximum number of listeners (${this.maxListeners}).`);
-    }
-    
-    this.events[event].push(listener);
-    return () => this.off(event, listener);
-  }
-
-  off(event, listener) {
-    if (!this.events[event]) return;
-    this.events[event] = this.events[event].filter(l => l !== listener);
-    if (this.events[event].length === 0) delete this.events[event];
-  }
-
-  emit(event, ...args) {
-    if (!this.events[event]) return;
-    this.events[event].forEach(listener => {
-      try {
-        listener(...args);
-      } catch (error) {
-        console.error(`Error in event listener for "${event}":`, error);
-      }
-    });
-  }
-
-  setMaxListeners(n) {
-    this.maxListeners = n;
-  }
-}
+import { Client } from "@stomp/stompjs";
+import SockJS from "sockjs-client";
 
 class WebSocketService {
   constructor() {
     this.client = null;
-    this.connected = false;
-    this.userId = null;
+    this.isConnected = false;
     this.subscriptions = new Map();
-    this.eventEmitter = new EventEmitter();
+    this.messageHandlers = new Map();
+    this.currentUserId = null;
     this.reconnectAttempts = 0;
     this.maxReconnectAttempts = 5;
-    this.reconnectDelay = 5000; // 5 seconds initial delay
-    
-    // Increase EventEmitter limit to handle many listeners
-    this.eventEmitter.setMaxListeners(50);
+    this.reconnectDelay = 2000;
+    this.isConnecting = false;
+    this.connectionPromise = null;
+    this.connectionTimeout = 60000; // Increased to 60s
+    this.registrationComplete = false;
+    this.heartbeatIntervalId = null;
+
+    // Environment-based WebSocket URL
+    this.wsUrl = this.getWebSocketUrl();
   }
 
-  // Connect to WebSocket and register user
+  getWebSocketUrl() {
+    return "https://sayit-here.com/ws";
+  }
+
   connect(userId) {
-    if (!userId) {
-      console.error('WebSocketService: userId is required');
-      return;
+    console.log(`🔄 WebSocket connect called for user: ${userId}`);
+    console.log(`🌐 Using WebSocket URL: ${this.wsUrl}`);
+
+    // If already connected for this user, return success
+    if (
+      this.isConnected &&
+      this.currentUserId === userId &&
+      this.client?.connected &&
+      this.registrationComplete
+    ) {
+      console.log(
+        "✅ WebSocket already connected and registered for user:",
+        userId
+      );
+      return Promise.resolve();
     }
 
-    // Disconnect existing connection if any
-    if (this.client && this.client.connected) {
-      this.disconnect();
+    // If connection is in progress for the same user, return existing promise
+    if (
+      this.isConnecting &&
+      this.currentUserId === userId &&
+      this.connectionPromise
+    ) {
+      console.log(
+        "⏳ WebSocket connection already in progress for user:",
+        userId
+      );
+      return this.connectionPromise;
     }
 
-    this.userId = userId;
-    console.log(`WebSocketService: Connecting user ${userId}`);
+    // Clean up any existing connection
+    this.cleanDisconnect();
 
-    try {
-      const socket = new SockJS(`${BASE_URL}/ws`);
-      
-      this.client = new Client({
-        webSocketFactory: () => socket,
-        debug: function(str) {
-          console.log('STOMP: ' + str);
-        },
-        reconnectDelay: this.reconnectDelay,
-        heartbeatIncoming: 4000,
-        heartbeatOutgoing: 4000,
-      });
+    this.currentUserId = userId;
+    this.isConnecting = true;
+    this.registrationComplete = false;
+    this.connectionPromise = this.createConnection(userId);
+    return this.connectionPromise;
+  }
 
-      this.client.onConnect = (frame) => {
-        console.log('Connected to STOMP WebSocket server:', frame);
-        this.connected = true;
-        this.reconnectAttempts = 0;
-        
-        // Register user with the backend
-        this.registerUser();
-        
-        // Subscribe to user's private message queue
-        this.subscribeToUserQueue();
-        
-        // Restore previous subscriptions if any
-        this.restoreSubscriptions();
-        
-        // Notify listeners about connection success
-        this.eventEmitter.emit('connected');
-      };
+  createConnection(userId) {
+    return new Promise((resolve, reject) => {
+      let connectionTimer = null;
+      let resolved = false;
 
-      this.client.onStompError = (frame) => {
-        console.error('STOMP Error:', frame.headers.message);
-        this.eventEmitter.emit('error', frame.headers.message);
-      };
-
-      this.client.onWebSocketClose = () => {
-        console.log('WebSocket connection closed');
-        this.connected = false;
-        this.eventEmitter.emit('disconnected');
-        
-        // Attempt to reconnect with exponential backoff
-        if (this.reconnectAttempts < this.maxReconnectAttempts) {
-          this.reconnectAttempts++;
-          const delay = this.reconnectDelay * Math.pow(1.5, this.reconnectAttempts - 1);
-          console.log(`Attempting to reconnect (${this.reconnectAttempts}/${this.maxReconnectAttempts}) in ${delay}ms`);
-          
-          setTimeout(() => {
-            this.connect(this.userId);
-          }, delay);
+      const resolveOnce = (result) => {
+        if (!resolved) {
+          resolved = true;
+          if (connectionTimer) clearTimeout(connectionTimer);
+          resolve(result);
         }
       };
-      
-      // Activate the client
-      this.client.activate();
-      
-    } catch (error) {
-      console.error('WebSocketService: Connection error', error);
-      this.eventEmitter.emit('error', error.message);
-    }
-  }
 
-  // Register the user with the server
-  registerUser() {
-    if (!this.connected || !this.userId) {
-      return;
-    }
+      const rejectOnce = (error) => {
+        if (!resolved) {
+          resolved = true;
+          if (connectionTimer) clearTimeout(connectionTimer);
+          this.isConnecting = false;
+          this.connectionPromise = null;
+          this.registrationComplete = false;
+          this.cleanupClient();
+          reject(error);
+        }
+      };
 
-    this.client.publish({
-      destination: '/app/register',
-      body: JSON.stringify({ userId: this.userId }),
-    });
-    console.log(`User ${this.userId} registered with WebSocket service`);
-  }
+      // Connection timeout - increased to match backend
+      connectionTimer = setTimeout(() => {
+        console.error(
+          "❌ WebSocket connection timeout after",
+          this.connectionTimeout,
+          "ms"
+        );
+        rejectOnce(new Error("Connection timeout"));
+      }, this.connectionTimeout);
 
-  // Subscribe to user's private queue
-  subscribeToUserQueue() {
-    if (!this.connected || !this.userId) {
-      return;
-    }
-
-    const subscription = this.client.subscribe(`/user/${this.userId}/queue/messages`, (message) => {
       try {
-        const payload = JSON.parse(message.body);
-        console.log('WebSocketService: Received message in user queue:', payload);
-        
-        // Extract message and chat info
-        const { message: messageData, chatInfo } = payload;
-        
-        // Emit an event for the new message
-        this.eventEmitter.emit('receive_message', {
-          chatId: messageData.chatId,
-          messageId: messageData.messageId,
-          senderId: messageData.senderId,
-          messageContent: messageData.messageContent,
-          timestamp: messageData.timestamp,
-          messageType: messageData.messageType,
-          mediaUrl: messageData.mediaUrl,
-          audioDuration: messageData.audioDuration,
-          chatInfo: chatInfo
+        console.log("🔌 Creating STOMP client...");
+
+        this.client = new Client({
+          webSocketFactory: () => {
+            console.log(`🌐 Creating SockJS connection to: ${this.wsUrl}`);
+
+            const socket = new SockJS(this.wsUrl, null, {
+              timeout: 50000, // Increased timeout
+              transports: ["websocket", "xhr-streaming", "xhr-polling"],
+              info: {
+                websocket: true,
+                cookie_needed: false,
+                origins: ["*:*"],
+                entropy: Math.random(),
+              },
+              // Add headers for better connection handling
+              headers: {
+                userId: userId,
+              },
+            });
+
+            // Add connection event listeners for debugging
+            socket.onopen = () => {
+              console.log("🔌 SockJS socket opened successfully");
+            };
+
+            socket.onclose = (event) => {
+              console.log("🔒 SockJS socket closed:", {
+                code: event.code,
+                reason: event.reason,
+                wasClean: event.wasClean,
+              });
+            };
+
+            socket.onerror = (error) => {
+              console.error("❌ SockJS socket error:", error);
+            };
+
+            return socket;
+          },
+          connectHeaders: {
+            userId: userId,
+            "heart-beat": "30000,30000", // Match server heartbeat settings
+            "Accept-Version": "1.0,1.1,1.2",
+          },
+          debug: (str) => {
+            console.log("[STOMP Debug]:", str);
+          },
+          reconnectDelay: 0, // We handle reconnection manually
+          heartbeatIncoming: 30000, // Increased to match server
+          heartbeatOutgoing: 30000, // Increased to match server
+          connectionTimeout: 50000, // Increased timeout
+          discardWebsocketOnCommFailure: false, // Changed to false
+          forceBinaryWSFrames: false,
+          appendMissingNULLonIncoming: true,
         });
-        
+
+        // Connection success handler
+        this.client.onConnect = (frame) => {
+          console.log("✅ STOMP client connected:", frame.headers);
+
+          this.isConnected = true;
+          this.isConnecting = false;
+          this.reconnectAttempts = 0;
+
+          // Start custom heartbeat as backup
+          this.startHeartbeat();
+
+          // Register user with backend - with retry logic
+          this.registerUserWithRetry(userId, 3)
+            .then(() => {
+              console.log("✅ User registration completed successfully");
+              this.registrationComplete = true;
+
+              // Subscribe to channels
+              this.subscribeToPersonalMessages(userId);
+              this.subscribeToChatUpdates();
+              this.subscribeToHeartbeat(userId);
+
+              this.connectionPromise = null;
+              resolveOnce();
+            })
+            .catch((error) => {
+              console.error(
+                "❌ User registration failed after retries:",
+                error
+              );
+              // Continue anyway - connection is established
+              this.registrationComplete = true;
+              this.connectionPromise = null;
+              resolveOnce();
+            });
+        };
+
+        // Error handlers
+        this.client.onStompError = (frame) => {
+          console.error("❌ STOMP protocol error:", frame);
+          this.stopHeartbeat();
+          rejectOnce(
+            new Error(
+              `STOMP error: ${
+                frame.headers?.message || frame.body || "Unknown STOMP error"
+              }`
+            )
+          );
+        };
+
+        this.client.onWebSocketError = (error) => {
+          console.error("❌ WebSocket connection error:", error);
+          this.stopHeartbeat();
+          rejectOnce(
+            new Error(
+              `WebSocket error: ${error.message || "Connection failed"}`
+            )
+          );
+        };
+
+        this.client.onWebSocketClose = (event) => {
+          console.log("🔒 WebSocket connection closed:", {
+            code: event.code,
+            reason: event.reason,
+            wasClean: event.wasClean,
+          });
+
+          this.isConnected = false;
+          this.isConnecting = false;
+          this.registrationComplete = false;
+          this.connectionPromise = null;
+          this.stopHeartbeat();
+
+          if (!resolved) {
+            rejectOnce(
+              new Error(
+                `WebSocket closed unexpectedly: ${event.code} - ${event.reason}`
+              )
+            );
+          } else {
+            // Attempt reconnection if we were connected
+            this.handleReconnection();
+          }
+        };
+
+        this.client.onDisconnect = (receipt) => {
+          console.log("📤 STOMP client disconnected:", receipt);
+          this.isConnected = false;
+          this.registrationComplete = false;
+          this.stopHeartbeat();
+        };
+
+        console.log("🚀 Activating STOMP client...");
+        this.client.activate();
       } catch (error) {
-        console.error('WebSocketService: Error processing user message', error);
+        console.error("❌ Error creating WebSocket connection:", error);
+        rejectOnce(error);
       }
     });
-    
-    this.subscriptions.set('userQueue', subscription);
   }
 
-  // Join a specific chat room
-  joinChat(chatId) {
-    if (!this.connected || !chatId) {
-      console.log(`WebSocketService: Cannot join chat ${chatId}, not connected`);
-      return false;
-    }
-    
-    try {
-      // Subscribe to chat messages
-      const messageSubscription = this.client.subscribe(`/topic/chat/${chatId}`, (message) => {
-        try {
-          const payload = JSON.parse(message.body);
-          console.log(`WebSocketService: Message in chat ${chatId}:`, payload);
-          
-          const { message: messageData } = payload;
-          
-          // Emit chat message event
-          this.eventEmitter.emit(`chat_message_${chatId}`, messageData);
-          
-        } catch (error) {
-          console.error(`WebSocketService: Error processing chat message for ${chatId}`, error);
+  // Enhanced user registration with retry logic
+  async registerUserWithRetry(userId, maxRetries = 3) {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        console.log(
+          `📋 Registration attempt ${attempt}/${maxRetries} for user: ${userId}`
+        );
+        await this.registerUser(userId);
+        return; // Success, exit retry loop
+      } catch (error) {
+        console.warn(`⚠️ Registration attempt ${attempt} failed:`, error);
+        if (attempt === maxRetries) {
+          throw error; // Final attempt failed
         }
-      });
-      
-      // Subscribe to read receipts
-      const readSubscription = this.client.subscribe(`/topic/chat/${chatId}/read`, (message) => {
-        try {
-          const payload = JSON.parse(message.body);
-          console.log(`WebSocketService: Read receipt for chat ${chatId}:`, payload);
-          
-          // Emit read receipt event
-          this.eventEmitter.emit('messages_read', {
-            chatId: payload.chatId,
-            userId: payload.userId
+        // Wait before retry
+        await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+      }
+    }
+  }
+
+  // Enhanced user registration with longer timeout
+  async registerUser(userId) {
+    if (!this.client || !this.isConnected) {
+      throw new Error("WebSocket not connected");
+    }
+
+    return new Promise((resolve, reject) => {
+      const registrationTimeout = setTimeout(() => {
+        reject(new Error("Registration timeout"));
+      }, 15000); // Increased to 15s
+
+      try {
+        const subscription = this.client.subscribe(
+          "/user/queue/registration",
+          (message) => {
+            try {
+              clearTimeout(registrationTimeout);
+              const response = JSON.parse(message.body);
+              console.log("📨 Registration response:", response);
+
+              subscription.unsubscribe();
+
+              if (response.status === "registered") {
+                resolve(response);
+              } else {
+                reject(new Error(response.message || "Registration failed"));
+              }
+            } catch (error) {
+              clearTimeout(registrationTimeout);
+              subscription.unsubscribe();
+              reject(error);
+            }
+          }
+        );
+
+        // Send registration request immediately after subscription
+        setTimeout(() => {
+          console.log("📤 Sending registration request for user:", userId);
+          this.client.publish({
+            destination: "/app/register",
+            body: JSON.stringify({ userId: userId }),
+            headers: {
+              "content-type": "application/json",
+              userId: userId,
+            },
           });
-          
-        } catch (error) {
-          console.error(`WebSocketService: Error processing read receipt for ${chatId}`, error);
-        }
-      });
-      
-      // Store the subscriptions
-      this.subscriptions.set(`chat_${chatId}`, {
-        messageSubscription,
-        readSubscription
-      });
-      
-      console.log(`WebSocketService: Joined chat ${chatId}`);
-      return true;
-      
-    } catch (error) {
-      console.error(`WebSocketService: Error joining chat ${chatId}`, error);
-      return false;
+        }, 100); // Small delay to ensure subscription is active
+      } catch (error) {
+        clearTimeout(registrationTimeout);
+        reject(error);
+      }
+    });
+  }
+
+  // Subscribe to heartbeat responses
+  subscribeToHeartbeat(userId) {
+    if (this.client && this.isConnected) {
+      try {
+        const subscription = this.client.subscribe(
+          `/user/${userId}/queue/heartbeat`,
+          (message) => {
+            try {
+              const response = JSON.parse(message.body);
+              console.log("💓 Heartbeat response received:", response);
+            } catch (error) {
+              console.error("❌ Error parsing heartbeat response:", error);
+            }
+          }
+        );
+
+        this.subscriptions.set(`heartbeat-${userId}`, subscription);
+        console.log(
+          `✅ Subscribed to heartbeat: /user/${userId}/queue/heartbeat`
+        );
+      } catch (error) {
+        console.error("❌ Error subscribing to heartbeat:", error);
+      }
     }
   }
 
-  // Leave a chat room
-  leaveChat(chatId) {
-    const key = `chat_${chatId}`;
-    const chatSubscriptions = this.subscriptions.get(key);
-    
-    if (chatSubscriptions) {
-      if (chatSubscriptions.messageSubscription) {
-        chatSubscriptions.messageSubscription.unsubscribe();
+  // Enhanced heartbeat with connection validation
+  startHeartbeat() {
+    this.stopHeartbeat();
+
+    this.heartbeatIntervalId = setInterval(() => {
+      if (this.client && this.isConnected) {
+        if (!this.client.connected) {
+          console.warn("⚠️ STOMP client reports disconnected during heartbeat");
+          this.handleReconnection();
+        } else {
+          console.log("💓 WebSocket heartbeat: OK");
+          // Send a heartbeat message
+          try {
+            this.client.publish({
+              destination: "/app/heartbeat",
+              body: JSON.stringify({
+                userId: this.currentUserId,
+                timestamp: Date.now(),
+                type: "heartbeat",
+              }),
+              headers: {
+                "content-type": "application/json",
+              },
+            });
+          } catch (error) {
+            console.warn("⚠️ Heartbeat send failed:", error);
+            this.handleReconnection();
+          }
+        }
       }
-      
-      if (chatSubscriptions.readSubscription) {
-        chatSubscriptions.readSubscription.unsubscribe();
-      }
-      
-      this.subscriptions.delete(key);
-      console.log(`WebSocketService: Left chat ${chatId}`);
-      return true;
+    }, 25000); // Every 25 seconds (less than server heartbeat)
+  }
+
+  stopHeartbeat() {
+    if (this.heartbeatIntervalId) {
+      clearInterval(this.heartbeatIntervalId);
+      this.heartbeatIntervalId = null;
     }
-    
+  }
+
+  cleanupClient() {
+    this.stopHeartbeat();
+    if (this.client) {
+      try {
+        if (this.client.connected) {
+          this.client.deactivate();
+        } else {
+          this.client.forceDisconnect();
+        }
+      } catch (error) {
+        console.warn("⚠️ Error disconnecting client:", error);
+      }
+      this.client = null;
+    }
+  }
+
+  handleReconnection() {
+    if (
+      this.reconnectAttempts < this.maxReconnectAttempts &&
+      this.currentUserId &&
+      !this.isConnecting
+    ) {
+      this.reconnectAttempts++;
+      const delay = Math.min(
+        this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1),
+        30000
+      );
+      console.log(
+        `🔄 Attempting to reconnect in ${delay}ms... (${this.reconnectAttempts}/${this.maxReconnectAttempts})`
+      );
+
+      setTimeout(() => {
+        if (this.currentUserId && !this.isConnected && !this.isConnecting) {
+          this.connect(this.currentUserId).catch((error) => {
+            console.error("❌ Reconnection attempt failed:", error);
+          });
+        }
+      }, delay);
+    } else {
+      console.error("❌ Max reconnection attempts reached");
+    }
+  }
+
+  // Rest of the methods remain the same...
+  subscribeToPersonalMessages(userId) {
+    if (this.client && this.isConnected) {
+      try {
+        const subscription = this.client.subscribe(
+          `/user/${userId}/queue/messages`,
+          (message) => {
+            try {
+              const payload = JSON.parse(message.body);
+              console.log("📨 Received personal message:", payload);
+              this.triggerHandler("newMessage", payload);
+            } catch (error) {
+              console.error("❌ Error parsing personal message:", error);
+            }
+          }
+        );
+
+        this.subscriptions.set(`personal-${userId}`, subscription);
+        console.log(
+          `✅ Subscribed to personal messages: /user/${userId}/queue/messages`
+        );
+      } catch (error) {
+        console.error("❌ Error subscribing to personal messages:", error);
+      }
+    }
+  }
+
+  subscribeToChatUpdates() {
+    if (this.client && this.isConnected) {
+      try {
+        const subscription = this.client.subscribe(
+          "/topic/chat/updates",
+          (message) => {
+            try {
+              const payload = JSON.parse(message.body);
+              console.log("📨 Received chat update:", payload);
+              this.triggerHandler("chatUpdate", payload);
+            } catch (error) {
+              console.error("❌ Error parsing chat update:", error);
+            }
+          }
+        );
+
+        this.subscriptions.set("chat-updates", subscription);
+        console.log("✅ Subscribed to chat updates: /topic/chat/updates");
+      } catch (error) {
+        console.error("❌ Error subscribing to chat updates:", error);
+      }
+    }
+  }
+
+  subscribeToChat(chatId) {
+    if (this.client && this.isConnected) {
+      try {
+        const subscriptionKey = `chat-${chatId}`;
+
+        if (this.subscriptions.has(subscriptionKey)) {
+          this.subscriptions.get(subscriptionKey).unsubscribe();
+        }
+
+        const subscription = this.client.subscribe(
+          `/topic/chat/${chatId}`,
+          (message) => {
+            try {
+              const payload = JSON.parse(message.body);
+              console.log(`📨 Received message for chat ${chatId}:`, payload);
+              this.triggerHandler("chatMessage", { chatId, ...payload });
+            } catch (error) {
+              console.error("❌ Error parsing chat message:", error);
+            }
+          }
+        );
+
+        this.subscriptions.set(subscriptionKey, subscription);
+        console.log(`✅ Subscribed to chat: /topic/chat/${chatId}`);
+        return true;
+      } catch (error) {
+        console.error("❌ Error subscribing to chat:", error);
+        return false;
+      }
+    }
     return false;
   }
 
-  // Send a new message
-  sendMessage(messageData) {
-    if (!this.connected) {
-      console.error('WebSocketService: Cannot send message, not connected');
-      return false;
-    }
-    
-    try {
-      this.client.publish({
-        destination: '/app/new-message',
-        body: JSON.stringify(messageData)
-      });
-      
-      console.log('WebSocketService: Message sent', messageData);
-      return true;
-    } catch (error) {
-      console.error('WebSocketService: Error sending message', error);
-      return false;
-    }
-  }
-
-  // Mark messages as read
-  markAsRead(chatId) {
-    if (!this.connected || !this.userId) {
-      return false;
-    }
-    
-    try {
-      this.client.publish({
-        destination: '/app/mark-read',
-        body: JSON.stringify({
-          chatId,
-          userId: this.userId
-        })
-      });
-      
-      console.log(`WebSocketService: Marked chat ${chatId} as read`);
-      return true;
-    } catch (error) {
-      console.error('WebSocketService: Error marking as read', error);
-      return false;
-    }
-  }
-
-  // Listen for events
-  on(event, listener) {
-    return this.eventEmitter.on(event, listener);
-  }
-
-  // Remove event listener
-  off(event, listener) {
-    this.eventEmitter.off(event, listener);
-  }
-
-  // Restore previous subscriptions (after reconnect)
-  restoreSubscriptions() {
-    for (const [key, value] of this.subscriptions.entries()) {
-      if (key.startsWith('chat_')) {
-        const chatId = key.replace('chat_', '');
-        this.joinChat(chatId);
+  unsubscribeFromChat(chatId) {
+    const subscriptionKey = `chat-${chatId}`;
+    if (this.subscriptions.has(subscriptionKey)) {
+      try {
+        this.subscriptions.get(subscriptionKey).unsubscribe();
+        this.subscriptions.delete(subscriptionKey);
+        console.log(`✅ Unsubscribed from chat: ${chatId}`);
+      } catch (error) {
+        console.error("❌ Error unsubscribing from chat:", error);
       }
     }
   }
 
-  // Disconnect and clean up
-  disconnect() {
-    if (this.client) {
-      // Unsubscribe from all topics
-      for (const [key, value] of this.subscriptions.entries()) {
-        if (key === 'userQueue' && value) {
-          value.unsubscribe();
-        } else if (value) {
-          if (value.messageSubscription) value.messageSubscription.unsubscribe();
-          if (value.readSubscription) value.readSubscription.unsubscribe();
+  sendMessage(chatId, message) {
+    if (
+      this.client &&
+      this.isConnected &&
+      this.client.connected &&
+      this.registrationComplete
+    ) {
+      try {
+        const messagePayload = {
+          messageId: message.id,
+          chatId: chatId,
+          senderId:
+            message.sender === "me" ? this.currentUserId : message.sender,
+          messageContent: message.text || "",
+          messageType: message.type || "text",
+          mediaUrl: message.audioUri || message.videoUri || null,
+          audioDuration: message.audioDuration || null,
+          timestamp: new Date().toISOString(),
+        };
+
+        this.client.publish({
+          destination: "/app/new-message",
+          body: JSON.stringify(messagePayload),
+          headers: {
+            "content-type": "application/json",
+          },
+        });
+
+        console.log("✅ Message sent via WebSocket:", messagePayload);
+        return true;
+      } catch (error) {
+        console.error("❌ Error sending message via WebSocket:", error);
+        return false;
+      }
+    }
+    return false;
+  }
+
+  markChatAsRead(chatId, userId) {
+    if (
+      this.client &&
+      this.isConnected &&
+      this.client.connected &&
+      this.registrationComplete
+    ) {
+      try {
+        this.client.publish({
+          destination: "/app/mark-read",
+          body: JSON.stringify({ chatId, userId }),
+          headers: {
+            "content-type": "application/json",
+          },
+        });
+        console.log(`✅ Marked chat ${chatId} as read for user ${userId}`);
+        return true;
+      } catch (error) {
+        console.error("❌ Error marking chat as read:", error);
+        return false;
+      }
+    }
+    return false;
+  }
+
+  getConnectionStatus() {
+    return {
+      isConnected: this.isConnected,
+      isConnecting: this.isConnecting,
+      userId: this.currentUserId,
+      subscriptionsCount: this.subscriptions.size,
+      reconnectAttempts: this.reconnectAttempts,
+      hasActivePromise: !!this.connectionPromise,
+      clientConnected: this.client?.connected || false,
+      registrationComplete: this.registrationComplete,
+      wsUrl: this.wsUrl,
+    };
+  }
+
+  async forceReconnect() {
+    console.log("🔄 Forcing WebSocket reconnection...");
+
+    if (!this.currentUserId) {
+      const error = new Error("No user ID available for reconnection");
+      console.error("❌", error.message);
+      return Promise.reject(error);
+    }
+
+    const userId = this.currentUserId;
+    this.cleanDisconnect();
+    this.reconnectAttempts = 0;
+    return this.connect(userId);
+  }
+
+  cleanDisconnect() {
+    console.log("🧹 Cleaning up WebSocket connection...");
+
+    this.connectionPromise = null;
+    this.registrationComplete = false;
+    this.stopHeartbeat();
+
+    this.subscriptions.forEach((subscription, key) => {
+      try {
+        subscription.unsubscribe();
+      } catch (error) {
+        console.warn("⚠️ Error unsubscribing from:", key, error);
+      }
+    });
+    this.subscriptions.clear();
+
+    this.cleanupClient();
+    this.isConnected = false;
+    this.isConnecting = false;
+  }
+
+  // Handler management
+  addHandler(eventType, handler) {
+    if (!this.messageHandlers.has(eventType)) {
+      this.messageHandlers.set(eventType, []);
+    }
+    this.messageHandlers.get(eventType).push(handler);
+  }
+
+  removeHandler(eventType, handler) {
+    if (this.messageHandlers.has(eventType)) {
+      const handlers = this.messageHandlers.get(eventType);
+      const index = handlers.indexOf(handler);
+      if (index > -1) {
+        handlers.splice(index, 1);
+      }
+    }
+  }
+
+  triggerHandler(eventType, data) {
+    if (this.messageHandlers.has(eventType)) {
+      this.messageHandlers.get(eventType).forEach((handler) => {
+        try {
+          handler(data);
+        } catch (error) {
+          console.error(`❌ Error in ${eventType} handler:`, error);
         }
-      }
-      
-      // Clear subscriptions
-      this.subscriptions.clear();
-      
-      // Deactivate client
-      this.client.deactivate();
-      this.connected = false;
-      console.log('WebSocketService: Disconnected');
-      this.eventEmitter.emit('disconnected');
+      });
     }
   }
 
-  // Check connection status
-  isConnected() {
-    return this.connected;
+  disconnect() {
+    console.log("🔌 Disconnecting WebSocket...");
+    this.cleanDisconnect();
+    this.messageHandlers.clear();
+    this.currentUserId = null;
+    this.reconnectAttempts = 0;
+    console.log("✅ WebSocket disconnected");
   }
 }
 
 // Create singleton instance
-const webSocketServiceInstance = new WebSocketService();
-export default webSocketServiceInstance;
+const webSocketService = new WebSocketService();
+
+export default webSocketService;

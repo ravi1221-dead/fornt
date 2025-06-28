@@ -992,7 +992,6 @@ const HomePage = () => {
       end={{ x: 1, y: 1 }}
     >
       <Text style={HomeStyles.speakNow}>"Speak Now, Feel Lighter"</Text>
-
       <View style={HomeStyles.mainContent}>
         {/* Text Container - Positioned to ensure it's not covered by mic */}
         <Animated.View
@@ -1020,7 +1019,7 @@ const HomePage = () => {
           <TouchableOpacity
             onPress={handleMicPress}
             activeOpacity={0.8}
-            style={HomeStyles.micTouchable}
+            style={HomeStyles.micTouchableArea}
             disabled={isPreparingRecording || isStoppingRecording}
           >
             <LottieView
@@ -1029,10 +1028,18 @@ const HomePage = () => {
               autoPlay={true}
               loop={false}
               style={HomeStyles.mic}
+              pointerEvents="none"
             />
           </TouchableOpacity>
         </Animated.View>
       </View>
+      {/* Tap prompts */}
+      {!isRecording && (
+        <Text style={HomeStyles.tapToRecordText}>Tap the mic to start</Text>
+      )}
+      {isRecording && (
+        <Text style={HomeStyles.tapToStopText}>Tap the mic again to stop</Text>
+      )}
 
       {/* Countdown Timer - Only visible during recording */}
       {isRecording && (
@@ -1131,6 +1138,8 @@ const HomeStyles = StyleSheet.create({
     backgroundColor: "transparent",
     zIndex: 1,
     position: "absolute",
+    //zIndex: 2,
+    //position: "relative",
   },
   micTouchable: {
     width: 300,
@@ -1138,6 +1147,48 @@ const HomeStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  //micTouchOverlay: {
+  //position: "absolute",
+  //top: 0,
+  //left: 0,
+  //width: 300, // Same as mic dimensions
+  //height: 280, // Same as mic dimensions
+  //right: 0,
+  //bottom: 0,
+  //justifyContent: "center",
+  //alignItems: "center",
+  //zIndex: 10,
+  //},
+  //micPressable: {
+  //width: 300,
+  //height: 280,
+  //justifyContent: "center",
+  //alignItems: "center",
+  //},
+  //micTouchableArea: {
+  //position: "absolute",
+  //width: 400,
+  //height: 400,
+  //alignItems: "center",
+  //justifyContent: "center",
+  // Uncomment the line below to see the touchable area during development
+  // backgroundColor: "rgba(255, 0, 0, 0.1)",
+  //},
+  micTouchableArea: {
+    position: "absolute",
+    width: 400,
+    height: 400,
+    alignItems: "center",
+    justifyContent: "center",
+    //top: "50%",
+    //left: "50%",
+    //marginTop: -200, // Half of height to center
+    //marginLeft: -200, // Half of width to center
+    //zIndex: 1,
+    // Uncomment the line below to see the touchable area during development
+    // backgroundColor: "rgba(255, 0, 0, 0.1)",
+  },
+
   mic: {
     width: 300,
     height: 280,
@@ -1220,6 +1271,19 @@ const HomeStyles = StyleSheet.create({
     color: "#D32F2F",
     fontWeight: "bold",
   },
+  tapToRecordText: {
+    fontSize: 18,
+    color: "#333",
+    textAlign: "center",
+    marginTop: 20,
+  },
+  tapToStopText: {
+    fontSize: 18,
+    color: "#D32F2F",
+    textAlign: "center",
+    marginTop: 20,
+  },
+
   chatButton: {
     width: 60,
     height: 60,

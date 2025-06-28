@@ -8,6 +8,7 @@ import {
   Image,
   SafeAreaView,
   Alert,
+  ScrollView,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Icon from "react-native-vector-icons/MaterialIcons";
@@ -111,6 +112,9 @@ const SignUpScreen = ({ navigation }) => {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
+  // New state for user type selection
+  const [userType, setUserType] = useState(""); // Will be either "confidant" or "opinion_seeker"
+
   // New state for tracking validation errors
   const [errors, setErrors] = useState({
     id: "",
@@ -118,6 +122,7 @@ const SignUpScreen = ({ navigation }) => {
     email: "",
     password: "",
     confirmPassword: "",
+    userType: "",
   });
 
   // Generate a UUID when component mounts
@@ -148,12 +153,24 @@ const SignUpScreen = ({ navigation }) => {
     return null;
   }
 
+  // Function to handle user type selection
+  const handleUserTypeSelection = (selectedType) => {
+    setUserType(selectedType);
+    Logger.debug(COMPONENT, "User type selected", { userType: selectedType });
+
+    // Clear userType error when a selection is made
+    if (errors.userType) {
+      setErrors((prev) => ({ ...prev, userType: "" }));
+    }
+  };
+
   // Function to handle signup and send data to backend
   const handleSignUp = async () => {
     Logger.info(COMPONENT, "Sign up attempt initiated", {
       username,
       email,
       id,
+      userType,
     });
 
     // Reset previous errors
@@ -163,6 +180,7 @@ const SignUpScreen = ({ navigation }) => {
       email: "",
       password: "",
       confirmPassword: "",
+      userType: "",
     });
 
     // Regex for validation
@@ -225,6 +243,12 @@ const SignUpScreen = ({ navigation }) => {
       );
     }
 
+    // Validate user type selection
+    if (!userType) {
+      newErrors.userType = "Please select your user type";
+      Logger.warn(COMPONENT, "User type validation failed: no selection made");
+    }
+
     // If there are any errors, update the state and stop
     if (Object.keys(newErrors).length > 0) {
       Logger.warn(COMPONENT, "Form validation failed", newErrors);
@@ -244,6 +268,7 @@ const SignUpScreen = ({ navigation }) => {
         email,
         password,
         confirmPassword,
+        userType,
       };
 
       Logger.api("POST", url, {
@@ -252,6 +277,7 @@ const SignUpScreen = ({ navigation }) => {
         email,
         password: "******",
         confirmPassword: "******",
+        userType,
       });
 
       const response = await axios.post(url, data);
@@ -263,14 +289,19 @@ const SignUpScreen = ({ navigation }) => {
       );
 
       if (response.data.success) {
-        Logger.info(COMPONENT, "Signup successful", { username, email, id });
+        Logger.info(COMPONENT, "Signup successful", {
+          username,
+          email,
+          id,
+          userType,
+        });
 
         // Save user data to AsyncStorage
         const userData = {
           id,
           username,
           email,
-          userType: "user", // Default user type
+          userType, // Default user type
           profileImage: null,
         };
 
@@ -353,114 +384,177 @@ const SignUpScreen = ({ navigation }) => {
       end={{ x: 1, y: 1 }}
     >
       <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Say It Here!</Text>
-          <View style={styles.illustrationContainer}>
-            <Image
-              source={require("./assets/image_clean.png")}
-              style={styles.illustration}
-              resizeMode="contain"
-            />
+        <ScrollView
+          contentContainerStyle={styles.scrollViewContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.header}>
+            <Text style={styles.title}>Say It Here!</Text>
+            <View style={styles.illustrationContainer}>
+              <Image
+                source={require("./assets/image_clean.png")}
+                style={styles.illustration}
+                resizeMode="contain"
+              />
+            </View>
           </View>
-        </View>
 
-        <View style={styles.formContainer}>
-          <View
-            style={[
-              styles.inputContainer,
-              errors.username && { borderColor: "red", borderWidth: 2 },
-            ]}
-          >
-            <Icon
-              name="person"
-              size={20}
-              color="#888"
-              style={styles.inputIcon}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Username"
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-            />
-          </View>
-          {errors.username && (
-            <Text style={styles.errorText}>{errors.username}</Text>
-          )}
+          <View style={styles.formContainer}>
+            <View
+              style={[
+                styles.inputContainer,
+                errors.username && { borderColor: "red", borderWidth: 2 },
+              ]}
+            >
+              <Icon
+                name="person"
+                size={20}
+                color="#888"
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Username"
+                value={username}
+                onChangeText={setUsername}
+                autoCapitalize="none"
+              />
+            </View>
+            {errors.username && (
+              <Text style={styles.errorText}>{errors.username}</Text>
+            )}
 
-          <View
-            style={[
-              styles.inputContainer,
-              errors.email && { borderColor: "red", borderWidth: 2 },
-            ]}
-          >
-            <Icon
-              name="email"
-              size={20}
-              color="#888"
-              style={styles.inputIcon}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Email"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
-          </View>
-          {errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
+            <View
+              style={[
+                styles.inputContainer,
+                errors.email && { borderColor: "red", borderWidth: 2 },
+              ]}
+            >
+              <Icon
+                name="email"
+                size={20}
+                color="#888"
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Email"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+            </View>
+            {errors.email && (
+              <Text style={styles.errorText}>{errors.email}</Text>
+            )}
 
-          <View
-            style={[
-              styles.inputContainer,
-              errors.password && { borderColor: "red", borderWidth: 2 },
-            ]}
-          >
-            <Icon name="lock" size={20} color="#888" style={styles.inputIcon} />
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
-          </View>
-          {errors.password && (
-            <Text style={styles.errorText}>{errors.password}</Text>
-          )}
+            <View
+              style={[
+                styles.inputContainer,
+                errors.password && { borderColor: "red", borderWidth: 2 },
+              ]}
+            >
+              <Icon
+                name="lock"
+                size={20}
+                color="#888"
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Password"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+              />
+            </View>
+            {errors.password && (
+              <Text style={styles.errorText}>{errors.password}</Text>
+            )}
 
-          <View
-            style={[
-              styles.inputContainer,
-              errors.confirmPassword && { borderColor: "red", borderWidth: 2 },
-            ]}
-          >
-            <Icon name="lock" size={20} color="#888" style={styles.inputIcon} />
-            <TextInput
-              style={styles.input}
-              placeholder="Confirm Password"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-            />
-          </View>
-          {errors.confirmPassword && (
-            <Text style={styles.errorText}>{errors.confirmPassword}</Text>
-          )}
+            <View
+              style={[
+                styles.inputContainer,
+                errors.confirmPassword && {
+                  borderColor: "red",
+                  borderWidth: 2,
+                },
+              ]}
+            >
+              <Icon
+                name="lock"
+                size={20}
+                color="#888"
+                style={styles.inputIcon}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Confirm Password"
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                secureTextEntry
+              />
+            </View>
+            {errors.confirmPassword && (
+              <Text style={styles.errorText}>{errors.confirmPassword}</Text>
+            )}
 
-          <TouchableOpacity style={styles.loginButton} onPress={handleSignUp}>
-            <Text style={styles.loginButtonText}>Sign Up</Text>
-          </TouchableOpacity>
+            {/* User Type Selection */}
+            <View style={styles.userTypeContainer}>
+              <TouchableOpacity
+                style={styles.checkboxContainer}
+                onPress={() => handleUserTypeSelection("confidant")}
+              >
+                <View style={styles.checkbox}>
+                  {userType === "confidant" && (
+                    <Icon name="check" size={16} color="#00BFFF" />
+                  )}
+                </View>
+                <View style={styles.checkboxTextContainer}>
+                  <Text style={styles.checkboxLabel}>Confidant</Text>
+                  <Text style={styles.checkboxDescription}>
+                    I want to listen and provide support to others
+                  </Text>
+                </View>
+              </TouchableOpacity>
 
-          <View style={styles.signupContainer}>
-            <Text style={styles.noAccountText}>Already Have An Account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate("Login")}>
-              <Text style={styles.signupText}>Login</Text>
+              <TouchableOpacity
+                style={styles.checkboxContainer}
+                onPress={() => handleUserTypeSelection("opinion_seeker")}
+              >
+                <View style={styles.checkbox}>
+                  {userType === "opinion_seeker" && (
+                    <Icon name="check" size={16} color="#00BFFF" />
+                  )}
+                </View>
+                <View style={styles.checkboxTextContainer}>
+                  <Text style={styles.checkboxLabel}>Opinion Seeker</Text>
+                  <Text style={styles.checkboxDescription}>
+                    I want to share my thoughts and seek advice
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+            {errors.userType && (
+              <Text style={styles.errorText}>{errors.userType}</Text>
+            )}
+
+            <TouchableOpacity style={styles.loginButton} onPress={handleSignUp}>
+              <Text style={styles.loginButtonText}>Sign Up</Text>
             </TouchableOpacity>
+
+            <View style={styles.signupContainer}>
+              <Text style={styles.noAccountText}>
+                Already Have An Account?{" "}
+              </Text>
+              <TouchableOpacity onPress={() => navigation.navigate("Login")}>
+                <Text style={styles.signupText}>Login</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     </LinearGradient>
   );
@@ -517,6 +611,51 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     height: 50,
+  },
+  // New styles for user type selection
+  userTypeContainer: {
+    marginVertical: 20,
+  },
+  userTypeTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#041E42",
+    marginBottom: 15,
+    textAlign: "center",
+  },
+  checkboxContainer: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    marginBottom: 15,
+    backgroundColor: "rgba(255, 255, 255, 0.7)",
+    padding: 15,
+    borderRadius: 10,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderWidth: 2,
+    borderColor: "#00BFFF",
+    borderRadius: 4,
+    marginRight: 12,
+    marginTop: 2,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "white",
+  },
+  checkboxTextContainer: {
+    flex: 1,
+  },
+  checkboxLabel: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#041E42",
+    marginBottom: 4,
+  },
+  checkboxDescription: {
+    fontSize: 14,
+    color: "#666",
+    lineHeight: 18,
   },
   loginButton: {
     backgroundColor: "#00BFFF",

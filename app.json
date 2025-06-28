@@ -16,7 +16,9 @@
       "bundleIdentifier": "com.sayithere.app",
       "infoPlist": {
         "NSCameraUsageDescription": "$(PRODUCT_NAME) needs access to your camera for recording video messages",
-        "NSMicrophoneUsageDescription": "$(PRODUCT_NAME) needs access to your microphone for recording audio and video"
+        "NSMicrophoneUsageDescription": "$(PRODUCT_NAME) needs access to your microphone for recording audio and video",
+        "NSPhotoLibraryUsageDescription": "Allow $(PRODUCT_NAME) to access your photos.",
+        "NSPhotoLibraryAddUsageDescription": "Allow $(PRODUCT_NAME) to save photos."
       }
     },
     "android": {
@@ -34,7 +36,11 @@
         "FOREGROUND_SERVICE",
         "INTERNET",
         "ACCESS_NETWORK_STATE",
-        "DETECT_SCREEN_CAPTURE"
+        "DETECT_SCREEN_CAPTURE",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "package": "com.sayithere.app",
       "versionCode": 1
@@ -62,8 +68,9 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "f7c127f7-4023-48c9-ad78-33bd146ea9cb"
+        "projectId": "340fa5b6-2344-44f1-96e0-19736b1155a2"
       }
-    }
+    },
+    "owner": "tejas_reddy_p"
   }
 }

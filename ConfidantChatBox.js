@@ -1000,12 +1000,7 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
         {/* Messages Title with User ID indicator */}
         <View style={ConfidantChatBoxStyles.header}>
           <Text style={ConfidantChatBoxStyles.messagesTitle}>
-            Opinion Requests{" "}
-            {currentUserId !== "default" && currentUserId.includes("@")
-              ? `(${currentUserId.split("@")[0]})`
-              : currentUserId !== "default"
-              ? `(${currentUserId})`
-              : ""}
+            Opinion Requests
           </Text>
           <TouchableOpacity
             style={ConfidantChatBoxStyles.newMessageBtn}

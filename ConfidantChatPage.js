@@ -126,15 +126,40 @@ const ConfidantChatPage = () => {
           );
 
           // Add new message to the list
+          //const newMessage = {
+          //id: payload.message.messageId,
+          //sender: payload.message.senderId === userId ? "me" : "other",
+          //text: payload.message.messageContent || "",
+          //type: payload.message.messageType || "text",
+          //audioUri: payload.message.mediaUrl,
+          //audioDuration: payload.message.audioDuration || "0:00",
+          //videoUri:
+          //payload.message.messageType === "audio"
+          //? payload.message.mediaUrl
+          //: null,
+          //timestamp: new Date(payload.message.timestamp).toLocaleTimeString(
+          //[],
+          //{
+          //hour: "2-digit",
+          //minute: "2-digit",
+          //}
+          //),
+          //senderName: payload.message.senderId === userId ? "You" : chatName,
+          //profilePic: require("./assets/mic_clean.png"),
+          //userId: userId,
+          //};
           const newMessage = {
             id: payload.message.messageId,
             sender: payload.message.senderId === userId ? "me" : "other",
             text: payload.message.messageContent || "",
             type: payload.message.messageType || "text",
-            audioUri: payload.message.mediaUrl,
+            audioUri:
+              payload.message.messageType === "audio"
+                ? payload.message.mediaUrl
+                : null,
             audioDuration: payload.message.audioDuration || "0:00",
             videoUri:
-              payload.message.messageType === "audio"
+              payload.message.messageType === "video"
                 ? payload.message.mediaUrl
                 : null,
             timestamp: new Date(payload.message.timestamp).toLocaleTimeString(
@@ -145,7 +170,12 @@ const ConfidantChatPage = () => {
               }
             ),
             senderName: payload.message.senderId === userId ? "You" : chatName,
-            profilePic: require("./assets/mic_clean.png"),
+            profilePic:
+              payload.message.messageType === "audio"
+                ? require("./assets/mic_clean.png")
+                : payload.message.messageType === "video"
+                ? require("./assets/video.png")
+                : null,
             userId: userId,
           };
 
@@ -415,25 +445,56 @@ const ConfidantChatPage = () => {
         );
 
         // Transform backend messages to match frontend structure
-        const transformedMessages = backendMessages.map((msg) => ({
-          id: msg.messageId || Date.now().toString(),
-          sender: msg.senderId === userId ? "me" : "other",
-          text: msg.messageContent || "",
-          type: msg.messageType || "text",
-          audioUri: msg.messageType === "audio" ? msg.mediaUrl : null,
-          audioDuration:
-            msg.messageType === "audio" ? msg.audioDuration : "0:00",
-          videoUri: msg.messageType === "video" ? msg.mediaUrl : null,
-          videoDuration:
-            msg.messageType === "video" ? msg.audioDuration : "0:00",
-          timestamp: new Date(msg.timestamp).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-          senderName: msg.senderId === userId ? "You" : chatName,
-          profilePic: require("./assets/mic_clean.png"),
-          userId: userId,
-        }));
+        //const transformedMessages = backendMessages.map((msg) => ({
+        //id: msg.messageId || Date.now().toString(),
+        //sender: msg.senderId === userId ? "me" : "other",
+        //text: msg.messageContent || "",
+        //type: msg.messageType || "text",
+        //audioUri: msg.messageType === "audio" ? msg.mediaUrl : null,
+        //audioDuration:
+        //msg.messageType === "audio" ? msg.audioDuration : "0:00",
+        //videoUri: msg.messageType === "video" ? msg.mediaUrl : null,
+        //videoDuration:
+        //msg.messageType === "video" ? msg.audioDuration : "0:00",
+        //timestamp: new Date(msg.timestamp).toLocaleTimeString([], {
+        //hour: "2-digit",
+        //minute: "2-digit",
+        //}),
+        //senderName: msg.senderId === userId ? "You" : chatName,
+        //profilePic: require("./assets/mic_clean.png"),
+        //userId: userId,
+        //}));
+        const transformedMessages = backendMessages.map((msg) => {
+          let profilePic = null;
+
+          if (msg.messageType === "audio") {
+            profilePic = require("./assets/mic_clean.png");
+          } else if (msg.messageType === "video") {
+            profilePic = require("./assets/video.png");
+          } else {
+            profilePic = null; // No icon for text or other types
+          }
+
+          return {
+            id: msg.messageId || Date.now().toString(),
+            sender: msg.senderId === userId ? "me" : "other",
+            text: msg.messageContent || "",
+            type: msg.messageType || "text",
+            audioUri: msg.messageType === "audio" ? msg.mediaUrl : null,
+            audioDuration:
+              msg.messageType === "audio" ? msg.audioDuration : "0:00",
+            videoUri: msg.messageType === "video" ? msg.mediaUrl : null,
+            videoDuration:
+              msg.messageType === "video" ? msg.audioDuration : "0:00",
+            timestamp: new Date(msg.timestamp).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            senderName: msg.senderId === userId ? "You" : chatName,
+            profilePic: profilePic,
+            userId: userId,
+          };
+        });
 
         if (isMountedRef.current) {
           setMessages(transformedMessages);

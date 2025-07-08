@@ -312,21 +312,152 @@ const LoginScreen = ({ navigation }) => {
   };
 
   return (
-    <LinearGradient
-      colors={[
-        "#DA70D6",
-        "#ADD8E6",
-        "#FFFACD",
-        "#F8F8FF",
-        "#F8F8FF",
-        "#FFFACD",
-        "#ADD8E6",
-        "#DA70D6",
-      ]}
-      style={styles.gradientContainer}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-    >
+    // <LinearGradient
+    //   colors={[
+    //     "#DA70D6",
+    //     "#ADD8E6",
+    //     "#FFFACD",
+    //     "#F8F8FF",
+    //     "#F8F8FF",
+    //     "#FFFACD",
+    //     "#ADD8E6",
+    //     "#DA70D6",
+    //   ]}
+    //   style={styles.gradientContainer}
+    //   start={{ x: 0, y: 0 }}
+    //   end={{ x: 1, y: 1 }}
+    // >
+    //   <SafeAreaView style={styles.container}>
+    //     <KeyboardAvoidingView
+    //       style={styles.keyboardAvoidingView}
+    //       behavior={Platform.OS === "ios" ? "padding" : "height"}
+    //       keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+    //     >
+    //       <TouchableWithoutFeedback onPress={dismissKeyboard}>
+    //         <ScrollView
+    //           contentContainerStyle={styles.scrollContainer}
+    //           keyboardShouldPersistTaps="handled"
+    //           showsVerticalScrollIndicator={false}
+    //         >
+    //           {/* Header */}
+    //           <View style={styles.header}>
+    //             <Text style={styles.title}>Say It Here!</Text>
+    //             <View style={styles.illustrationContainer}>
+    //               <Image
+    //                 source={require("./assets/image_clean.png")}
+    //                 style={styles.illustration}
+    //                 resizeMode="contain"
+    //               />
+    //             </View>
+    //           </View>
+
+    //           {/* Login Form */}
+    //           <View style={styles.formContainer}>
+    //             <View
+    //               style={[
+    //                 styles.inputContainer,
+    //                 errors.email && { borderColor: "red", borderWidth: 2 },
+    //               ]}
+    //             >
+    //               <Icon
+    //                 name="person"
+    //                 size={20}
+    //                 color="#888"
+    //                 style={styles.inputIcon}
+    //               />
+    //               <TextInput
+    //                 style={styles.input}
+    //                 placeholder="Email"
+    //                 value={email}
+    //                 onChangeText={setEmail}
+    //                 autoCapitalize="none"
+    //                 keyboardType="email-address"
+    //                 returnKeyType="next"
+    //                 onSubmitEditing={() => {
+    //                   // Focus next input or dismiss keyboard
+    //                   dismissKeyboard();
+    //                 }}
+    //               />
+    //             </View>
+    //             {errors.email && (
+    //               <Text
+    //                 style={{ color: "red", marginBottom: 10, marginLeft: 20 }}
+    //               >
+    //                 {errors.email}
+    //               </Text>
+    //             )}
+
+    //             <View
+    //               style={[
+    //                 styles.inputContainer,
+    //                 errors.password && { borderColor: "red", borderWidth: 2 },
+    //               ]}
+    //             >
+    //               <Icon
+    //                 name="lock"
+    //                 size={20}
+    //                 color="#888"
+    //                 style={styles.inputIcon}
+    //               />
+    //               <TextInput
+    //                 style={styles.input}
+    //                 placeholder="Password"
+    //                 value={password}
+    //                 onChangeText={setPassword}
+    //                 secureTextEntry
+    //                 returnKeyType="done"
+    //                 onSubmitEditing={handleLogin}
+    //               />
+    //             </View>
+    //             {errors.password && (
+    //               <Text
+    //                 style={{ color: "red", marginBottom: 10, marginLeft: 20 }}
+    //               >
+    //                 {errors.password}
+    //               </Text>
+    //             )}
+
+    //             <TouchableOpacity onPress={handleForgotPassword}>
+    //               <Text style={styles.forgotPassword}>Forgot Password?</Text>
+    //             </TouchableOpacity>
+
+    //             <TouchableOpacity
+    //               style={styles.loginButton}
+    //               onPress={handleLogin}
+    //             >
+    //               <Text style={styles.loginButtonText}>Login</Text>
+    //             </TouchableOpacity>
+
+    //             <View style={styles.orContainer}>
+    //               <Text style={styles.orText}>or Login</Text>
+    //               <Text style={styles.usingText}>Using</Text>
+    //               <View style={styles.socialContainer}>
+    //                 <TouchableOpacity style={styles.socialButton}>
+    //                   <Image
+    //                     source={require("./assets/Google-icon.png")}
+    //                     style={styles.socialIcon}
+    //                   />
+    //                 </TouchableOpacity>
+    //               </View>
+    //             </View>
+
+    //             <View style={styles.signupContainer}>
+    //               <Text style={styles.noAccountText}>
+    //                 Don't Have An Account?{" "}
+    //               </Text>
+    //               <TouchableOpacity
+    //                 onPress={() => navigation.navigate("SignUp")}
+    //               >
+    //                 <Text style={styles.signupText}>Sign Up</Text>
+    //               </TouchableOpacity>
+    //             </View>
+    //           </View>
+    //         </ScrollView>
+    //       </TouchableWithoutFeedback>
+    //     </KeyboardAvoidingView>
+    //   </SafeAreaView>
+    // </LinearGradient>
+    <View style={styles.container}>
       <SafeAreaView style={styles.container}>
         <KeyboardAvoidingView
           style={styles.keyboardAvoidingView}
@@ -353,6 +484,7 @@ const LoginScreen = ({ navigation }) => {
 
               {/* Login Form */}
               <View style={styles.formContainer}>
+                {/* Email Input */}
                 <View
                   style={[
                     styles.inputContainer,
@@ -373,20 +505,14 @@ const LoginScreen = ({ navigation }) => {
                     autoCapitalize="none"
                     keyboardType="email-address"
                     returnKeyType="next"
-                    onSubmitEditing={() => {
-                      // Focus next input or dismiss keyboard
-                      dismissKeyboard();
-                    }}
+                    onSubmitEditing={dismissKeyboard}
                   />
                 </View>
                 {errors.email && (
-                  <Text
-                    style={{ color: "red", marginBottom: 10, marginLeft: 20 }}
-                  >
-                    {errors.email}
-                  </Text>
+                  <Text style={styles.errorText}>{errors.email}</Text>
                 )}
 
+                {/* Password Input */}
                 <View
                   style={[
                     styles.inputContainer,
@@ -410,11 +536,7 @@ const LoginScreen = ({ navigation }) => {
                   />
                 </View>
                 {errors.password && (
-                  <Text
-                    style={{ color: "red", marginBottom: 10, marginLeft: 20 }}
-                  >
-                    {errors.password}
-                  </Text>
+                  <Text style={styles.errorText}>{errors.password}</Text>
                 )}
 
                 <TouchableOpacity onPress={handleForgotPassword}>
@@ -456,17 +578,141 @@ const LoginScreen = ({ navigation }) => {
           </TouchableWithoutFeedback>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
 };
 
+// const styles = StyleSheet.create({
+//   gradientContainer: {
+//     flex: 1,
+//   },
+//   container: {
+//     flex: 1,
+//     backgroundColor: "transparent",
+//   },
+//   keyboardAvoidingView: {
+//     flex: 1,
+//   },
+//   scrollContainer: {
+//     flexGrow: 1,
+//     justifyContent: "space-between",
+//   },
+//   header: {
+//     paddingTop: 20,
+//     paddingBottom: 0,
+//   },
+//   title: {
+//     fontSize: 70,
+//     fontWeight: "bold",
+//     fontFamily: "KolkerBrush_400Regular",
+//     paddingLeft: 30,
+//     paddingTop: 10,
+//     color: "#041E42",
+//   },
+//   illustrationContainer: {
+//     backgroundColor: "#fbe7e7",
+//     borderRadius: 20,
+//     marginHorizontal: 60,
+//     marginVertical: 15,
+//     padding: 15,
+//     alignItems: "center",
+//   },
+//   illustration: {
+//     width: 350,
+//     height: 100,
+//   },
+//   formContainer: {
+//     paddingHorizontal: 40,
+//     paddingTop: 60,
+//     paddingBottom: 20,
+//   },
+//   inputContainer: {
+//     flexDirection: "row",
+//     alignItems: "center",
+//     backgroundColor: "#D3D3D3",
+//     borderRadius: 8,
+//     marginBottom: 15,
+//     height: 50,
+//     paddingHorizontal: 20,
+//   },
+//   inputIcon: {
+//     marginRight: 10,
+//   },
+//   input: {
+//     flex: 1,
+//     height: 50,
+//   },
+//   errorText: {
+//     color: "red",
+//     marginBottom: 10,
+//     marginLeft: 20,
+//   },
+//   forgotPassword: {
+//     textAlign: "right",
+//     color: "#333",
+//     marginBottom: 20,
+//     textDecorationLine: "underline",
+//   },
+//   loginButton: {
+//     backgroundColor: "#00BFFF",
+//     borderRadius: 8,
+//     height: 40,
+//     width: "40%",
+//     alignSelf: "center",
+//     justifyContent: "center",
+//     alignItems: "center",
+//     marginBottom: 35,
+//   },
+//   loginButtonText: {
+//     color: "#F8F8FF",
+//     fontSize: 26,
+//     fontWeight: "bold",
+//   },
+//   orContainer: {
+//     flexDirection: "row",
+//     alignItems: "center",
+//     justifyContent: "center",
+//   },
+//   orText: {
+//     fontSize: 18,
+//     fontWeight: "regular",
+//     marginRight: 10,
+//     color: "#333",
+//   },
+//   usingText: {
+//     fontSize: 26,
+//     marginRight: 10,
+//     color: "#333",
+//   },
+//   socialContainer: {
+//     flexDirection: "row",
+//   },
+//   socialButton: {
+//     marginHorizontal: 5,
+//   },
+//   socialIcon: {
+//     width: 24,
+//     height: 24,
+//   },
+//   signupContainer: {
+//     flexDirection: "row",
+//     justifyContent: "center",
+//     marginTop: 15,
+//   },
+//   noAccountText: {
+//     fontSize: 16,
+//     color: "#333",
+//   },
+//   signupText: {
+//     fontSize: 16,
+//     color: "#d8366f",
+//     fontWeight: "bold",
+//   },
+// });
 const styles = StyleSheet.create({
-  gradientContainer: {
-    flex: 1,
-  },
   container: {
     flex: 1,
-    backgroundColor: "transparent",
+    backgroundColor: "#F8F8F8", // or choose another soft color
   },
   keyboardAvoidingView: {
     flex: 1,
@@ -485,10 +731,12 @@ const styles = StyleSheet.create({
     fontFamily: "KolkerBrush_400Regular",
     paddingLeft: 30,
     paddingTop: 10,
-    color: "#041E42",
+    //color: "#041E42",
+    color: "#2F3E46",
   },
   illustrationContainer: {
-    backgroundColor: "#fbe7e7",
+    //backgroundColor: "#fbe7e7",
+    backgroundColor: "#E6ECE9",
     borderRadius: 20,
     marginHorizontal: 60,
     marginVertical: 15,
@@ -507,7 +755,8 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#D3D3D3",
+    //backgroundColor: "#D3D3D3",
+    backgroundColor: "#E6ECE9",
     borderRadius: 8,
     marginBottom: 15,
     height: 50,
@@ -515,13 +764,16 @@ const styles = StyleSheet.create({
   },
   inputIcon: {
     marginRight: 10,
+    color: "#4D6A61",
   },
   input: {
     flex: 1,
     height: 50,
+    color: "#2F3E46",
   },
   errorText: {
-    color: "red",
+    //color: "red",
+    color: "#D9534F",
     marginBottom: 10,
     marginLeft: 20,
   },
@@ -532,7 +784,8 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
   },
   loginButton: {
-    backgroundColor: "#00BFFF",
+    //backgroundColor: "#00BFFF",
+    backgroundColor: "#4D6A61",
     borderRadius: 8,
     height: 40,
     width: "40%",
@@ -542,7 +795,8 @@ const styles = StyleSheet.create({
     marginBottom: 35,
   },
   loginButtonText: {
-    color: "#F8F8FF",
+    //color: "#F8F8FF",
+    color: "#FFFFFF",
     fontSize: 26,
     fontWeight: "bold",
   },
@@ -553,7 +807,7 @@ const styles = StyleSheet.create({
   },
   orText: {
     fontSize: 18,
-    fontWeight: "regular",
+    fontWeight: "400",
     marginRight: 10,
     color: "#333",
   },
@@ -579,12 +833,15 @@ const styles = StyleSheet.create({
   },
   noAccountText: {
     fontSize: 16,
-    color: "#333",
+    //color: "#333",
+    color: "#444",
   },
   signupText: {
     fontSize: 16,
-    color: "#d8366f",
+    color: "#4D6A61",
+    //color: "#d8366f",
     fontWeight: "bold",
   },
 });
+
 export default LoginScreen;

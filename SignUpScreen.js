@@ -368,21 +368,197 @@ const SignUpScreen = ({ navigation }) => {
   };
 
   return (
-    <LinearGradient
-      colors={[
-        "#DA70D6",
-        "#ADD8E6",
-        "#FFFACD",
-        "#F8F8FF",
-        "#F8F8FF",
-        "#FFFACD",
-        "#ADD8E6",
-        "#DA70D6",
-      ]}
-      style={styles.gradientContainer}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-    >
+    //<LinearGradient
+    //colors={[
+    //"#DA70D6",
+    //"#ADD8E6",
+    //"#FFFACD",
+    //"#F8F8FF",
+    //"#F8F8FF",
+    //"#FFFACD",
+    //"#ADD8E6",
+    //"#DA70D6",
+    //]}
+    //style={styles.gradientContainer}
+    //start={{ x: 0, y: 0 }}
+    //end={{ x: 1, y: 1 }}
+    //>
+    //<SafeAreaView style={styles.container}>
+    //<ScrollView
+    //contentContainerStyle={styles.scrollViewContent}
+    //showsVerticalScrollIndicator={false}
+    //keyboardShouldPersistTaps="handled"
+    //>
+    //<View style={styles.header}>
+    //<Text style={styles.title}>Say It Here!</Text>
+    //<View style={styles.illustrationContainer}>
+    //<Image
+    //source={require("./assets/image_clean.png")}
+    //style={styles.illustration}
+    //resizeMode="contain"
+    ///>
+    //</View>
+    //</View>
+
+    //<View style={styles.formContainer}>
+    //<View
+    //style={[
+    //styles.inputContainer,
+    //errors.username && { borderColor: "red", borderWidth: 2 },
+    //]}
+    //>
+    //<Icon
+    //name="person"
+    //size={20}
+    //color="#888"
+    //style={styles.inputIcon}
+    ///>
+    //<TextInput
+    //style={styles.input}
+    //placeholder="Username"
+    //value={username}
+    //onChangeText={setUsername}
+    //autoCapitalize="none"
+    ///>
+    //</View>
+    //{errors.username && (
+    //<Text style={styles.errorText}>{errors.username}</Text>
+    //)}
+
+    //<View
+    //style={[
+    //styles.inputContainer,
+    //errors.email && { borderColor: "red", borderWidth: 2 },
+    //]}
+    //>
+    //<Icon
+    //name="email"
+    //size={20}
+    //color="#888"
+    //style={styles.inputIcon}
+    ///>
+    //<TextInput
+    //style={styles.input}
+    //placeholder="Email"
+    //value={email}
+    //onChangeText={setEmail}
+    //autoCapitalize="none"
+    //keyboardType="email-address"
+    ///>
+    //</View>
+    //{errors.email && (
+    //<Text style={styles.errorText}>{errors.email}</Text>
+    //)}
+
+    //<View
+    //style={[
+    //styles.inputContainer,
+    //errors.password && { borderColor: "red", borderWidth: 2 },
+    //]}
+    //>
+    //<Icon
+    //name="lock"
+    //size={20}
+    //color="#888"
+    //style={styles.inputIcon}
+    ///>
+    //<TextInput
+    //style={styles.input}
+    //placeholder="Password"
+    //value={password}
+    //onChangeText={setPassword}
+    //secureTextEntry
+    ///>
+    //</View>
+    //{errors.password && (
+    //<Text style={styles.errorText}>{errors.password}</Text>
+    //)}
+
+    //<View
+    //style={[
+    //styles.inputContainer,
+    //errors.confirmPassword && {
+    //borderColor: "red",
+    //borderWidth: 2,
+    //},
+    //]}
+    //>
+    //<Icon
+    //name="lock"
+    //size={20}
+    //color="#888"
+    //style={styles.inputIcon}
+    ///>
+    //<TextInput
+    //style={styles.input}
+    //placeholder="Confirm Password"
+    //value={confirmPassword}
+    //onChangeText={setConfirmPassword}
+    //secureTextEntry
+    ///>
+    //</View>
+    //{errors.confirmPassword && (
+    //<Text style={styles.errorText}>{errors.confirmPassword}</Text>
+    //)}
+
+    //{/* User Type Selection */}
+    //<View style={styles.userTypeContainer}>
+    //<TouchableOpacity
+    //style={styles.checkboxContainer}
+    //onPress={() => handleUserTypeSelection("confidant")}
+    //>
+    //<View style={styles.checkbox}>
+    //{userType === "confidant" && (
+    //<Icon name="check" size={16} color="#00BFFF" />
+    //)}
+    //</View>
+    //<View style={styles.checkboxTextContainer}>
+    //<Text style={styles.checkboxLabel}>Confidant</Text>
+    //<Text style={styles.checkboxDescription}>
+    //I want to listen and provide support to others
+    //</Text>
+    //</View>
+    //</TouchableOpacity>
+
+    //<TouchableOpacity
+    //style={styles.checkboxContainer}
+    //onPress={() => handleUserTypeSelection("opinion_seeker")}
+    //>
+    //<View style={styles.checkbox}>
+    //{userType === "opinion_seeker" && (
+    //<Icon name="check" size={16} color="#00BFFF" />
+    //)}
+    //</View>
+    //<View style={styles.checkboxTextContainer}>
+    //<Text style={styles.checkboxLabel}>Opinion Seeker</Text>
+    //<Text style={styles.checkboxDescription}>
+    //I want to share my thoughts and seek advice
+    //</Text>
+    //</View>
+    //</TouchableOpacity>
+    //</View>
+    //{errors.userType && (
+    //<Text style={styles.errorText}>{errors.userType}</Text>
+    //)}
+
+    //<TouchableOpacity style={styles.loginButton} onPress={handleSignUp}>
+    //<Text style={styles.loginButtonText}>Sign Up</Text>
+    //</TouchableOpacity>
+
+    //<View style={styles.signupContainer}>
+    //<Text style={styles.noAccountText}>
+    //Already Have An Account?{" "}
+    //</Text>
+    //<TouchableOpacity onPress={() => navigation.navigate("Login")}>
+    //<Text style={styles.signupText}>Login</Text>
+    //</TouchableOpacity>
+    //</View>
+    //</View>
+    //</ScrollView>
+    //</SafeAreaView>
+    //</LinearGradient>
+
+    <View style={styles.container}>
       <SafeAreaView style={styles.container}>
         <ScrollView
           contentContainerStyle={styles.scrollViewContent}
@@ -401,6 +577,7 @@ const SignUpScreen = ({ navigation }) => {
           </View>
 
           <View style={styles.formContainer}>
+            {/* Username Field */}
             <View
               style={[
                 styles.inputContainer,
@@ -425,6 +602,7 @@ const SignUpScreen = ({ navigation }) => {
               <Text style={styles.errorText}>{errors.username}</Text>
             )}
 
+            {/* Email Field */}
             <View
               style={[
                 styles.inputContainer,
@@ -450,6 +628,7 @@ const SignUpScreen = ({ navigation }) => {
               <Text style={styles.errorText}>{errors.email}</Text>
             )}
 
+            {/* Password Field */}
             <View
               style={[
                 styles.inputContainer,
@@ -474,6 +653,7 @@ const SignUpScreen = ({ navigation }) => {
               <Text style={styles.errorText}>{errors.password}</Text>
             )}
 
+            {/* Confirm Password Field */}
             <View
               style={[
                 styles.inputContainer,
@@ -541,10 +721,12 @@ const SignUpScreen = ({ navigation }) => {
               <Text style={styles.errorText}>{errors.userType}</Text>
             )}
 
+            {/* Submit Button */}
             <TouchableOpacity style={styles.loginButton} onPress={handleSignUp}>
               <Text style={styles.loginButtonText}>Sign Up</Text>
             </TouchableOpacity>
 
+            {/* Login Redirect */}
             <View style={styles.signupContainer}>
               <Text style={styles.noAccountText}>
                 Already Have An Account?{" "}
@@ -556,32 +738,162 @@ const SignUpScreen = ({ navigation }) => {
           </View>
         </ScrollView>
       </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
 };
 
+//const styles = StyleSheet.create({
+//gradientContainer: {
+// flex: 1,
+//},
+//container: {
+//flex: 1,
+//backgroundColor: "transparent",
+//},
+//header: {
+//paddingTop: 20,
+//paddingBottom: 0,
+//},
+//title: {
+//fontSize: 60,
+//fontWeight: "bold",
+//fontFamily: "KolkerBrush_400Regular",
+//paddingLeft: 30,
+//paddingTop: 10,
+//color: "#041E42",
+//},
+//illustrationContainer: {
+// backgroundColor: "#fbe7e7",
+//borderRadius: 20,
+//marginHorizontal: 60,
+//marginVertical: 15,
+//padding: 15,
+//alignItems: "center",
+//},
+//illustration: {
+//width: 350,
+//height: 100,
+//},
+//formContainer: {
+//paddingHorizontal: 40,
+//paddingTop: 60,
+//},
+//inputContainer: {
+//flexDirection: "row",
+//alignItems: "center",
+//backgroundColor: "#D3D3D3",
+//borderRadius: 10,
+//marginBottom: 10,
+//height: 50,
+//paddingHorizontal: 20,
+//},
+//inputIcon: {
+//marginRight: 10,
+//},
+//input: {
+//flex: 1,
+//height: 50,
+//},
+// New styles for user type selection
+//userTypeContainer: {
+//marginVertical: 20,
+//},
+//userTypeTitle: {
+//fontSize: 18,
+//fontWeight: "bold",
+//color: "#041E42",
+//marginBottom: 15,
+//textAlign: "center",
+//},
+//checkboxContainer: {
+//flexDirection: "row",
+//alignItems: "flex-start",
+//marginBottom: 15,
+//backgroundColor: "rgba(255, 255, 255, 0.7)",
+//padding: 15,
+//borderRadius: 10,
+//},
+//checkbox: {
+//width: 24,
+//height: 24,
+//borderWidth: 2,
+//borderColor: "#00BFFF",
+//borderRadius: 4,
+//marginRight: 12,
+//     marginTop: 2,
+//     justifyContent: "center",
+//     alignItems: "center",
+//     backgroundColor: "white",
+//   },
+//   checkboxTextContainer: {
+//     flex: 1,
+//   },
+//   checkboxLabel: {
+//     fontSize: 16,
+//     fontWeight: "bold",
+//     color: "#041E42",
+//     marginBottom: 4,
+//   },
+//   checkboxDescription: {
+//     fontSize: 14,
+//     color: "#666",
+//     lineHeight: 18,
+//   },
+//   loginButton: {
+//     backgroundColor: "#00BFFF",
+//     borderRadius: 8,
+//     height: 40,
+//     width: "40%",
+//     alignSelf: "center",
+//     justifyContent: "center",
+//     alignItems: "center",
+//     marginBottom: 35,
+//   },
+//   loginButtonText: {
+//     color: "#F8F8FF",
+//     fontSize: 20,
+//     fontWeight: "bold",
+//   },
+//   signupContainer: {
+//     flexDirection: "row",
+//     justifyContent: "center",
+//     marginTop: 0,
+//   },
+//   noAccountText: {
+//     fontSize: 16,
+//     color: "#333",
+//   },
+//   signupText: {
+//     fontSize: 16,
+//     color: "#d8366f",
+//     fontWeight: "bold",
+//   },
+//   errorText: {
+//     color: "red",
+//     fontSize: 12,
+//     marginBottom: 10,
+//     marginLeft: 0,
+//   },
+// });
 const styles = StyleSheet.create({
-  gradientContainer: {
-    flex: 1,
-  },
   container: {
     flex: 1,
-    backgroundColor: "transparent",
+    backgroundColor: "#F8F8F8", // Soft light background
   },
   header: {
     paddingTop: 20,
     paddingBottom: 0,
   },
   title: {
-    fontSize: 60,
+    fontSize: 32,
     fontWeight: "bold",
-    fontFamily: "KolkerBrush_400Regular",
     paddingLeft: 30,
     paddingTop: 10,
-    color: "#041E42",
+    color: "#2F3E46", // Dark muted green
+    fontFamily: "System", // Or your custom font
   },
   illustrationContainer: {
-    backgroundColor: "#fbe7e7",
+    backgroundColor: "#E6ECE9", // Very light green-tint background
     borderRadius: 20,
     marginHorizontal: 60,
     marginVertical: 15,
@@ -599,49 +911,53 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#D3D3D3",
+    backgroundColor: "#E6ECE9",
     borderRadius: 10,
     marginBottom: 10,
     height: 50,
     paddingHorizontal: 20,
+    borderColor: "#4D6A61", // Calm green border
+    borderWidth: 1,
   },
   inputIcon: {
     marginRight: 10,
+    color: "#4D6A61",
   },
   input: {
     flex: 1,
     height: 50,
+    color: "#2F3E46",
   },
-  // New styles for user type selection
+  errorText: {
+    color: "#D9534F",
+    fontSize: 12,
+    marginBottom: 10,
+    marginLeft: 0,
+  },
   userTypeContainer: {
     marginVertical: 20,
-  },
-  userTypeTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#041E42",
-    marginBottom: 15,
-    textAlign: "center",
   },
   checkboxContainer: {
     flexDirection: "row",
     alignItems: "flex-start",
     marginBottom: 15,
-    backgroundColor: "rgba(255, 255, 255, 0.7)",
+    backgroundColor: "#FFFFFF",
     padding: 15,
     borderRadius: 10,
+    borderColor: "#DDE6E3",
+    borderWidth: 1,
   },
   checkbox: {
     width: 24,
     height: 24,
     borderWidth: 2,
-    borderColor: "#00BFFF",
+    borderColor: "#4D6A61",
     borderRadius: 4,
     marginRight: 12,
     marginTop: 2,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "white",
+    backgroundColor: "#FFFFFF",
   },
   checkboxTextContainer: {
     flex: 1,
@@ -649,7 +965,7 @@ const styles = StyleSheet.create({
   checkboxLabel: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#041E42",
+    color: "#2F3E46",
     marginBottom: 4,
   },
   checkboxDescription: {
@@ -658,19 +974,19 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   loginButton: {
-    backgroundColor: "#00BFFF",
+    backgroundColor: "#4D6A61",
     borderRadius: 8,
-    height: 40,
-    width: "40%",
+    height: 45,
+    width: "50%",
     alignSelf: "center",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 35,
   },
   loginButtonText: {
-    color: "#F8F8FF",
-    fontSize: 20,
-    fontWeight: "bold",
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "600",
   },
   signupContainer: {
     flexDirection: "row",
@@ -679,18 +995,13 @@ const styles = StyleSheet.create({
   },
   noAccountText: {
     fontSize: 16,
-    color: "#333",
+    color: "#444",
   },
   signupText: {
     fontSize: 16,
-    color: "#d8366f",
+    color: "#4D6A61",
     fontWeight: "bold",
   },
-  errorText: {
-    color: "red",
-    fontSize: 12,
-    marginBottom: 10,
-    marginLeft: 0,
-  },
 });
+
 export default SignUpScreen;

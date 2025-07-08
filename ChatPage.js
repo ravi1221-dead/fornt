@@ -477,25 +477,56 @@ const ChatPage = () => {
         );
 
         // Transform backend messages to match frontend structure
-        const transformedMessages = backendMessages.map((msg) => ({
-          id: msg.messageId || Date.now().toString(),
-          sender: msg.senderId === userId ? "me" : "other",
-          text: msg.messageContent || "",
-          type: msg.messageType || "text",
-          audioUri: msg.messageType === "audio" ? msg.mediaUrl : null,
-          audioDuration:
-            msg.messageType === "audio" ? msg.audioDuration : "0:00",
-          videoUri: msg.messageType === "video" ? msg.mediaUrl : null,
-          videoDuration:
-            msg.messageType === "video" ? msg.audioDuration : "0:00",
-          timestamp: new Date(msg.timestamp).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-          senderName: msg.senderId === userId ? "You" : chatName,
-          profilePic: require("./assets/mic_clean.png"),
-          userId: userId,
-        }));
+        //const transformedMessages = backendMessages.map((msg) => ({
+        //id: msg.messageId || Date.now().toString(),
+        //sender: msg.senderId === userId ? "me" : "other",
+        //text: msg.messageContent || "",
+        //type: msg.messageType || "text",
+        //audioUri: msg.messageType === "audio" ? msg.mediaUrl : null,
+        //audioDuration:
+        //msg.messageType === "audio" ? msg.audioDuration : "0:00",
+        //videoUri: msg.messageType === "video" ? msg.mediaUrl : null,
+        //videoDuration:
+        //msg.messageType === "video" ? msg.audioDuration : "0:00",
+        //timestamp: new Date(msg.timestamp).toLocaleTimeString([], {
+        //hour: "2-digit",
+        //minute: "2-digit",
+        //}),
+        //senderName: msg.senderId === userId ? "You" : chatName,
+        //profilePic: require("./assets/mic_clean.png"),
+        //userId: userId,
+        //}));
+        const transformedMessages = backendMessages.map((msg) => {
+          let profilePic = null;
+
+          if (msg.messageType === "audio") {
+            profilePic = require("./assets/mic_clean.png");
+          } else if (msg.messageType === "video") {
+            profilePic = require("./assets/video.png");
+          } else {
+            profilePic = null; // No icon for text or other types
+          }
+
+          return {
+            id: msg.messageId || Date.now().toString(),
+            sender: msg.senderId === userId ? "me" : "other",
+            text: msg.messageContent || "",
+            type: msg.messageType || "text",
+            audioUri: msg.messageType === "audio" ? msg.mediaUrl : null,
+            audioDuration:
+              msg.messageType === "audio" ? msg.audioDuration : "0:00",
+            videoUri: msg.messageType === "video" ? msg.mediaUrl : null,
+            videoDuration:
+              msg.messageType === "video" ? msg.audioDuration : "0:00",
+            timestamp: new Date(msg.timestamp).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            senderName: msg.senderId === userId ? "You" : chatName,
+            profilePic: profilePic,
+            userId: userId,
+          };
+        });
 
         if (isMountedRef.current) {
           setMessages(transformedMessages);
@@ -2989,6 +3020,7 @@ const ChatPageStyles = StyleSheet.create({
     color: "#333",
   },
   // Missing video message styles
+
   videoMessageBubble: {
     backgroundColor: "#fff",
     borderRadius: 16,

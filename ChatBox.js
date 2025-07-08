@@ -1014,14 +1014,7 @@ const ChatBox = ({ defaultUserId = "default" }) => {
       >
         {/* Header */}
         <View style={ChatBoxStyles.header}>
-          <Text style={ChatBoxStyles.messagesTitle}>
-            Messages{" "}
-            {currentUserId !== "default" && currentUserId.includes("@")
-              ? `(${currentUserId.split("@")[0]})`
-              : currentUserId !== "default"
-              ? `(${currentUserId})`
-              : ""}
-          </Text>
+          <Text style={ChatBoxStyles.messagesTitle}>My Say It Here Space</Text>
           <TouchableOpacity style={ChatBoxStyles.newMessageBtn}>
             <Ionicons name="create-outline" size={24} color="#333" />
           </TouchableOpacity>

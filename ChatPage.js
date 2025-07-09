@@ -26,7 +26,6 @@ import * as FileSystem from "expo-file-system";
 import { Modal, StatusBar } from "react-native";
 import * as Device from "expo-device";
 import { Video } from "expo-av";
-import webSocketService from "./WebSocketService";
 
 // Define your API base URL
 const API_BASE_URL =
@@ -120,241 +119,45 @@ const ChatPage = () => {
   const networkRetryTimerRef = useRef(null);
   const flatListRef = useRef(null);
 
-  // Updated WebSocket setup useEffect for ChatPage
-  useEffect(() => {
-    let isCancelled = false;
-    let connectionRetryTimer = null;
-
-    if (chatId && isMountedRef.current && userId) {
-      console.log(
-        `🔄 Setting up WebSocket for chat ${chatId} and user ${userId}`
-      );
-
-      const setupChatWebSocket = async () => {
-        try {
-          // Check current connection status
-          const status = webSocketService.getConnectionStatus();
-          console.log("WebSocket status before chat subscription:", status);
-
-          // Connect if not connected
-          if (!status.isConnected && !status.isConnecting) {
-            console.log("⚠️ WebSocket not connected, connecting...");
-            try {
-              await webSocketService.connect(userId);
-              console.log("✅ WebSocket connected successfully");
-            } catch (connectError) {
-              console.error("❌ Failed to connect WebSocket:", connectError);
-              throw connectError;
-            }
-          } else if (status.isConnecting) {
-            // Wait for existing connection to complete
-            console.log("⏳ Waiting for existing connection to complete...");
-            let waitCount = 0;
-            const maxWait = 20; // 10 seconds
-
-            while (waitCount < maxWait && !isCancelled) {
-              await new Promise((resolve) => setTimeout(resolve, 500));
-              const newStatus = webSocketService.getConnectionStatus();
-              if (newStatus.isConnected) break;
-              if (!newStatus.isConnecting) throw new Error("Connection failed");
-              waitCount++;
-            }
-
-            if (waitCount >= maxWait) {
-              throw new Error("Connection timeout");
-            }
-          }
-
-          if (!isCancelled) {
-            // Subscribe to this specific chat
-            const subscribed = webSocketService.subscribeToChat(chatId);
-            if (subscribed) {
-              console.log(`✅ Successfully subscribed to chat ${chatId}`);
-            } else {
-              throw new Error("Failed to subscribe to chat");
-            }
-          }
-        } catch (error) {
-          console.error("❌ Error setting up chat WebSocket:", error);
-
-          // Retry connection after delay if not cancelled
-          if (!isCancelled) {
-            const retryDelay = 3000;
-            console.log(`🔄 Retrying WebSocket setup in ${retryDelay}ms...`);
-            connectionRetryTimer = setTimeout(() => {
-              if (!isCancelled && userId) {
-                setupChatWebSocket();
-              }
-            }, retryDelay);
-          }
-        }
-      };
-
-      // Set up message handler
-      const handleChatMessage = (payload) => {
-        if (payload.chatId === chatId && !isCancelled) {
-          console.log("📨 Received chat message:", payload);
-          // Add your message handling logic here
-          if (payload.message) {
-            setMessages((prevMessages) => {
-              // Check if message already exists to avoid duplicates
-              const exists = prevMessages.some(
-                (msg) => msg.id === payload.message.messageId
-              );
-              if (!exists) {
-                const newMessage = {
-                  id: payload.message.messageId,
-                  sender: payload.message.senderId === userId ? "me" : "them",
-                  type: payload.message.messageType,
-                  text: payload.message.messageContent,
-                  audioUri: payload.message.mediaUrl,
-                  audioDuration: payload.message.audioDuration,
-                  timestamp: new Date(
-                    payload.message.timestamp
-                  ).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }),
-                };
-                return [...prevMessages, newMessage];
-              }
-              return prevMessages;
-            });
-
-            // Scroll to bottom after receiving new message
-            setTimeout(() => {
-              if (flatListRef.current) {
-                flatListRef.current.scrollToEnd({ animated: true });
-              }
-            }, 100);
-          }
-        }
-      };
-
-      // Add handler and start setup
-      webSocketService.addHandler("chatMessage", handleChatMessage);
-      setupChatWebSocket();
-
-      return () => {
-        isCancelled = true;
-        if (connectionRetryTimer) {
-          clearTimeout(connectionRetryTimer);
-        }
-        console.log(`🔌 Cleaning up WebSocket for chat ${chatId}`);
-        webSocketService.unsubscribeFromChat(chatId);
-        webSocketService.removeHandler("chatMessage", handleChatMessage);
-      };
-    }
-
-    return () => {
-      isCancelled = true;
-      if (connectionRetryTimer) {
-        clearTimeout(connectionRetryTimer);
-      }
-    };
-  }, [chatId, userId, chatName]);
-
-  // Updated sendTextMessage function
   const sendTextMessage = async () => {
     if (!textMessage.trim()) return;
-
-    const messageToSend = textMessage.trim();
-    const newMessageId = `text-msg-${Date.now()}`;
 
     try {
       setIsSendingText(true);
 
+      // Create unique identifier for the message
       const timestamp = new Date().toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
       });
-
+      const newMessageId = `text-msg-${Date.now()}`;
       const newMessage = {
         id: newMessageId,
         sender: "me",
         type: "text",
-        text: messageToSend,
+        text: textMessage.trim(),
         timestamp: timestamp,
         userId: userId,
       };
 
-      // Clear input immediately for better UX
-      setTextMessage("");
-
-      // Add message to the list immediately for optimistic UI
+      // Add message to the list
       setMessages((prevMessages) => [...prevMessages, newMessage]);
 
-      // Scroll to bottom
-      setTimeout(() => {
-        if (flatListRef.current) {
+      // Clear input
+      setTextMessage("");
+
+      // Send to backend
+      await createMessageInBackend(newMessage);
+
+      // Scroll to bottom after sending
+      if (flatListRef.current) {
+        setTimeout(() => {
           flatListRef.current.scrollToEnd({ animated: true });
-        }
-      }, 100);
-
-      // Try WebSocket first
-      let webSocketSuccess = false;
-      const wsStatus = webSocketService.getConnectionStatus();
-
-      if (wsStatus.isConnected) {
-        webSocketSuccess = webSocketService.sendMessage(chatId, newMessage);
-        console.log("WebSocket send result:", webSocketSuccess);
-      } else {
-        console.log(
-          "⚠️ WebSocket not connected, attempting quick reconnect..."
-        );
-        try {
-          // Quick reconnect attempt
-          await webSocketService.connect(userId);
-          await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait for stabilization
-          webSocketService.subscribeToChat(chatId);
-          webSocketSuccess = webSocketService.sendMessage(chatId, newMessage);
-        } catch (error) {
-          console.error("❌ Quick reconnect failed:", error);
-        }
-      }
-
-      // Always try to send to backend as well (for persistence)
-      try {
-        await createMessageInBackend(newMessage);
-        console.log("✅ Message sent to backend successfully");
-      } catch (backendError) {
-        console.error("❌ Failed to send message to backend:", backendError);
-
-        if (!webSocketSuccess) {
-          Alert.alert(
-            "Error",
-            "Failed to send message. Please check your connection and try again."
-          );
-
-          // Remove the message from UI
-          setMessages((prevMessages) =>
-            prevMessages.filter((msg) => msg.id !== newMessageId)
-          );
-
-          // Restore the message text
-          setTextMessage(messageToSend);
-          return;
-        } else {
-          console.warn(
-            "⚠️ Message sent via WebSocket but failed to save to backend"
-          );
-        }
-      }
-
-      if (webSocketSuccess) {
-        console.log("✅ Message sent successfully via WebSocket");
-      } else {
-        console.log("⚠️ Message sent only via backend (WebSocket failed)");
+        }, 100);
       }
     } catch (error) {
-      console.error("❌ Error in sendTextMessage:", error);
-
-      Alert.alert("Error", "Failed to send message. Please try again.");
-
-      setMessages((prevMessages) =>
-        prevMessages.filter((msg) => msg.id !== newMessageId)
-      );
-      setTextMessage(messageToSend);
+      console.error("Error sending text message:", error);
+      Alert.alert("Error", "Failed to send message");
     } finally {
       setIsSendingText(false);
     }

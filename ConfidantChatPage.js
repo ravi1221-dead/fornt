@@ -25,7 +25,6 @@ import NetInfo from "@react-native-community/netinfo";
 import * as FileSystem from "expo-file-system";
 import { Video } from "expo-av";
 import { Modal, StatusBar } from "react-native";
-import webSocketService from "./WebSocketService";
 
 // Define your API base URL
 const API_BASE_URL =
@@ -108,110 +107,6 @@ const ConfidantChatPage = () => {
   const networkRetryTimerRef = useRef(null);
   const flatListRef = useRef(null);
   const videoRefs = useRef({});
-
-  // Subscribe to current chat and handle real-time messages
-  useEffect(() => {
-    if (chatId && isMountedRef.current) {
-      console.log(`Subscribing to chat ${chatId} for real-time updates`);
-
-      // Subscribe to this specific chat
-      webSocketService.subscribeToChat(chatId);
-
-      // Handle incoming chat messages
-      const handleChatMessage = (payload) => {
-        if (payload.chatId === chatId && isMountedRef.current) {
-          console.log(
-            "Received real-time message for current chat:",
-            payload.message
-          );
-
-          // Add new message to the list
-          //const newMessage = {
-          //id: payload.message.messageId,
-          //sender: payload.message.senderId === userId ? "me" : "other",
-          //text: payload.message.messageContent || "",
-          //type: payload.message.messageType || "text",
-          //audioUri: payload.message.mediaUrl,
-          //audioDuration: payload.message.audioDuration || "0:00",
-          //videoUri:
-          //payload.message.messageType === "audio"
-          //? payload.message.mediaUrl
-          //: null,
-          //timestamp: new Date(payload.message.timestamp).toLocaleTimeString(
-          //[],
-          //{
-          //hour: "2-digit",
-          //minute: "2-digit",
-          //}
-          //),
-          //senderName: payload.message.senderId === userId ? "You" : chatName,
-          //profilePic: require("./assets/mic_clean.png"),
-          //userId: userId,
-          //};
-          const newMessage = {
-            id: payload.message.messageId,
-            sender: payload.message.senderId === userId ? "me" : "other",
-            text: payload.message.messageContent || "",
-            type: payload.message.messageType || "text",
-            audioUri:
-              payload.message.messageType === "audio"
-                ? payload.message.mediaUrl
-                : null,
-            audioDuration: payload.message.audioDuration || "0:00",
-            videoUri:
-              payload.message.messageType === "video"
-                ? payload.message.mediaUrl
-                : null,
-            timestamp: new Date(payload.message.timestamp).toLocaleTimeString(
-              [],
-              {
-                hour: "2-digit",
-                minute: "2-digit",
-              }
-            ),
-            senderName: payload.message.senderId === userId ? "You" : chatName,
-            profilePic:
-              payload.message.messageType === "audio"
-                ? require("./assets/mic_clean.png")
-                : payload.message.messageType === "video"
-                ? require("./assets/video.png")
-                : null,
-            userId: userId,
-          };
-
-          setMessages((prevMessages) => {
-            // Check if message already exists to prevent duplicates
-            const messageExists = prevMessages.some(
-              (msg) => msg.id === newMessage.id
-            );
-            if (!messageExists) {
-              return [...prevMessages, newMessage];
-            }
-            return prevMessages;
-          });
-
-          // Mark messages as read if user is viewing the chat
-          webSocketService.markChatAsRead(chatId, userId);
-
-          // Scroll to bottom
-          setTimeout(() => {
-            if (flatListRef.current) {
-              flatListRef.current.scrollToEnd({ animated: true });
-            }
-          }, 100);
-        }
-      };
-
-      webSocketService.addHandler("chatMessage", handleChatMessage);
-
-      // Cleanup
-      return () => {
-        console.log(`Unsubscribing from chat ${chatId}`);
-        webSocketService.unsubscribeFromChat(chatId);
-        webSocketService.removeHandler("chatMessage", handleChatMessage);
-      };
-    }
-  }, [chatId, userId, chatName]);
 
   // Cleanup when component unmounts
   useEffect(() => {
@@ -839,9 +734,6 @@ const ConfidantChatPage = () => {
 
       // Clear input
       setTextMessage("");
-
-      // Send via WebSocket for real-time delivery
-      webSocketService.sendMessage(chatId, newMessage);
 
       // Send to backend
       await createMessageInBackend(newMessage);

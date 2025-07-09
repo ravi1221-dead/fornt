@@ -13,10 +13,7 @@ import {
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { Audio } from "expo-av";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Client } from "@stomp/stompjs";
-import SockJS from "sockjs-client";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { theme, globalStyles } from "./GlobalStyles";
@@ -51,7 +48,6 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
     route.params?.userId || defaultUserId
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [isConnected, setIsConnected] = useState(false);
 
   // Logout function
   const handleLogout = async () => {

@@ -1897,43 +1897,14 @@ const ChatPage = () => {
                 }}
                 activeOpacity={0.9}
               >
-                {/* Video thumbnail display */}
-                <Video
-                  ref={(ref) => {
-                    if (ref) {
-                      videoRefs.current[item.id] = ref;
-                      console.log(`[VIDEO_REF] Set for message: ${item.id}`);
-                    }
-                  }}
-                  source={{
-                    uri: item.videoUri,
-                    headers: item.videoUri.includes("amazonaws.com")
-                      ? {
-                          "Cache-Control": "no-cache",
-                        }
-                      : undefined,
-                  }}
+                {/* Static image instead of video thumbnail */}
+                <Image
+                  source={require("./assets/chat_icon.png")} // Update this path to your image
                   style={[
-                    ChatPageStyles.videoPlayer,
+                    ChatPageStyles.videoThumbnail,
                     item.uploadStatus === "uploading" && { opacity: 0.7 },
                   ]}
                   resizeMode="cover"
-                  shouldPlay={false} // Never play in normal state
-                  isLooping={false}
-                  useNativeControls={false}
-                  onLoad={(status) => {
-                    console.log(`[VIDEO_LOAD] ${item.id} loaded for thumbnail`);
-                    // Seek to 1 second to get a good thumbnail frame
-                    if (
-                      videoRefs.current[item.id] &&
-                      status.durationMillis > 1000
-                    ) {
-                      videoRefs.current[item.id].setPositionAsync(1000);
-                    }
-                  }}
-                  onError={(error) => {
-                    console.error(`[VIDEO_ERROR] ${item.id}:`, error);
-                  }}
                 />
 
                 {/* Upload status overlay */}
@@ -1963,7 +1934,7 @@ const ChatPage = () => {
               </TouchableOpacity>
             </View>
 
-            <View style={ChatPageStyles.videoInfo}>
+            {/* <View style={ChatPageStyles.videoInfo}>
               <Text style={ChatPageStyles.videoDuration}>
                 {item.uploadStatus === "uploading"
                   ? "Processing..."
@@ -1982,7 +1953,7 @@ const ChatPage = () => {
               >
                 {item.timestamp}
               </Text>
-            </View>
+            </View> */}
           </View>
 
           {isUserMessage && (
@@ -2825,15 +2796,15 @@ const ChatPageStyles = StyleSheet.create({
   // Missing video message styles
 
   videoMessageBubble: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 8,
+    backgroundColor: "rgba(64, 76, 212, 0.6)",
+    borderRadius: 20,
+    padding: 5,
     marginVertical: 4,
     maxWidth: "85%",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowRadius: 10,
     elevation: 3,
   },
 
@@ -3064,6 +3035,12 @@ const ChatPageStyles = StyleSheet.create({
     fontWeight: "500",
     minWidth: 80,
     textAlign: "right",
+  },
+  videoThumbnail: {
+    width: 200,
+    height: 280, // Same dimensions as your video player
+    backgroundColor: "#000",
+    borderRadius: 12,
   },
 });
 

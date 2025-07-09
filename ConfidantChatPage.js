@@ -1442,43 +1442,14 @@ const ConfidantChatPage = () => {
                 }}
                 activeOpacity={0.9}
               >
-                {/* Video thumbnail display */}
-                <Video
-                  ref={(ref) => {
-                    if (ref) {
-                      videoRefs.current[item.id] = ref;
-                      console.log(`[VIDEO_REF] Set for message: ${item.id}`);
-                    }
-                  }}
-                  source={{
-                    uri: item.videoUri,
-                    headers: item.videoUri.includes("amazonaws.com")
-                      ? {
-                          "Cache-Control": "no-cache",
-                        }
-                      : undefined,
-                  }}
+                {/* Static image instead of video thumbnail */}
+                <Image
+                  source={require("./assets/chat_icon.png")} // Update this path to your image
                   style={[
-                    ConfidantChatPageStyles.videoPlayer,
+                    ConfidantChatPageStyles.videoThumbnail,
                     item.uploadStatus === "uploading" && { opacity: 0.7 },
                   ]}
                   resizeMode="cover"
-                  shouldPlay={false} // Never play in normal state
-                  isLooping={false}
-                  useNativeControls={false}
-                  onLoad={(status) => {
-                    console.log(`[VIDEO_LOAD] ${item.id} loaded for thumbnail`);
-                    // Seek to 1 second to get a good thumbnail frame
-                    if (
-                      videoRefs.current[item.id] &&
-                      status.durationMillis > 1000
-                    ) {
-                      videoRefs.current[item.id].setPositionAsync(1000);
-                    }
-                  }}
-                  onError={(error) => {
-                    console.error(`[VIDEO_ERROR] ${item.id}:`, error);
-                  }}
                 />
 
                 {/* Upload status overlay */}
@@ -1508,7 +1479,7 @@ const ConfidantChatPage = () => {
               </TouchableOpacity>
             </View>
 
-            <View style={ConfidantChatPageStyles.videoInfo}>
+            {/* <View style={ConfidantChatPageStyles.videoInfo}>
               <Text style={ConfidantChatPageStyles.videoDuration}>
                 {item.uploadStatus === "uploading"
                   ? "Processing..."
@@ -1527,7 +1498,7 @@ const ConfidantChatPage = () => {
               >
                 {item.timestamp}
               </Text>
-            </View>
+            </View> */}
           </View>
 
           {isUserMessage && (
@@ -1839,7 +1810,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 15,
     borderBottomWidth: 1,
-    borderBottomColor: "#e0e0e0",
+    borderBottomColor: "#4A6CF7",
     elevation: 3,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
@@ -1929,7 +1900,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: "#e0e0e0",
+    backgroundColor: "#4D6D9A",
     justifyContent: "center",
     alignItems: "center",
     marginHorizontal: 5,
@@ -1945,6 +1916,9 @@ const ConfidantChatPageStyles = StyleSheet.create({
   userBubble: {
     backgroundColor: "#0084FF",
   },
+  // userBubble: {
+  //   backgroundColor: "#ffff",
+  // },
   otherBubble: {
     backgroundColor: "#E4E6EB",
   },
@@ -1965,20 +1939,20 @@ const ConfidantChatPageStyles = StyleSheet.create({
 
   // Video message styles - Instagram-like
   videoMessageBubble: {
-    backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 8,
+    backgroundColor: "rgba(64, 76, 212, 0.6)",
+    borderRadius: 20,
+    padding: 5,
     marginVertical: 4,
     maxWidth: "85%",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowRadius: 10,
     elevation: 3,
   },
   videoContainer: {
     position: "relative",
-    borderRadius: 12,
+    borderRadius: 15,
     overflow: "hidden",
     backgroundColor: "#000",
   },
@@ -1987,20 +1961,11 @@ const ConfidantChatPageStyles = StyleSheet.create({
     height: 280, // Portrait aspect ratio like Instagram
     backgroundColor: "#000",
   },
-  // videoOverlay: {
-  //   position: 'absolute',
-  //   top: 0,
-  //   left: 0,
-  //   right: 0,
-  //   bottom: 0,
-  //   justifyContent: 'center',
-  //   alignItems: 'center',
-  // },
   playPauseButton: {
-    width: 50,
-    height: 50,
+    width: 10,
+    height: 10,
     borderRadius: 25,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: "#4A6CF7",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -2080,6 +2045,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
   audioMessageBubble: {
     borderRadius: 18,
     paddingHorizontal: 12,
+    backgroundColor: "#4A6CF7",
     paddingVertical: 8,
     maxWidth: "100%",
   },
@@ -2094,13 +2060,15 @@ const ConfidantChatPageStyles = StyleSheet.create({
     marginHorizontal: 10,
     height: 20,
   },
+
   waveformBar: {
     width: 3,
     marginHorizontal: 2,
     borderRadius: 3,
+    backgroundColor: "#B388EB",
   },
   audioDuration: {
-    fontSize: 14,
+    fontSize: 15,
     marginLeft: 5,
   },
 
@@ -2202,12 +2170,39 @@ const ConfidantChatPageStyles = StyleSheet.create({
   },
   playButton: {
     backgroundColor: "rgba(0,0,0,0.7)",
+  },
+  playButton: {
+    backgroundColor: "rgba(116, 22, 224, 0.96)",
     borderRadius: 35,
     width: 70,
     height: 70,
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+
+  videoOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.4)",
+  },
+  playButton: {
+    backgroundColor: "rgba(0,0,0,0.7)",
+    borderRadius: 35,
+    width: 70,
+    height: 70,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#4A6CF7",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
@@ -2258,6 +2253,12 @@ const ConfidantChatPageStyles = StyleSheet.create({
     fontWeight: "500",
     minWidth: 80,
     textAlign: "right",
+  },
+  videoThumbnail: {
+    width: 200,
+    height: 280, // Same dimensions as your video player
+    backgroundColor: "#4A6CF7",
+    borderRadius: 12,
   },
 });
 

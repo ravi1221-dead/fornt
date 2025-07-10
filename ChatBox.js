@@ -1013,10 +1013,35 @@ const ChatBox = ({ defaultUserId = "default" }) => {
         end={{ x: 1, y: 1 }}
       >
         {/* Header */}
-        <View style={ChatBoxStyles.header}>
-          <Text style={ChatBoxStyles.messagesTitle}>My Say It Here Space</Text>
-          <TouchableOpacity style={ChatBoxStyles.newMessageBtn}>
-            <Ionicons name="create-outline" size={24} color="#333" />
+        <View
+          style={{
+            backgroundColor: "#F4A89E", // soft pastel coral-pink
+            borderRadius: 25,
+            paddingVertical: 10,
+            paddingHorizontal: 16,
+            marginHorizontal: 16,
+            marginTop: 10,
+            marginBottom: 10,
+            flexDirection: "row",
+            alignItems: "center", // this ensures vertical centering of both text and icon
+            justifyContent: "space-between",
+            minHeight: 50, // ensures consistent compact height
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 20, // bold and compact
+              fontWeight: "bold",
+              color: "#4B1E1E",
+              flex: 1, // allows the text to take up space without overflowing
+            }}
+            numberOfLines={1}
+          >
+            My "Say It Here" Space
+          </Text>
+
+          <TouchableOpacity style={{ marginLeft: 12 }}>
+            <Ionicons name="create-outline" size={22} color="#4B1E1E" />
           </TouchableOpacity>
         </View>
 

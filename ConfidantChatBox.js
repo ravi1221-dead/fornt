@@ -24,12 +24,11 @@ export const BASE_URL =
       ? "https://sayit-here.com/" // Physical Android device
       : "https://sayit-here.com/" // Android emulator
     : Constants.isDevice
-    ? "http://3.108.227.59:8443" // Physical iOS device
-    : "http://3.108.227.59:8443"; // iOS simulator
+    ? "https://sayit-here.com/" // Physical iOS device
+    : "https://sayit-here.com/"; // iOS simulator
 
 export const API_URL = BASE_URL;
 export const API_BASE_URL = `${BASE_URL}/api`;
-export const WS_URL = `${BASE_URL}/ws`;
 
 // Key for global seeker counter
 const GLOBAL_SEEKER_COUNTER_KEY = "global_seeker_counter";
@@ -38,8 +37,6 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
   const navigation = useNavigation();
   const stompClient = useRef(null);
   const route = useRoute();
-  const [sound, setSound] = useState();
-  const [isPlaying, setIsPlaying] = useState(false);
   const [messages, setMessages] = useState([]);
   const [globalSeekerCounter, setGlobalSeekerCounter] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -155,74 +152,6 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
     }
   }, [route.params?.userType]);
 
-  // Initialize WebSocket connection and listeners
-  useEffect(() => {
-    if (userDataLoaded && currentUserId !== "default") {
-      // Connect to WebSocket server
-      const socket = new SockJS(WS_URL);
-      stompClient.current = new Client({
-        webSocketFactory: () => socket,
-        debug: (str) => {
-          console.log("STOMP: " + str);
-        },
-        reconnectDelay: 5000,
-        heartbeatIncoming: 4000,
-        heartbeatOutgoing: 4000,
-      });
-
-      stompClient.current.onConnect = (frame) => {
-        console.log("Connected to WebSocket server:", frame);
-        setIsConnected(true);
-
-        // Register user with server
-        stompClient.current.publish({
-          destination: "/app/register",
-          body: JSON.stringify({ userId: currentUserId }),
-        });
-
-        // Subscribe to user's private queue for messages
-        stompClient.current.subscribe(
-          `/user/${currentUserId}/queue/messages`,
-          (message) => {
-            const messageData = JSON.parse(message.body);
-            console.log("Received new message via WebSocket:", messageData);
-            handleNewMessageFromSocket(
-              messageData.message,
-              messageData.chatInfo
-            );
-          }
-        );
-
-        // Subscribe to general notifications
-        stompClient.current.subscribe(
-          "/user/queue/notifications",
-          (notification) => {
-            console.log("Received notification:", notification.body);
-          }
-        );
-      };
-
-      stompClient.current.onStompError = (frame) => {
-        console.error("WebSocket error:", frame);
-        setIsConnected(false);
-      };
-
-      stompClient.current.onDisconnect = () => {
-        console.log("Disconnected from WebSocket server");
-        setIsConnected(false);
-      };
-
-      stompClient.current.activate();
-
-      // Clean up WebSocket connection on unmount
-      return () => {
-        if (stompClient.current) {
-          stompClient.current.deactivate();
-        }
-      };
-    }
-  }, [currentUserId, userDataLoaded]);
-
   // Load global seeker counter
   const loadGlobalSeekerCounter = async () => {
     try {
@@ -258,206 +187,6 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
     setGlobalSeekerCounter(newValue);
     await saveGlobalSeekerCounter(newValue);
     return newValue;
-  };
-
-  // Handle a new message from WebSocket
-  const handleNewMessageFromSocket = async (messageData, chatInfo) => {
-    if (!messageData) return;
-
-    const chatId = messageData.chatId;
-
-    // Check if this is for an existing chat
-    const existingChatIndex = messages.findIndex((chat) => chat.id === chatId);
-
-    if (existingChatIndex === -1) {
-      // This is a new chat
-      const newCounter = await incrementGlobalSeekerCounter();
-
-      // Get sender info
-      const isFromConfidant = messageData.senderId === "user4@gmail.com";
-      const senderName = isFromConfidant
-        ? "Confidant"
-        : `Opinion Seeker ${newCounter}`;
-
-      // Create chat preview message based on type
-      let previewMessage = "";
-      if (messageData.messageType === "text") {
-        previewMessage = messageData.messageContent || "New message";
-      } else if (messageData.messageType === "audio") {
-        previewMessage = `Audio (${messageData.audioDuration || "0:00"})`;
-      } else if (messageData.messageType === "video") {
-        previewMessage = "Video Response";
-      }
-
-      // Create new chat entry
-      const newChat = {
-        id: chatId,
-        name: chatInfo?.conversationName || `Opinion Seeker ${newCounter}`,
-        message: previewMessage,
-        time: new Date(messageData.timestamp).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        profilePic: require("./assets/chat_icon.png"),
-        unread: 1,
-        audioUri: messageData.mediaUrl,
-        audioDuration: messageData.audioDuration,
-        isNew: true,
-        seekerNumber: newCounter,
-        userId: currentUserId,
-        timestamp: new Date(messageData.timestamp).getTime(), // Add actual timestamp for sorting
-      };
-
-      // Add to messages array (at the top)
-      const updatedMessages = [newChat, ...messages];
-      setMessages(updatedMessages);
-      saveMessages(updatedMessages);
-
-      // Create initial chat messages
-      const initialChatMessages = [
-        {
-          id: Date.now().toString(),
-          sender: "system",
-          text: `New conversation started`,
-          timestamp: new Date().toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-          senderName: "System",
-          userId: currentUserId,
-        },
-        {
-          id: messageData.messageId,
-          sender: isFromConfidant ? "me" : "other",
-          type: messageData.messageType,
-          audioUri: messageData.mediaUrl,
-          audioDuration: messageData.audioDuration,
-          timestamp: new Date(messageData.timestamp).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-          senderName: senderName,
-          text: messageData.messageContent,
-          userId: currentUserId,
-        },
-      ];
-
-      saveInitialChatMessages(chatId, initialChatMessages);
-    } else {
-      // This is an existing chat - update preview and unread count
-      const updatedMessages = [...messages];
-
-      // Get message preview based on type
-      let previewMessage = "";
-      if (messageData.messageType === "text") {
-        previewMessage = messageData.messageContent || "New message";
-      } else if (messageData.messageType === "audio") {
-        previewMessage = `Audio (${messageData.audioDuration || "0:00"})`;
-      } else if (messageData.messageType === "video") {
-        previewMessage = "Video Response";
-      }
-
-      // Update the existing chat
-      updatedMessages[existingChatIndex] = {
-        ...updatedMessages[existingChatIndex],
-        message: previewMessage,
-        time: new Date(messageData.timestamp).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        unread: updatedMessages[existingChatIndex].unread + 1,
-        audioUri:
-          messageData.messageType === "audio"
-            ? messageData.mediaUrl
-            : updatedMessages[existingChatIndex].audioUri,
-        audioDuration:
-          messageData.messageType === "audio"
-            ? messageData.audioDuration
-            : updatedMessages[existingChatIndex].audioDuration,
-        timestamp: new Date(messageData.timestamp).getTime(), // Update timestamp for sorting
-      };
-
-      // Move this chat to the top of the list
-      const chatToMove = updatedMessages.splice(existingChatIndex, 1)[0];
-      updatedMessages.unshift(chatToMove);
-
-      setMessages(updatedMessages);
-      saveMessages(updatedMessages);
-
-      // Add the new message to the chat's message history
-      appendMessageToExistingChat(messageData);
-    }
-  };
-
-  // Add new message to existing chat's message history
-  const appendMessageToExistingChat = async (messageData) => {
-    try {
-      // Load existing chat messages
-      const savedMessages = await AsyncStorage.getItem(
-        `confidant_${currentUserId}_chat_messages_${messageData.chatId}`
-      );
-      let chatMessages = savedMessages ? JSON.parse(savedMessages) : [];
-
-      // Determine if message is from me or other
-      const isFromMe = messageData.senderId === currentUserId;
-
-      // Add new message
-      chatMessages.push({
-        id: messageData.messageId,
-        sender: isFromMe ? "me" : "other",
-        type: messageData.messageType,
-        audioUri: messageData.mediaUrl,
-        audioDuration: messageData.audioDuration,
-        timestamp: new Date(messageData.timestamp).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        text: messageData.messageContent,
-        userId: currentUserId,
-      });
-
-      // Save updated messages
-      await AsyncStorage.setItem(
-        `confidant_${currentUserId}_chat_messages_${messageData.chatId}`,
-        JSON.stringify(chatMessages)
-      );
-    } catch (error) {
-      console.error("Error appending message to chat:", error);
-    }
-  };
-
-  // Join a chat room and subscribe to its messages
-  const joinChatRoom = (chatId) => {
-    if (stompClient.current && stompClient.current.connected) {
-      // Subscribe to chat-specific messages
-      stompClient.current.subscribe(`/topic/chat/${chatId}`, (message) => {
-        const messageData = JSON.parse(message.body);
-        console.log(`Received message in chat ${chatId}:`, messageData);
-
-        if (messageData.message) {
-          appendMessageToExistingChat(messageData.message);
-        }
-      });
-
-      // Subscribe to read receipts for this chat
-      stompClient.current.subscribe(`/topic/chat/${chatId}/read`, (message) => {
-        const readData = JSON.parse(message.body);
-        console.log(
-          `Messages in chat ${chatId} were read by ${readData.userId}`
-        );
-        updateReadStatus(chatId);
-      });
-    }
-  };
-
-  // Update read status for a chat
-  const updateReadStatus = (chatId) => {
-    const updatedMessages = messages.map((msg) =>
-      msg.id === chatId ? { ...msg, unread: 0 } : msg
-    );
-
-    setMessages(updatedMessages);
-    saveMessages(updatedMessages);
   };
 
   // Load saved messages from AsyncStorage
@@ -815,41 +544,6 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
     }
   };
 
-  // Send a message via WebSocket
-  const sendMessage = (
-    chatId,
-    messageContent,
-    messageType = "text",
-    mediaUrl = null,
-    audioDuration = null
-  ) => {
-    if (stompClient.current && stompClient.current.connected) {
-      // Generate a unique message ID
-      const messageId = `msg-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-
-      // Create message data
-      const messageData = {
-        chatId: chatId,
-        messageId: messageId,
-        senderId: currentUserId,
-        messageContent: messageContent,
-        timestamp: new Date(),
-        readBy: [currentUserId], // Already read by sender
-        messageType: messageType,
-        mediaUrl: mediaUrl,
-        audioDuration: audioDuration,
-      };
-
-      // Send via WebSocket
-      stompClient.current.publish({
-        destination: "/app/new-message",
-        body: JSON.stringify(messageData),
-      });
-
-      return messageId;
-    }
-    return null;
-  };
   // Send a video response
   const sendVideoResponse = async (chatId, seekerNumber) => {
     try {

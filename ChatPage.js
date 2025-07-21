@@ -2231,7 +2231,7 @@ const ChatPage = () => {
       </LinearGradient>
 
       {/* Message input container */}
-      <View style={ChatPageStyles.inputContainer}>
+      {/* <View style={ChatPageStyles.inputContainer}>
         <TextInput
           style={ChatPageStyles.textInput}
           placeholder="Type a message..."
@@ -2391,6 +2391,110 @@ const ChatPage = () => {
             )}
           </TouchableOpacity>
         )}
+      </View> */}
+      {/* Mic-only input container */}
+      <View style={ChatPageStyles.inputContainer}>
+        <TouchableOpacity
+          style={[
+            ChatPageStyles.micButtonAnimated,
+            isListening && ChatPageStyles.micButtonPulse,
+            (isUploadingAudio || isPreparingRecording || isStoppingRecording) &&
+              ChatPageStyles.disabledButton,
+          ]}
+          onPress={async () => {
+            console.log("🎙️ [MIC_BUTTON] Mic button pressed");
+
+            if (!hasPermission) {
+              Alert.alert(
+                "Permission Required",
+                "Microphone permission is required to record audio."
+              );
+              return;
+            }
+
+            try {
+              if (isListening) {
+                console.log("🛑 [MIC_BUTTON] Stopping recording");
+                const result = await handleRecordingToggle();
+
+                if (result && result.path) {
+                  console.log(
+                    "📤 [MIC_BUTTON] Recording completed, uploading to S3"
+                  );
+                  setIsUploadingAudio(true);
+
+                  try {
+                    const s3Url = await uploadAudioToS3(result.path);
+                    const timestamp = new Date().toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    });
+                    const newMessageId = `audio-msg-${Date.now()}`;
+                    const newMessage = {
+                      id: newMessageId,
+                      sender: "me",
+                      type: "audio",
+                      audioUri: s3Url,
+                      audioDuration: result.duration || "0:00",
+                      timestamp,
+                      userId,
+                    };
+
+                    setMessages((prev) => [...prev, newMessage]);
+                    await createMessageInBackend(newMessage);
+
+                    if (flatListRef.current) {
+                      setTimeout(() => {
+                        flatListRef.current.scrollToEnd({ animated: true });
+                      }, 100);
+                    }
+
+                    try {
+                      await FileSystem.deleteAsync(result.path);
+                    } catch (err) {
+                      console.warn("⚠️ Could not clean up local file:", err);
+                    }
+                  } catch (uploadError) {
+                    console.error("❌ Upload failed:", uploadError);
+                    Alert.alert(
+                      "Upload Error",
+                      "Failed to upload audio. Please try again."
+                    );
+                  } finally {
+                    setIsUploadingAudio(false);
+                  }
+                }
+              } else {
+                console.log("▶️ [MIC_BUTTON] Starting recording");
+                await handleRecordingToggle();
+              }
+            } catch (error) {
+              console.error("❌ Mic error:", error);
+              Alert.alert(
+                "Recording Error",
+                "Failed to record audio. Please try again."
+              );
+              setIsListening(false);
+              setIsUploadingAudio(false);
+            }
+          }}
+          disabled={
+            isUploadingAudio ||
+            isPreparingRecording ||
+            isStoppingRecording ||
+            !hasPermission
+          }
+        >
+          {isPreparingRecording || isStoppingRecording || isUploadingAudio ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Ionicons
+              name={isListening ? "stop" : "mic"}
+              size={36}
+              color="#fff"
+            />
+          )}
+        </TouchableOpacity>
       </View>
 
       {/* Fullscreen Video Modal */}
@@ -2698,15 +2802,15 @@ const ChatPageStyles = StyleSheet.create({
     fontSize: 14,
     marginLeft: 5,
   },
-  inputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    backgroundColor: "#fff",
-    borderTopWidth: 1,
-    borderTopColor: "#e0e0e0",
-  },
+  // inputContainer: {
+  //   flexDirection: "row",
+  //   alignItems: "center",
+  //   paddingHorizontal: 10,
+  //   paddingVertical: 8,
+  //   backgroundColor: "#fff",
+  //   borderTopWidth: 1,
+  //   borderTopColor: "#e0e0e0",
+  // },
   textInput: {
     flex: 1,
     borderWidth: 1,
@@ -3041,6 +3145,34 @@ const ChatPageStyles = StyleSheet.create({
     height: 280, // Same dimensions as your video player
     backgroundColor: "#000",
     borderRadius: 12,
+  },
+  micButtonAnimated: {
+    backgroundColor: "#0084FF",
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  micButtonPulse: {
+    shadowColor: "#0084FF",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 10,
+    elevation: 10,
+    transform: [{ scale: 1.1 }],
+  },
+  inputContainer: {
+    position: "absolute",
+    bottom: 40, // controls how high above the bottom the mic is
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "transparent", // removes white bar
+    padding: 0,
+    zIndex: 100,
   },
 });
 

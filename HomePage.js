@@ -140,6 +140,7 @@ const HomePage = () => {
   const micPosition = useRef(new Animated.Value(0)).current;
   const pulseAnimation = useRef(null);
   const textAnimationTimer = useRef(null);
+  const [countdown, setCountdown] = useState(null); // null = no countdown
 
   // Cross-platform recording options
   const RECORDING_OPTIONS = {
@@ -880,24 +881,74 @@ const HomePage = () => {
     }).start();
   };
 
+  // const handleMicPress = async () => {
+  //   Logger.info(COMPONENT, "Mic button pressed");
+  //   // Prevent rapid toggle and overlapping operations
+  //   if (isPreparingRecording || isStoppingRecording) {
+  //     Logger.warn(COMPONENT, "Recording operation in progress", {
+  //       isPreparingRecording,
+  //       isStoppingRecording,
+  //     });
+  //     return;
+  //   }
+
+  //   Logger.debug(COMPONENT, "Mic pressed, current state", { isListening });
+  //   if (isListening) {
+  //     Logger.debug(COMPONENT, "Currently listening, will stop");
+  //     await stopListening();
+  //   } else {
+  //     Logger.debug(COMPONENT, "Not listening, will start");
+  //     await startListening();
+  //   }
+  // };
   const handleMicPress = async () => {
     Logger.info(COMPONENT, "Mic button pressed");
+
     // Prevent rapid toggle and overlapping operations
-    if (isPreparingRecording || isStoppingRecording) {
+    if (isPreparingRecording || isStoppingRecording || countdown !== null) {
       Logger.warn(COMPONENT, "Recording operation in progress", {
         isPreparingRecording,
         isStoppingRecording,
+        countdown,
       });
       return;
     }
 
     Logger.debug(COMPONENT, "Mic pressed, current state", { isListening });
+
     if (isListening) {
       Logger.debug(COMPONENT, "Currently listening, will stop");
       await stopListening();
     } else {
-      Logger.debug(COMPONENT, "Not listening, will start");
-      await startListening();
+      Logger.debug(COMPONENT, "Not listening, will start countdown first");
+
+      // ✅ Start the preparation state (this will hide the "Tap to record" prompt)
+      setIsPreparingRecording(true);
+
+      let countdownTime = 3; // seconds
+      setCountdown(countdownTime);
+
+      const interval = setInterval(() => {
+        countdownTime -= 1;
+
+        if (countdownTime <= 0) {
+          clearInterval(interval);
+          setCountdown(null);
+
+          // ✅ Start recording
+          (async () => {
+            try {
+              await startListening();
+            } catch (err) {
+              console.error("Error starting recording:", err);
+            } finally {
+              setIsPreparingRecording(false); // ✅ End the preparation state
+            }
+          })();
+        } else {
+          setCountdown(countdownTime);
+        }
+      }, 1000);
     }
   };
 
@@ -993,6 +1044,14 @@ const HomePage = () => {
     >
       <Text style={HomeStyles.speakNow}>"Speak Now, Feel Lighter"</Text>
       <View style={HomeStyles.mainContent}>
+        {/* {countdown !== null && (
+          <View style={HomeStyles.countdownContainer}>
+            <Text style={HomeStyles.countdownText}>
+              Recording starts in {countdown}...
+            </Text>
+          </View>
+        )} */}
+
         {/* Text Container - Positioned to ensure it's not covered by mic */}
         <Animated.View
           style={[
@@ -1020,7 +1079,10 @@ const HomePage = () => {
             onPress={handleMicPress}
             activeOpacity={0.8}
             style={HomeStyles.micTouchableArea}
-            disabled={isPreparingRecording || isStoppingRecording}
+            //disabled={isPreparingRecording || isStoppingRecording}
+            disabled={
+              isPreparingRecording || isStoppingRecording || countdown !== null
+            }
           >
             <LottieView
               ref={micAnimation}
@@ -1034,7 +1096,7 @@ const HomePage = () => {
         </Animated.View>
       </View>
       {/* Tap prompts */}
-      {!isRecording && (
+      {!isRecording && !isPreparingRecording && (
         <Text style={HomeStyles.tapToRecordText}>Tap the mic to start</Text>
       )}
       {isRecording && (
@@ -1042,7 +1104,7 @@ const HomePage = () => {
       )}
 
       {/* Countdown Timer - Only visible during recording */}
-      {isRecording && (
+      {(isRecording || countdown !== null) && (
         <View style={HomeStyles.timerSection}>
           <Animated.View
             style={[
@@ -1060,16 +1122,20 @@ const HomePage = () => {
             >
               <Text
                 style={[
-                  HomeStyles.timerText,
+                  countdown !== null
+                    ? HomeStyles.countdownTextSmall
+                    : HomeStyles.timerText,
                   isWarning && HomeStyles.warningText,
                 ]}
               >
-                {formatCountdownTime()}
+                {countdown !== null
+                  ? `Recording starts in ${countdown}...`
+                  : formatCountdownTime()}
               </Text>
             </LinearGradient>
           </Animated.View>
 
-          {timerMessage.length > 0 && (
+          {timerMessage.length > 0 && countdown === null && (
             <View style={HomeStyles.messageContainer}>
               <Text
                 style={[
@@ -1303,6 +1369,27 @@ const HomeStyles = StyleSheet.create({
   },
   navButton: {
     alignItems: "center",
+  },
+  countdownContainer: {
+    position: "absolute",
+    top: 100,
+    alignSelf: "center",
+    backgroundColor: "rgba(0,0,0,0.6)",
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 10,
+    zIndex: 100,
+  },
+  // countdownText: {
+  //   fontSize: 24,
+  //   color: "#fff",
+  //   fontWeight: "bold",
+  // },
+  countdownTextSmall: {
+    fontSize: 18, // or 18 if you want it even smaller
+    fontWeight: "600",
+    color: "#fff",
+    textAlign: "center",
   },
 });
 

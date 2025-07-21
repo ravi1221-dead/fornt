@@ -1445,6 +1445,7 @@ const ConfidantChatPage = () => {
                 {/* Static image instead of video thumbnail */}
                 <Image
                   source={require("./assets/chat_icon.png")} // Update this path to your image
+                  //source={require("./assets/video.png")}
                   style={[
                     ConfidantChatPageStyles.videoThumbnail,
                     item.uploadStatus === "uploading" && { opacity: 0.7 },
@@ -1719,7 +1720,7 @@ const ConfidantChatPage = () => {
       </LinearGradient>
 
       {/* Message input container */}
-      <View style={ConfidantChatPageStyles.inputContainer}>
+      {/* <View style={ConfidantChatPageStyles.inputContainer}>
         <TextInput
           style={ConfidantChatPageStyles.textInput}
           placeholder="Type a message..."
@@ -1760,6 +1761,29 @@ const ConfidantChatPage = () => {
             <Ionicons name="videocam" size={24} color="#fff" />
           </TouchableOpacity>
         )}
+      </View> */}
+      {/* Centered video button only */}
+      <View
+        style={{ //{ConfidantChatPageStyles.centeredVideoButtonContainer}
+          position: "absolute",
+          bottom: 50, // adjust as needed
+          left: 0,
+          right: 0,
+          alignItems: "center",
+          backgroundColor: "transparent",
+          zIndex: 100,
+        }}
+      >
+        <TouchableOpacity
+          style={[
+            ConfidantChatPageStyles.largeVideoButton,
+            isUploadingVideo && ConfidantChatPageStyles.disabledButton,
+          ]}
+          onPress={navigateToVideoRecording}
+          disabled={isUploadingVideo}
+        >
+          <Ionicons name="videocam" size={36} color="#fff" />
+        </TouchableOpacity>
       </View>
 
       {/* Video processing overlay */}
@@ -1789,7 +1813,8 @@ const ConfidantChatPageStyles = StyleSheet.create({
   // Main container styles
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    //backgroundColor: "#fff",
+    backgroundColor: "transparent",
   },
   loadingContainer: {
     flex: 1,
@@ -2072,48 +2097,48 @@ const ConfidantChatPageStyles = StyleSheet.create({
     marginLeft: 5,
   },
 
-  // Input container styles
-  inputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    backgroundColor: "#fff",
-    borderTopWidth: 1,
-    borderTopColor: "#e0e0e0",
-  },
-  textInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "#e0e0e0",
-    borderRadius: 20,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    maxHeight: 100,
-    fontSize: 16,
-    backgroundColor: "#f8f8f8",
-  },
-  sendButton: {
-    backgroundColor: "#0084FF",
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: 8,
-  },
-  videoButtonSmall: {
-    backgroundColor: "#4682B4",
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: 8,
-  },
-  disabledButton: {
-    opacity: 0.5,
-  },
+  // // Input container styles
+  // inputContainer: {
+  //   flexDirection: "row",
+  //   alignItems: "center",
+  //   paddingHorizontal: 10,
+  //   paddingVertical: 8,
+  //   backgroundColor: "#fff",
+  //   borderTopWidth: 1,
+  //   borderTopColor: "#e0e0e0",
+  // },
+  // textInput: {
+  //   flex: 1,
+  //   borderWidth: 1,
+  //   borderColor: "#e0e0e0",
+  //   borderRadius: 20,
+  //   paddingHorizontal: 15,
+  //   paddingVertical: 8,
+  //   maxHeight: 100,
+  //   fontSize: 16,
+  //   backgroundColor: "#f8f8f8",
+  // },
+  // sendButton: {
+  //   backgroundColor: "#0084FF",
+  //   width: 40,
+  //   height: 40,
+  //   borderRadius: 20,
+  //   justifyContent: "center",
+  //   alignItems: "center",
+  //   marginLeft: 8,
+  // },
+  // videoButtonSmall: {
+  //   backgroundColor: "#4682B4",
+  //   width: 40,
+  //   height: 40,
+  //   borderRadius: 20,
+  //   justifyContent: "center",
+  //   alignItems: "center",
+  //   marginLeft: 8,
+  // },
+  // disabledButton: {
+  //   opacity: 0.5,
+  // },
 
   // Processing overlay
   processingOverlay: {
@@ -2128,7 +2153,8 @@ const ConfidantChatPageStyles = StyleSheet.create({
     zIndex: 1000,
   },
   processingContainer: {
-    backgroundColor: "#fff",
+    //backgroundColor: "#fff",
+    backgroundColor: "transparent",
     borderRadius: 12,
     padding: 20,
     alignItems: "center",
@@ -2259,6 +2285,22 @@ const ConfidantChatPageStyles = StyleSheet.create({
     height: 280, // Same dimensions as your video player
     backgroundColor: "#4A6CF7",
     borderRadius: 12,
+  },
+  centeredVideoButtonContainer: {
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "transparent",
+    //borderTopColor: "#e0e0e0",
+    paddingVertical: 16,
+  },
+
+  largeVideoButton: {
+    backgroundColor: "#4682B4",
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    justifyContent: "center",
+    alignItems: "center",
   },
 });
 

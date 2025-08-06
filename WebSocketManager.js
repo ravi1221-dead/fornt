@@ -1,4 +1,4 @@
-import { TokenManager } from './TokenManager';
+import { TokenManager } from "./TokenManager";
 
 class WebSocketManager {
   constructor() {
@@ -13,7 +13,7 @@ class WebSocketManager {
     try {
       console.log("🔄 Attempting to get token for WebSocket connection...");
       const token = await TokenManager.getToken();
-      
+
       if (!token) {
         console.error("❌ No JWT token found. Cannot connect to WebSocket.");
         return false;
@@ -29,10 +29,15 @@ class WebSocketManager {
 
       // ✅ FIXED: Use the correct endpoint path that matches your server configuration
       // Your server is configured for "/ws", so use that path
-      const wsUrl = `wss://sayit-here.com/ws/websocket?token=${encodeURIComponent(token)}`;
-      
-      console.log("🔄 Connecting to WebSocket:", wsUrl.replace(token, "***TOKEN***"));
-      
+      const wsUrl = `wss://sayit-here.com/ws/websocket?token=${encodeURIComponent(
+        token
+      )}`;
+
+      console.log(
+        "🔄 Connecting to WebSocket:",
+        wsUrl.replace(token, "***TOKEN***")
+      );
+
       this.ws = new WebSocket(wsUrl);
 
       // Return a promise that resolves when connection is established
@@ -61,12 +66,18 @@ class WebSocketManager {
           try {
             const data = JSON.parse(event.data);
             console.log("📨 WebSocket message received:", data);
-            
+
             // Handle authentication success/error
             if (data.type === "auth_success") {
-              console.log("🎉 WebSocket authentication successful:", data.message);
+              console.log(
+                "🎉 WebSocket authentication successful:",
+                data.message
+              );
             } else if (data.type === "auth_error") {
-              console.error("❌ WebSocket authentication failed:", data.message);
+              console.error(
+                "❌ WebSocket authentication failed:",
+                data.message
+              );
             }
           } catch (error) {
             console.log("📨 WebSocket raw message:", event.data);
@@ -75,9 +86,11 @@ class WebSocketManager {
 
         this.ws.onclose = (event) => {
           clearTimeout(connectionTimeout);
-          console.log(`❌ WebSocket connection closed: ${event.code} ${event.reason}`);
+          console.log(
+            `❌ WebSocket connection closed: ${event.code} ${event.reason}`
+          );
           this.isConnected = false;
-          
+
           // Don't resolve here if we haven't connected yet - let timeout handle it
           if (this.reconnectAttempts === 0) {
             resolve(false);
@@ -91,7 +104,6 @@ class WebSocketManager {
           resolve(false);
         };
       });
-
     } catch (error) {
       console.error("❌ Failed to connect to WebSocket:", error);
       return false;
@@ -103,9 +115,11 @@ class WebSocketManager {
     if (this.reconnectAttempts < this.maxReconnectAttempts) {
       this.reconnectAttempts++;
       const delay = Math.pow(2, this.reconnectAttempts) * 1000; // Exponential backoff
-      
-      console.log(`🔄 Attempting to reconnect (${this.reconnectAttempts}/${this.maxReconnectAttempts}) in ${delay}ms...`);
-      
+
+      console.log(
+        `🔄 Attempting to reconnect (${this.reconnectAttempts}/${this.maxReconnectAttempts}) in ${delay}ms...`
+      );
+
       setTimeout(async () => {
         const connected = await this.connect();
         if (!connected && this.reconnectAttempts < this.maxReconnectAttempts) {
@@ -147,14 +161,19 @@ class WebSocketManager {
 
   // Get connection status
   getConnectionStatus() {
-    if (!this.ws) return 'DISCONNECTED';
-    
+    if (!this.ws) return "DISCONNECTED";
+
     switch (this.ws.readyState) {
-      case WebSocket.CONNECTING: return 'CONNECTING';
-      case WebSocket.OPEN: return 'CONNECTED';
-      case WebSocket.CLOSING: return 'CLOSING';
-      case WebSocket.CLOSED: return 'CLOSED';
-      default: return 'UNKNOWN';
+      case WebSocket.CONNECTING:
+        return "CONNECTING";
+      case WebSocket.OPEN:
+        return "CONNECTED";
+      case WebSocket.CLOSING:
+        return "CLOSING";
+      case WebSocket.CLOSED:
+        return "CLOSED";
+      default:
+        return "UNKNOWN";
     }
   }
 }

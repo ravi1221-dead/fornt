@@ -171,7 +171,7 @@ const LoginScreen = ({ navigation }) => {
       Logger.api("POST", url, { email, password: "******" });
 
       const response = await axios.post(url, data, {
-        timeout: 5000,
+        timeout: 3000,
         headers: {
           "Content-Type": "application/json",
         },
@@ -203,12 +203,20 @@ const LoginScreen = ({ navigation }) => {
 
         // 🚀 CONNECT TO WEBSOCKET AFTER SUCCESSFUL LOGIN
         Logger.info(COMPONENT, "Attempting to connect to WebSocket...");
-        const wsConnected = await webSocketManager.connect();
-      
-        if (wsConnected) {
-          Logger.info(COMPONENT, "WebSocket connection initiated");
-        } else {
-          Logger.warn(COMPONENT, "Failed to initiate WebSocket connection");
+        try {
+          webSocketManager.connect().then(wsConnected => {
+            if (wsConnected) {
+              console.log("✅ WebSocket connection established successfully");
+            } else {
+              console.warn("⚠️ WebSocket connection failed, but continuing with login");
+            }
+          }).catch(wsError => {
+            console.error("❌ WebSocket connection error:", wsError);
+            // Login continues even if WebSocket fails
+          });
+        } catch (wsError) {
+          console.error("❌ WebSocket connection error:", wsError);
+          // Log the error but don't prevent successful login
         }
         // Handle the redirectTo path from the backend
         const redirectPath = response.data.redirectTo;

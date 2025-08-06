@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,35 +19,31 @@ import axios from "axios";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { theme, globalStyles, ChatBoxStyles } from "./GlobalStyles";
+import { webSocketManager } from "./WebSocketManager";
 
-// Logger utility for consistent and informative logging
+// Enhanced Logger utility
 const Logger = {
   info: (component, message, data) => {
     const timestamp = new Date().toISOString();
     const prefix = `[${timestamp}][${component}] 🔵 INFO:`;
-
     if (data) {
       console.log(`${prefix} ${message}`, data);
     } else {
       console.log(`${prefix} ${message}`);
     }
   },
-
   warn: (component, message, data) => {
     const timestamp = new Date().toISOString();
     const prefix = `[${timestamp}][${component}] 🟠 WARNING:`;
-
     if (data) {
       console.warn(`${prefix} ${message}`, data);
     } else {
       console.warn(`${prefix} ${message}`);
     }
   },
-
   error: (component, message, error) => {
     const timestamp = new Date().toISOString();
     const prefix = `[${timestamp}][${component}] 🔴 ERROR:`;
-
     if (error && error.response) {
       console.error(`${prefix} ${message} - Status: ${error.response.status}`);
       console.error(`Response data:`, error.response.data);
@@ -56,47 +53,21 @@ const Logger = {
       console.error(`${prefix} ${message}`);
     }
   },
-
   debug: (component, message, data) => {
     const timestamp = new Date().toISOString();
     const prefix = `[${timestamp}][${component}] 🟢 DEBUG:`;
-
     if (data) {
       console.log(`${prefix} ${message}`, data);
     } else {
       console.log(`${prefix} ${message}`);
     }
   },
-
-  api: (method, url, data, status) => {
-    const timestamp = new Date().toISOString();
-    const prefix = `[${timestamp}][API] 🌐 ${method}:`;
-
-    console.log(`${prefix} ${url} - Status: ${status || "pending"}`);
-    if (data) {
-      console.log(`Request/Response data:`, data);
-    }
-  },
 };
 
-// Define your API base URL
-const API_BASE_URL =
-  Platform.OS === "android"
-    ? Constants.isDevice
-      ? "https://sayit-here.com//api" // Physical Android device
-      : "https://sayit-here.com//api" // Android emulator
-    : Constants.isDevice
-    ? "https://sayit-here.com/api" // Physical iOS device
-    : "https://sayit-here.com/api"; // iOS simulator
+// API Configuration
+const API_BASE_URL = "https://sayit-here.com/api";
 
-Logger.info(
-  "CONFIG",
-  `API Base URL configured as: ${API_BASE_URL} for ${Platform.OS} (${
-    Constants.isDevice ? "physical device" : "emulator/simulator"
-  })`
-);
-
-// Helper functions
+// Utility Functions
 const formatTimeStamp = () =>
   new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const generateUniqueId = () =>
@@ -106,16 +77,22 @@ const ChatBox = ({ defaultUserId = "default" }) => {
   const COMPONENT = "ChatBox";
   const navigation = useNavigation();
   const route = useRoute();
-  const [sound, setSound] = useState();
-  const [isPlaying, setIsPlaying] = useState(false);
+
+  // State Management
   const [messages, setMessages] = useState([]);
-  const [confidantCounter, setConfidantCounter] = useState(0);
+  const [recordingCounter, setRecordingCounter] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
-  const [userDataLoaded, setUserDataLoaded] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(
     route.params?.userId || defaultUserId
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const [userDataLoaded, setUserDataLoaded] = useState(false);
+  const [sound, setSound] = useState();
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  // Refs for tracking processed audio URIs
+  const processedAudioUris = useRef(new Set());
+  const isComponentMounted = useRef(true);
 
   // Route parameters
   const audioUri = route.params?.audioUri;
@@ -123,745 +100,598 @@ const ChatBox = ({ defaultUserId = "default" }) => {
   const timestamp = route.params?.timestamp || formatTimeStamp();
   const isNewRecording = route.params?.isNewRecording || false;
 
-  // Store all processed URIs to prevent reprocessing on navigation
-  const processedAudioUris = useRef(new Set());
-
-  // Component lifecycle logging
+  // ✅ COMPONENT LIFECYCLE
   useEffect(() => {
-    Logger.info(COMPONENT, "Component mounted with initial props", {
+    Logger.info(COMPONENT, "Component mounted", {
       defaultUserId,
       routeParams: route.params,
       audioUri,
-      audioDuration,
-      timestamp,
       isNewRecording,
     });
 
     return () => {
       Logger.info(COMPONENT, "Component unmounting");
+      isComponentMounted.current = false;
+
+      // Cleanup WebSocket
+      webSocketManager.unregisterMessageCallback("chatbox");
+      webSocketManager.setCurrentChatId(null);
+      webSocketManager.setCurrentUserId(null);
+
+      // Cleanup sound
+      if (sound) {
+        sound
+          .unloadAsync()
+          .catch((error) =>
+            Logger.warn(COMPONENT, "Sound cleanup warning", error)
+          );
+      }
     };
   }, []);
 
-  // Load user data from AsyncStorage
+  // ✅ USER DATA LOADING
   useEffect(() => {
-    const loadUserData = async () => {
-      Logger.debug(COMPONENT, "Loading user data from AsyncStorage");
-      try {
-        const userData = await AsyncStorage.getItem("userData");
-        if (userData) {
-          const parsedData = JSON.parse(userData);
-          const { email } = parsedData;
-          if (email) {
-            Logger.info(
-              COMPONENT,
-              `Found user email from AsyncStorage: ${email}`
-            );
-            setCurrentUserId(email);
-            navigation.setParams({ userId: email });
-          } else {
-            Logger.warn(
-              COMPONENT,
-              "User data found but no email present",
-              parsedData
-            );
-          }
-        } else {
-          Logger.warn(COMPONENT, "No user data found in AsyncStorage");
-        }
-      } catch (error) {
-        Logger.error(
-          COMPONENT,
-          "Error loading user data from AsyncStorage",
-          error
-        );
-      } finally {
-        Logger.debug(
-          COMPONENT,
-          "User data loading complete, setting userDataLoaded=true"
-        );
-        setUserDataLoaded(true);
-      }
-    };
-
     loadUserData();
   }, []);
 
-  // Update userId when route params change
-  useEffect(() => {
-    if (route.params?.userId) {
-      Logger.debug(COMPONENT, `Route params userId check`, {
-        current: currentUserId,
-        new: route.params.userId,
-        isDifferent: route.params.userId !== currentUserId,
-      });
-
-      if (route.params.userId !== currentUserId) {
-        Logger.info(
-          COMPONENT,
-          `Updating userId from route params: ${route.params.userId}`
-        );
-        setCurrentUserId(route.params.userId);
+  const loadUserData = async () => {
+    Logger.debug(COMPONENT, "Loading user data from AsyncStorage");
+    try {
+      const userData = await AsyncStorage.getItem("userData");
+      if (userData) {
+        const parsedData = JSON.parse(userData);
+        const { email } = parsedData;
+        if (email) {
+          Logger.info(COMPONENT, `Found user email: ${email}`);
+          setCurrentUserId(email);
+          if (navigation && navigation.setParams) {
+            navigation.setParams({ userId: email });
+          }
+        } else {
+          Logger.warn(COMPONENT, "User data found but no email present");
+        }
+      } else {
+        Logger.warn(COMPONENT, "No user data found in AsyncStorage");
       }
+    } catch (error) {
+      Logger.error(
+        COMPONENT,
+        "Error loading user data from AsyncStorage",
+        error
+      );
+    } finally {
+      setUserDataLoaded(true);
+      Logger.debug(COMPONENT, "User data loading complete");
+    }
+  };
+
+  // ✅ UPDATE USER ID FROM ROUTE PARAMS
+  useEffect(() => {
+    if (route.params?.userId && route.params.userId !== currentUserId) {
+      Logger.info(
+        COMPONENT,
+        `Updating userId from route params: ${route.params.userId}`
+      );
+      setCurrentUserId(route.params.userId);
     }
   }, [route.params?.userId]);
 
-  // Load chats once user data is loaded
+  // ✅ LOAD CHATS WHEN USER DATA IS READY
   useEffect(() => {
-    Logger.debug(COMPONENT, "User data loaded check", {
-      userDataLoaded,
-      currentUserId,
-    });
-
-    if (userDataLoaded && currentUserId) {
+    if (userDataLoaded && currentUserId && currentUserId !== "default") {
       Logger.info(
         COMPONENT,
         `User data loaded, loading chats for: ${currentUserId}`
       );
-      loadChatsFromBackend();
+      initializeChatSystem();
     }
   }, [userDataLoaded, currentUserId]);
 
-  // Process new audio recordings
+  // ✅ PROCESS NEW AUDIO RECORDINGS
   useEffect(() => {
-    Logger.debug(COMPONENT, "New audio processing check", {
-      userDataLoaded,
-      audioUri,
-      isNewRecording,
-      alreadyProcessed: audioUri
-        ? processedAudioUris.current.has(audioUri)
-        : false,
-    });
-
     if (userDataLoaded && audioUri && isNewRecording) {
       if (processedAudioUris.current.has(audioUri)) {
-        Logger.warn(
-          COMPONENT,
-          `Audio URI already processed, skipping: ${audioUri}`
-        );
+        Logger.warn(COMPONENT, `Audio URI already processed: ${audioUri}`);
       } else {
-        Logger.info(
-          COMPONENT,
-          `Processing new audio for user ${currentUserId}: ${audioUri}`
-        );
+        Logger.info(COMPONENT, `Processing new audio: ${audioUri}`);
         processNewAudio();
       }
     }
   }, [audioUri, isNewRecording, userDataLoaded]);
 
-  // Cleanup sound when component unmounts
-  useEffect(() => {
-    return sound
-      ? () => {
-          Logger.debug(COMPONENT, "Cleaning up sound resource");
-          sound.unloadAsync();
-        }
-      : undefined;
-  }, [sound]);
-
-  // Load chats from backend API
-  const loadChatsFromBackend = async () => {
-    Logger.info(
-      COMPONENT,
-      `Starting loadChatsFromBackend for user: ${currentUserId}`
-    );
+  // ✅ INITIALIZE CHAT SYSTEM (Load chats + WebSocket)
+  const initializeChatSystem = async () => {
     try {
+      // Load chats first
+      await loadChatsFromBackend();
+
+      // Then initialize WebSocket for real-time updates
+      await initializeWebSocket();
+    } catch (error) {
+      Logger.error(COMPONENT, "Error initializing chat system", error);
+    }
+  };
+
+  // ✅ WEBSOCKET INITIALIZATION
+  const initializeWebSocket = async () => {
+    try {
+      Logger.info(COMPONENT, "Initializing WebSocket for real-time updates");
+
+      // Set current user for message filtering
+      webSocketManager.setCurrentUserId(currentUserId);
+
+      // Register callback for real-time updates
+      webSocketManager.registerMessageCallback(
+        "chatbox",
+        handleWebSocketMessage
+      );
+
+      // Connect if not already connected
+      if (!webSocketManager.isSocketConnected()) {
+        const connected = await webSocketManager.connect();
+        if (connected) {
+          Logger.info(COMPONENT, "WebSocket connected successfully");
+        } else {
+          Logger.warn(COMPONENT, "Failed to connect WebSocket");
+        }
+      } else {
+        Logger.info(COMPONENT, "WebSocket already connected");
+      }
+    } catch (error) {
+      Logger.error(COMPONENT, "Failed to initialize WebSocket", error);
+    }
+  };
+
+  // ✅ WEBSOCKET MESSAGE HANDLER
+  const handleWebSocketMessage = (data, callbackId) => {
+    if (!isComponentMounted.current) return;
+
+    Logger.info(COMPONENT, `WebSocket message received:`, data);
+
+    try {
+      if (data.type === "new_message") {
+        handleNewMessageUpdate(data);
+      } else if (data.type === "new_chat_created") {
+        handleNewChatCreated(data);
+      }
+    } catch (error) {
+      Logger.error(COMPONENT, "Error handling WebSocket message", error);
+    }
+  };
+
+  // ✅ HANDLE NEW MESSAGE UPDATES
+  const handleNewMessageUpdate = (data) => {
+    Logger.info(COMPONENT, `📨 WebSocket message received:`, {
+      type: data.type,
+      senderId: data.senderId,
+      chatId: data.chatId,
+      isOwnMessage: data.isOwnMessage,
+      isSystemMessage: data.isSystemMessage,
+      shouldShowNotification: data.shouldShowNotification,
+      isFromActiveChat: data.isFromActiveChat,
+    });
+
+    // Use WebSocket manager's notification flag
+    if (data.shouldShowNotification === true) {
+      Logger.info(COMPONENT, `🔔 Showing notification for incoming message`);
+      showNotification(`New message from ${data.senderName || "Unknown"}`);
+    } else {
+      const reason = data.isOwnMessage
+        ? "own message"
+        : data.isSystemMessage
+        ? "system message"
+        : data.isFromActiveChat
+        ? "from active chat"
+        : "filtered";
+      Logger.info(COMPONENT, `🔇 No notification shown - ${reason}`);
+    }
+
+    updateChatListWithNewMessage(data);
+  };
+
+  // ✅ HANDLE NEW CHAT CREATION
+  const handleNewChatCreated = (data) => {
+    Logger.info(COMPONENT, `🆕 New chat created:`, {
+      chatId: data.chatId,
+      senderId: data.senderId,
+      isOwnMessage: data.isOwnMessage,
+      isSystemMessage: data.isSystemMessage,
+      shouldShowNotification: data.shouldShowNotification,
+    });
+
+    // Use WebSocket manager's notification flag
+    if (data.shouldShowNotification === true) {
+      Logger.info(COMPONENT, `🔔 Showing notification for new chat`);
+      showNotification(
+        `New conversation started by ${data.senderName || "Unknown"}`
+      );
+    } else {
+      const reason = data.isOwnMessage
+        ? "own chat"
+        : data.isSystemMessage
+        ? "system chat"
+        : "filtered";
+      Logger.info(
+        COMPONENT,
+        `🔇 No notification shown for new chat - ${reason}`
+      );
+    }
+
+    const newChat = createChatFromWebSocketData(
+      data,
+      data.isOwnMessage || false
+    );
+    addNewChatToList(newChat);
+
+    // Update recording counter if it's own chat
+    if (data.isOwnMessage && data.recordingNumber) {
+      setRecordingCounter(data.recordingNumber);
+    }
+  };
+
+  // ✅ UPDATE CHAT LIST WITH NEW MESSAGE
+  const updateChatListWithNewMessage = (data) => {
+    Logger.info(COMPONENT, "Updating chat list with new message", {
+      chatId: data.chatId,
+      messageType: data.messageType,
+    });
+
+    setMessages((prevMessages) => {
+      const existingChatIndex = prevMessages.findIndex(
+        (chat) => chat.id === data.chatId
+      );
+
+      if (existingChatIndex >= 0) {
+        // Update existing chat
+        const updatedMessages = [...prevMessages];
+        const existingChat = updatedMessages[existingChatIndex];
+
+        const lastMessagePreview = getMessagePreview(data);
+
+        updatedMessages[existingChatIndex] = {
+          ...existingChat,
+          message: lastMessagePreview,
+          time: formatMessageTime(data.timestamp),
+          audioUri:
+            data.messageType === "audio"
+              ? data.mediaUrl
+              : existingChat.audioUri,
+          audioDuration:
+            data.messageType === "audio"
+              ? data.duration
+              : existingChat.audioDuration,
+          unread:
+            data.senderId !== currentUserId
+              ? (existingChat.unread || 0) + 1
+              : existingChat.unread || 0,
+          isNew: data.senderId !== currentUserId,
+          updatedAt: new Date(data.timestamp),
+        };
+
+        // Move updated chat to top
+        const chatToMove = updatedMessages.splice(existingChatIndex, 1)[0];
+        return [chatToMove, ...updatedMessages];
+      } else {
+        // Create new chat entry
+        const tempChat = createChatFromWebSocketData(data, false);
+        return [tempChat, ...prevMessages];
+      }
+    });
+  };
+
+  // ✅ HELPER FUNCTIONS FOR WEBSOCKET DATA
+  const createChatFromWebSocketData = (data, isOwnChat) => {
+    return {
+      id: data.chatId,
+      name:
+        data.conversationName || `Recording ${data.recordingNumber || "New"}`,
+      message: getMessagePreview(data),
+      time: formatMessageTime(data.timestamp),
+      profilePic: require("./assets/chat_icon.png"),
+      unread: isOwnChat ? 0 : 1,
+      audioUri: data.messageType === "audio" ? data.mediaUrl : null,
+      audioDuration: data.messageType === "audio" ? data.duration : "0:00",
+      isNew: !isOwnChat,
+      recordingNumber: data.recordingNumber || 0,
+      userId: currentUserId,
+      updatedAt: new Date(data.timestamp),
+    };
+  };
+
+  const getMessagePreview = (data) => {
+    switch (data.messageType) {
+      case "text":
+        return data.messageContent || "Text message";
+      case "audio":
+        return `Audio (${data.duration || "0:00"})`;
+      case "video":
+        return "Video Response";
+      default:
+        return "New message";
+    }
+  };
+
+  const formatMessageTime = (timestamp) => {
+    return new Date(timestamp).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  const addNewChatToList = (newChat) => {
+    setMessages((prevMessages) => {
+      const existingIndex = prevMessages.findIndex(
+        (chat) => chat.id === newChat.id
+      );
+      if (existingIndex >= 0) return prevMessages; // Already exists
+      return [newChat, ...prevMessages];
+    });
+  };
+
+  // ✅ LOAD CHATS FROM BACKEND
+  const loadChatsFromBackend = async () => {
+    Logger.info(COMPONENT, `Loading chats for user: ${currentUserId}`);
+
+    try {
+      setIsLoading(true);
+
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => {
-        Logger.warn(COMPONENT, "API request timeout, aborting fetch");
-        controller.abort();
-      }, 5000);
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
 
       const url = `${API_BASE_URL}/chats`;
-      Logger.api("GET", url, { userId: currentUserId });
-
       const response = await axios.get(url, {
         params: { userId: currentUserId },
         signal: controller.signal,
+        timeout: 10000,
       });
 
       clearTimeout(timeoutId);
-      Logger.api("GET", url, response.data, response.status);
 
       if (response.data?.chats) {
         const backendChats = response.data.chats;
         Logger.info(
           COMPONENT,
-          `Found ${backendChats.length} chats for user ${currentUserId} from backend`
+          `Found ${backendChats.length} chats from backend`
         );
 
-        // Log first few chats for debug purposes
-        if (response.data?.chats) {
-          const backendChats = response.data.chats;
-          Logger.info(
-            COMPONENT,
-            `Found ${backendChats.length} chats for user ${currentUserId} from backend`
-          );
-
-          // Deduplicate chats by chatId
-          const uniqueChats = {};
-          backendChats.forEach((chat) => {
-            // If chat doesn't exist or this one is newer, use this one
-            if (
-              !uniqueChats[chat.chatId] ||
-              new Date(chat.updatedAt) >
-                new Date(uniqueChats[chat.chatId].updatedAt)
-            ) {
-              uniqueChats[chat.chatId] = chat;
-            }
-          });
-
-          const uniqueChatsArray = Object.values(uniqueChats);
-          Logger.info(
-            COMPONENT,
-            `Deduplicated to ${uniqueChatsArray.length} unique chats`
-          );
-
-          setMessages(transformBackendChats(uniqueChatsArray));
-          updateConfidantCounter(uniqueChatsArray);
-        }
-      } else {
+        // Remove duplicates
+        const uniqueChats = removeDuplicateChats(backendChats);
         Logger.info(
           COMPONENT,
-          `No chats found for user ${currentUserId} in backend`
+          `After deduplication: ${uniqueChats.length} chats`
         );
-        setMessages([]);
-        setConfidantCounter(0);
-      }
 
-      await loadProcessedUris();
-      setIsLoading(false);
+        // Transform and set messages
+        const transformedChats = transformBackendChats(uniqueChats);
+        setMessages(transformedChats);
+
+        // Update recording counter
+        updateRecordingCounter(uniqueChats);
+      } else {
+        Logger.info(COMPONENT, "No chats found in backend response");
+        setMessages([]);
+        setRecordingCounter(0);
+      }
     } catch (error) {
-      Logger.error(
-        COMPONENT,
-        `Error loading chats from backend for user ${currentUserId}`,
-        error
-      );
+      if (error.name === "AbortError") {
+        Logger.warn(COMPONENT, "Chat loading timeout");
+      } else {
+        Logger.error(COMPONENT, "Error loading chats from backend", error);
+      }
       setMessages([]);
+    } finally {
       setIsLoading(false);
     }
   };
 
-  // Transform backend chats to frontend format
+  // ✅ UTILITY FUNCTIONS
+  const removeDuplicateChats = (chats) => {
+    const uniqueChats = {};
+    chats.forEach((chat) => {
+      if (
+        !uniqueChats[chat.chatId] ||
+        new Date(chat.updatedAt) > new Date(uniqueChats[chat.chatId].updatedAt)
+      ) {
+        uniqueChats[chat.chatId] = chat;
+      }
+    });
+    return Object.values(uniqueChats);
+  };
+
   const transformBackendChats = (backendChats) => {
     Logger.debug(
       COMPONENT,
-      `Transforming ${backendChats.length} backend chats to frontend format`
+      `Transforming ${backendChats.length} backend chats`
     );
 
-    const transformedChats = backendChats.map((chat) => {
-      const frontendChat = {
-        id: chat.chatId,
-        name: chat.conversationName || `Confidant ${chat.confidantNumber}`,
-        message:
-          chat.lastMessagePreview ||
-          `Audio (${chat.lastMessageDuration || "0:00"})`,
-        time: new Date(chat.updatedAt).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        profilePic: require("./assets/chat_icon.png"),
-        unread: chat.unreadCount || 0,
-        audioUri: chat.lastMessageMediaUrl,
-        audioDuration: chat.lastMessageDuration || "0:00",
-        isNew: false,
-        confidantNumber: chat.confidantNumber || 0,
-        userId: currentUserId,
-        // Add this line to ensure we have the raw timestamp for sorting
-        updatedAt: new Date(chat.updatedAt),
-      };
-
-      return frontendChat;
-    });
-
-    Logger.debug(
-      COMPONENT,
-      `Transformed ${transformedChats.length} chats to frontend format`
-    );
-    return transformedChats;
+    return backendChats.map((chat) => ({
+      id: chat.chatId,
+      name: chat.conversationName || `Recording ${chat.recordingNumber}`,
+      message:
+        chat.lastMessagePreview ||
+        `Audio (${chat.lastMessageDuration || "0:00"})`,
+      time: formatMessageTime(chat.updatedAt),
+      profilePic: require("./assets/chat_icon.png"),
+      unread: chat.unreadCount || 0,
+      audioUri: chat.lastMessageMediaUrl,
+      audioDuration: chat.lastMessageDuration || "0:00",
+      isNew: false,
+      recordingNumber: chat.recordingNumber || 0,
+      userId: currentUserId,
+      updatedAt: new Date(chat.updatedAt),
+    }));
   };
 
-  // Update confidant counter based on backend data
-  const updateConfidantCounter = (backendChats) => {
-    Logger.debug(COMPONENT, "Updating confidant counter from backend chats", {
-      chatCount: backendChats.length,
-    });
-
+  const updateRecordingCounter = (backendChats) => {
     if (backendChats.length > 0) {
-      const confidantNumbers = backendChats.map(
-        (chat) => chat.confidantNumber || 0
+      const recordingNumbers = backendChats.map(
+        (chat) => chat.recordingNumber || 0
       );
-      const maxConfidantNumber = Math.max(...confidantNumbers, 0);
-
-      Logger.info(
-        COMPONENT,
-        `Confidant numbers found: [${confidantNumbers.join(
-          ", "
-        )}], max: ${maxConfidantNumber}`
-      );
-      setConfidantCounter(maxConfidantNumber);
-    } else {
-      Logger.info(COMPONENT, "No chats found, keeping confidant counter at 0");
+      const maxRecordingNumber = Math.max(...recordingNumbers, 0);
+      Logger.info(COMPONENT, `Max recording number: ${maxRecordingNumber}`);
+      setRecordingCounter(maxRecordingNumber);
     }
   };
 
-  // Load processed URIs from AsyncStorage
-  const loadProcessedUris = async () => {
-    Logger.debug(COMPONENT, "Loading processed URIs from AsyncStorage");
-    try {
-      const storageKey = `user_${currentUserId}_processedAudioUris`;
-      const savedProcessedUris = await AsyncStorage.getItem(storageKey);
-
-      if (savedProcessedUris) {
-        const parsedUris = JSON.parse(savedProcessedUris);
-        processedAudioUris.current = new Set(parsedUris);
-        Logger.info(
-          COMPONENT,
-          `Loaded ${parsedUris.length} processed URIs from storage`
-        );
-      } else {
-        Logger.info(
-          COMPONENT,
-          "No processed URIs found in storage, initializing empty set"
-        );
-        processedAudioUris.current = new Set();
-      }
-    } catch (error) {
-      Logger.error(
-        COMPONENT,
-        "Error loading processed URIs from AsyncStorage",
-        error
-      );
-      processedAudioUris.current = new Set();
-    }
-  };
-
-  const checkChatExists = async (audioUri) => {
-    Logger.info(
-      COMPONENT,
-      `Checking if chat with audio ${audioUri} already exists`
-    );
-    try {
-      const url = `${API_BASE_URL}/chats/check`;
-      Logger.api("GET", url, { userId: currentUserId, audioUri });
-
-      const response = await axios.get(url, {
-        params: { userId: currentUserId, audioUri },
-      });
-
-      Logger.api("GET", url, response.data, response.status);
-
-      if (response.data?.exists) {
-        Logger.info(
-          COMPONENT,
-          `Chat with audio ${audioUri} already exists with ID: ${response.data.chatId}`
-        );
-        return response.data.chatId;
-      }
-
-      Logger.info(COMPONENT, `No existing chat found with audio ${audioUri}`);
-      return null;
-    } catch (error) {
-      Logger.error(
-        COMPONENT,
-        `Error checking if chat exists for audio ${audioUri}`,
-        error
-      );
-      return null;
-    }
-  };
-
-  // Save processed URIs to AsyncStorage
-  const saveProcessedUris = async () => {
-    Logger.debug(COMPONENT, "Saving processed URIs to AsyncStorage");
-    try {
-      const storageKey = `user_${currentUserId}_processedAudioUris`;
-      const urisArray = Array.from(processedAudioUris.current);
-
-      Logger.info(
-        COMPONENT,
-        `Saving ${urisArray.length} processed URIs to storage`
-      );
-      await AsyncStorage.setItem(storageKey, JSON.stringify(urisArray));
-
-      Logger.debug(COMPONENT, "Successfully saved processed URIs");
-    } catch (error) {
-      Logger.error(
-        COMPONENT,
-        "Error saving processed URIs to AsyncStorage",
-        error
-      );
-    }
-  };
-
-  // Process a new audio recording
+  // ✅ PROCESS NEW AUDIO RECORDING
   const processNewAudio = async () => {
     Logger.info(COMPONENT, `Processing new audio: ${audioUri}`);
+
     try {
-      // First check if URI is already in our processed set
+      // Check if already processed
       if (processedAudioUris.current.has(audioUri)) {
-        Logger.warn(
-          COMPONENT,
-          `Audio URI already processed locally, skipping: ${audioUri}`
-        );
+        Logger.warn(COMPONENT, `Audio URI already processed: ${audioUri}`);
         return;
       }
 
+      // Check if chat exists
       const existingChatId = await checkChatExists(audioUri);
       if (existingChatId) {
-        Logger.warn(
-          COMPONENT,
-          `Chat with audio ${audioUri} already exists on server with ID: ${existingChatId}`
-        );
-
-        // Mark as processed locally
+        Logger.warn(COMPONENT, `Chat already exists: ${existingChatId}`);
         processedAudioUris.current.add(audioUri);
-        await saveProcessedUris();
-
-        // Refresh chats to show the existing chat
         await loadChatsFromBackend();
         return;
       }
 
-      // ADDED: Upload the audio file to S3 first
-      Logger.info(COMPONENT, "Uploading audio file to S3 before creating chat");
-      const s3AudioUrl = await uploadAudioToS3(audioUri);
-      Logger.info(
-        COMPONENT,
-        `Audio uploaded successfully, got S3 URL: ${s3AudioUrl}`
-      );
-
-      // Mark URI as processed to prevent duplicate processing
+      // Mark as processed
       processedAudioUris.current.add(audioUri);
-      await saveProcessedUris();
-      Logger.debug(
-        COMPONENT,
-        "Added URI to processed set and saved to storage"
-      );
 
-      // First, get current confidant count to determine the next number
-      const nextConfidantNumber = confidantCounter + 1;
-      Logger.info(
-        COMPONENT,
-        `Creating new confidant with number: ${nextConfidantNumber}`,
-        {
-          currentCounter: confidantCounter,
-          nextCounter: nextConfidantNumber,
-        }
-      );
+      // Upload audio to S3
+      const s3AudioUrl = await uploadAudioToS3(audioUri);
 
-      // Generate unique chat ID
-      const newChatId = `user_${currentUserId}_confidant-${Date.now()}`;
-      Logger.debug(COMPONENT, `Generated new chat ID: ${newChatId}`);
+      // Create new chat
+      const nextRecordingNumber = recordingCounter + 1;
+      const newChatId = `user_${currentUserId}_recording-${Date.now()}`;
 
-      // MODIFIED: Use the S3 audio URL instead of the local file URI
-      Logger.info(COMPONENT, "Creating new chat in backend", {
-        chatId: newChatId,
-        audioUri: s3AudioUrl, // Use the S3 URL here
-        confidantNumber: nextConfidantNumber,
-      });
-
-      // MODIFIED: Pass the S3 URL to createNewChatInBackend
       const finalChatId = await createNewChatInBackend(
         newChatId,
         s3AudioUrl,
         audioDuration,
-        nextConfidantNumber
+        nextRecordingNumber
       );
 
       if (finalChatId) {
-        Logger.info(
-          COMPONENT,
-          `Chat created successfully with ID: ${finalChatId}, creating initial audio message`
-        );
-
-        // MODIFIED: Use the S3 URL in the initial audio message
         await createInitialAudioMessage(finalChatId, s3AudioUrl);
+        setRecordingCounter(nextRecordingNumber);
 
-        // Update local confidant counter
-        Logger.debug(
-          COMPONENT,
-          `Updating local confidant counter to: ${nextConfidantNumber}`
-        );
-        setConfidantCounter(nextConfidantNumber);
-
-        // Refresh chats from backend to show the new chat
-        Logger.info(
-          COMPONENT,
-          "Refreshing chats from backend after creating new chat"
-        );
-        await loadChatsFromBackend();
-      } else {
-        Logger.error(
-          COMPONENT,
-          "Failed to create new chat in backend, no finalChatId returned"
-        );
+        // Refresh chat list
+        setTimeout(() => {
+          loadChatsFromBackend();
+        }, 1000);
       }
     } catch (error) {
       Logger.error(COMPONENT, "Error processing new audio", error);
-      // Remove from processed set to allow retry
       processedAudioUris.current.delete(audioUri);
-      Logger.debug(
-        COMPONENT,
-        `Removed ${audioUri} from processed set to allow retry`
-      );
-      await saveProcessedUris();
     }
   };
 
-  // Create a new chat in the backend with confidant number
-  const createNewChatInBackend = async (
-    chatId,
-    audioUri,
-    audioDuration,
-    confidantNumber
-  ) => {
-    Logger.info(COMPONENT, `Creating new chat in backend with ID: ${chatId}`);
+  // ✅ API FUNCTIONS
+  const checkChatExists = async (audioUri) => {
     try {
-      // FIXED: Added id field to ensure primary key is set for DynamoDB
-      const chatData = {
-        id: chatId, // Add this primary key field for DynamoDB
-        chatId: chatId,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        participants: [currentUserId, `confidant-auto`],
-        conversationName: `Confidant ${confidantNumber}`,
-        conversationType: "audio",
-        lastMessagePreview: `Audio (${audioDuration})`,
-        lastMessageType: "audio",
-        lastMessageMediaUrl: audioUri, // This will now be the S3 URL
-        lastMessageDuration: audioDuration,
-        unreadCount: 1,
-        userId: currentUserId,
-        confidantNumber: confidantNumber,
-        // Make sure this is set to true for new chats
-        isNew: true,
-      };
-
-      const url = `${API_BASE_URL}/chats`;
-      Logger.api("POST", url, chatData);
-
-      const response = await axios.post(url, chatData);
-      Logger.api("POST", url, response.data, response.status);
-
-      if (response.data?.success) {
-        Logger.info(COMPONENT, "Chat created successfully in backend", {
-          chatId: response.data.chatId || chatId,
-          confidantNumber: response.data.confidantNumber || confidantNumber,
-        });
-
-        if (response.data.confidantNumber) {
-          setConfidantCounter(response.data.confidantNumber);
-          Logger.debug(
-            COMPONENT,
-            `Updated confidant counter from response: ${response.data.confidantNumber}`
-          );
-        }
-
-        return response.data.chatId || chatId;
-      } else {
-        Logger.error(
-          COMPONENT,
-          "Failed to create chat in backend",
-          response.data
-        );
-        return null;
-      }
+      const response = await axios.get(`${API_BASE_URL}/chats/check`, {
+        params: { userId: currentUserId, audioUri },
+      });
+      return response.data?.exists ? response.data.chatId : null;
     } catch (error) {
-      Logger.error(COMPONENT, "Error creating chat in backend", error);
+      Logger.error(COMPONENT, "Error checking chat exists", error);
       return null;
     }
   };
 
-  // Create just the initial audio message without welcome texts
-  const createInitialAudioMessage = async (chatId, s3AudioUrl) => {
-    Logger.info(
-      COMPONENT,
-      `Creating initial audio message for chat: ${chatId}`
-    );
-    try {
-      // Only create the audio message, no initial text messages
-      const audioMessage = {
-        id: Date.now().toString(),
-        sender: "me",
-        type: "audio",
-        audioUri: s3AudioUrl || audioUri, // Use S3 URL if provided, fall back to local URI
-        audioDuration: audioDuration,
-      };
-
-      Logger.debug(COMPONENT, "Audio message data", audioMessage);
-
-      // Create audio message in backend
-      const success = await createMessageInBackend(chatId, audioMessage);
-
-      if (success) {
-        Logger.info(
-          COMPONENT,
-          `Successfully created initial audio message in backend for chat: ${chatId}`
-        );
-      } else {
-        Logger.warn(
-          COMPONENT,
-          `Failed to create initial audio message in backend for chat: ${chatId}`
-        );
-      }
-
-      return success;
-    } catch (error) {
-      Logger.error(
-        COMPONENT,
-        `Error creating initial audio message for chat: ${chatId}`,
-        error
-      );
-      throw error;
-    }
-  };
-
-  // Upload audio file to S3 via the backend API
   const uploadAudioToS3 = async (audioUri) => {
-    Logger.info(COMPONENT, `Uploading audio to S3: ${audioUri}`);
-    try {
-      const formData = new FormData();
+    Logger.info(COMPONENT, "Uploading audio to S3");
 
-      const uriParts = audioUri.split("/");
-      const fileName = uriParts[uriParts.length - 1];
+    const formData = new FormData();
+    const fileName = audioUri.split("/").pop();
 
-      // Send the M4A file - backend will handle conversion
-      formData.append("file", {
-        uri: Platform.OS === "ios" ? audioUri.replace("file://", "") : audioUri,
-        type: "audio/m4a", // Keep this as M4A
-        name: fileName,
-      });
-
-      Logger.debug(COMPONENT, "Sending M4A file to backend for conversion", {
-        fileName,
-        endpoint: `${API_BASE_URL}/audio/upload`,
-      });
-
-      const response = await axios.post(
-        `${API_BASE_URL}/audio/upload`,
-        formData,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-          timeout: 60000, // Increase timeout for conversion process (60 seconds)
-        }
-      );
-
-      if (response.status === 200 && response.data.url) {
-        Logger.info(COMPONENT, "Audio converted and uploaded successfully", {
-          originalFormat: "M4A",
-          convertedFormat: "MP3",
-          s3Url: response.data.url,
-        });
-        return response.data.url; // This will now be the MP3 URL
-      } else {
-        throw new Error("Unexpected response from server");
-      }
-    } catch (error) {
-      Logger.error(COMPONENT, "Error uploading and converting audio", error);
-      throw error;
-    }
-  };
-
-  // Create a message in the backend
-  const createMessageInBackend = async (chatId, message) => {
-    Logger.info(COMPONENT, `Creating message in backend for chat: ${chatId}`, {
-      messageId: message.id,
-      type: message.type,
+    formData.append("file", {
+      uri: Platform.OS === "ios" ? audioUri.replace("file://", "") : audioUri,
+      type: "audio/m4a",
+      name: fileName,
     });
 
-    try {
-      const messageData = {
-        id: message.id, // FIXED: Added id field for DynamoDB primary key
-        chatId: chatId,
-        messageId: message.id,
-        senderId: message.sender === "me" ? currentUserId : `confidant-auto`,
-        messageContent: message.text || "",
-        timestamp: new Date().toISOString(),
-        readBy: [],
-        messageType: message.type || "text",
-        mediaUrl: message.audioUri || null,
-        mediaStatus: message.audioUri ? "completed" : null,
-        audioDuration: message.audioDuration || null,
-      };
-
-      const url = `${API_BASE_URL}/messages`;
-      Logger.api("POST", url, messageData);
-
-      const response = await axios.post(url, messageData);
-      Logger.api("POST", url, response.data, response.status);
-
-      if (response.data?.success) {
-        Logger.info(
-          COMPONENT,
-          `Message created successfully in backend for chat: ${chatId}`
-        );
-        return true;
-      } else {
-        Logger.warn(
-          COMPONENT,
-          `Failed to create message in backend for chat: ${chatId}`,
-          response.data
-        );
-        return false;
+    const response = await axios.post(
+      `${API_BASE_URL}/audio/upload`,
+      formData,
+      {
+        headers: { "Content-Type": "multipart/form-data" },
+        timeout: 60000,
       }
-    } catch (error) {
-      Logger.error(
-        COMPONENT,
-        `Error creating message in backend for chat: ${chatId}`,
-        error
-      );
-      return false;
-    }
-  };
-
-  // Mark message as read in backend
-  const markMessageAsReadInBackend = async (chatId) => {
-    Logger.info(
-      COMPONENT,
-      `Marking messages as read in backend for chat: ${chatId}`
     );
-    try {
-      const url = `${API_BASE_URL}/chats/${chatId}/read`;
-      const data = { userId: currentUserId };
-      Logger.api("PUT", url, data);
 
-      const response = await axios.put(url, data);
-      Logger.api("PUT", url, response.data, response.status);
-
-      if (response.data?.success) {
-        Logger.info(
-          COMPONENT,
-          `Successfully marked messages as read for chat: ${chatId}`
-        );
-        return true;
-      } else {
-        Logger.warn(
-          COMPONENT,
-          `Failed to mark messages as read for chat: ${chatId}`,
-          response.data
-        );
-        return false;
-      }
-    } catch (error) {
-      Logger.error(
-        COMPONENT,
-        `Error marking messages as read for chat: ${chatId}`,
-        error
-      );
-      return false;
+    if (response.status === 200 && response.data.url) {
+      Logger.info(COMPONENT, "Audio uploaded successfully");
+      return response.data.url;
+    } else {
+      throw new Error("Upload failed");
     }
   };
 
-  // Navigate to chat page
+  const createNewChatInBackend = async (
+    chatId,
+    audioUri,
+    audioDuration,
+    recordingNumber
+  ) => {
+    const chatData = {
+      id: chatId,
+      chatId: chatId,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      participants: [currentUserId, "recording-auto"],
+      conversationName: `Recording ${recordingNumber}`,
+      conversationType: "audio",
+      lastMessagePreview: `Audio (${audioDuration})`,
+      lastMessageType: "audio",
+      lastMessageMediaUrl: audioUri,
+      lastMessageDuration: audioDuration,
+      unreadCount: 1,
+      userId: currentUserId,
+      recordingNumber: recordingNumber,
+      isNew: true,
+    };
+
+    const response = await axios.post(`${API_BASE_URL}/chats`, chatData);
+    return response.data?.success ? response.data.chatId || chatId : null;
+  };
+
+  const createInitialAudioMessage = async (chatId, s3AudioUrl) => {
+    const audioMessage = {
+      id: Date.now().toString(),
+      sender: "me",
+      type: "audio",
+      audioUri: s3AudioUrl || audioUri,
+      audioDuration: audioDuration,
+    };
+
+    return await createMessageInBackend(chatId, audioMessage);
+  };
+
+  const createMessageInBackend = async (chatId, message) => {
+    const messageData = {
+      id: message.id,
+      chatId: chatId,
+      messageId: message.id,
+      senderId: message.sender === "me" ? currentUserId : "recording-auto",
+      messageContent: message.text || "",
+      timestamp: new Date().toISOString(),
+      readBy: [],
+      messageType: message.type || "text",
+      mediaUrl: message.audioUri || null,
+      mediaStatus: message.audioUri ? "completed" : null,
+      audioDuration: message.audioDuration || null,
+    };
+
+    const response = await axios.post(`${API_BASE_URL}/messages`, messageData);
+    return response.data?.success || false;
+  };
+
+  // ✅ NAVIGATION AND UI FUNCTIONS
   const navigateToChatPage = (item) => {
-    Logger.info(COMPONENT, `Navigating to chat page`, {
-      chatId: item.id,
-      chatName: item.name,
-      confidantNumber: item.confidantNumber || 1,
-      hasUnread: item.unread > 0,
-    });
+    Logger.info(COMPONENT, `Navigating to chat: ${item.id}`);
+
+    // Set current chat for WebSocket filtering
+    webSocketManager.setCurrentChatId(item.id);
 
     navigation.navigate("ChatPage", {
       chatId: item.id,
@@ -869,68 +699,53 @@ const ChatBox = ({ defaultUserId = "default" }) => {
       audioDuration: item.audioDuration,
       isNewChat: item.isNew || false,
       chatName: item.name,
-      confidantNumber: item.confidantNumber || 1,
+      recordingNumber: item.recordingNumber || 1,
       userId: currentUserId,
     });
 
-    // Mark message as read
+    // Mark as read if needed
     if (item.unread > 0) {
-      Logger.debug(
-        COMPONENT,
-        `Chat has ${item.unread} unread messages, marking as read`
-      );
       markMessageAsReadInBackend(item.id);
-
-      // Update UI immediately
-      Logger.debug(
-        COMPONENT,
-        "Updating local message state to reflect read status"
+      setMessages((prevMessages) =>
+        prevMessages.map((msg) =>
+          msg.id === item.id ? { ...msg, unread: 0, isNew: false } : msg
+        )
       );
-      const updatedMessages = messages.map((msg) =>
-        msg.id === item.id ? { ...msg, unread: 0, isNew: false } : msg
-      );
-
-      setMessages(updatedMessages);
     }
   };
 
-  // Update your sorting function in the ChatBox component
+  const markMessageAsReadInBackend = async (chatId) => {
+    try {
+      await axios.put(`${API_BASE_URL}/chats/${chatId}/read`, {
+        userId: currentUserId,
+      });
+    } catch (error) {
+      Logger.error(COMPONENT, "Error marking messages as read", error);
+    }
+  };
+
+  const showNotification = (message) => {
+    Logger.info(COMPONENT, `Notification: ${message}`);
+    // Implement actual notification here
+  };
+
+  // ✅ RENDER FUNCTIONS
   const sortedMessages = [...messages].sort((a, b) => {
-    // First prioritize chats marked as "new"
     if (a.isNew && !b.isNew) return -1;
     if (!a.isNew && b.isNew) return 1;
-
-    // Then sort by actual timestamp objects if available
     if (a.updatedAt && b.updatedAt) {
-      // Convert string timestamps to Date objects if they aren't already
-      const aDate =
-        a.updatedAt instanceof Date ? a.updatedAt : new Date(a.updatedAt);
-      const bDate =
-        b.updatedAt instanceof Date ? b.updatedAt : new Date(b.updatedAt);
-      // Sort newest first
-      return bDate - aDate;
+      return new Date(b.updatedAt) - new Date(a.updatedAt);
     }
-
-    // Fallback to time string comparison if no timestamp objects
-    const aTimeParts = a.time.split(":").map(Number);
-    const bTimeParts = b.time.split(":").map(Number);
-
-    // Compare hours
-    if (aTimeParts[0] !== bTimeParts[0]) {
-      return bTimeParts[0] - aTimeParts[0]; // Descending order (newer first)
-    }
-
-    // Compare minutes if hours are the same
-    return bTimeParts[1] - aTimeParts[1]; // Descending order (newer first)
+    return 0;
   });
 
-  // Then use sortedMessages for filtering
   const filteredMessages = sortedMessages.filter((message) => {
-    const matchesSearch =
-      searchQuery === "" ||
-      message.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      message.message?.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSearch;
+    if (searchQuery === "") return true;
+    const searchLower = searchQuery.toLowerCase();
+    return (
+      message.name?.toLowerCase().includes(searchLower) ||
+      message.message?.toLowerCase().includes(searchLower)
+    );
   });
 
   Logger.debug(COMPONENT, `Filtering messages`, {

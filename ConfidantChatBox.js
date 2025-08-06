@@ -17,6 +17,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { theme, globalStyles } from "./GlobalStyles";
+import { webSocketManager } from "./WebSocketManager";
 
 export const BASE_URL =
   Platform.OS === "android"
@@ -61,11 +62,6 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
           style: "destructive",
           onPress: async () => {
             try {
-              // Disconnect WebSocket if connected
-              if (stompClient.current && stompClient.current.connected) {
-                stompClient.current.deactivate();
-              }
-
               // Clear user data from AsyncStorage
               await AsyncStorage.removeItem("userData");
               await AsyncStorage.removeItem(
@@ -151,6 +147,220 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
       navigation.setParams({ userId: "user4@gmail.com" });
     }
   }, [route.params?.userType]);
+
+  // WebSocket connection for real-time chat list updates
+  useEffect(() => {
+    const initializeWebSocket = async () => {
+      try {
+        // Register callback for confidant chat list updates
+        webSocketManager.registerMessageCallback(
+          "confidant-chatbox",
+          (data, callbackId) => {
+            console.log(
+              `📨 Real-time message received in ${callbackId}:`,
+              data
+            );
+
+            if (data.type === "new_message") {
+              const isIncomingMessage = data.senderId !== currentUserId;
+
+              // Show notification only for incoming messages
+              if (isIncomingMessage) {
+                console.log(
+                  `📨 Incoming ${
+                    data.messageType || "text"
+                  } message notification from ${data.senderId}`
+                );
+                // Add your notification display logic here
+                // showNotification(`New opinion request from ${data.senderName || 'Someone'}`, data.messageContent || 'Audio message');
+              }
+
+              // Update chat list for any message
+              updateConfidantChatListWithNewMessage(data);
+            } else if (data.type === "new_chat_created") {
+              // ✅ CRITICAL FIX: Handle new chat creation
+              console.log(`🆕 New chat created notification received:`, data);
+              handleNewChatCreatedForConfidant(data);
+            }
+          }
+        );
+
+        // Connect to WebSocket if not already connected
+        if (!webSocketManager.isSocketConnected()) {
+          const connected = await webSocketManager.connect();
+          if (connected) {
+            console.log(
+              "✅ WebSocket connected for confidant chat list updates"
+            );
+            // ✅ CRITICAL: Send a join message to ensure we receive broadcasts
+            webSocketManager.sendMessage({
+              type: "join_user",
+              userId: currentUserId,
+            });
+          }
+        } else {
+          console.log(
+            "✅ WebSocket already connected, using existing connection"
+          );
+        }
+      } catch (error) {
+        console.error(
+          "❌ Failed to initialize WebSocket for confidant chat list:",
+          error
+        );
+      }
+    };
+
+    if (currentUserId && currentUserId !== "default") {
+      initializeWebSocket();
+    }
+
+    // Cleanup on unmount
+    return () => {
+      webSocketManager.unregisterMessageCallback("confidant-chatbox");
+      webSocketManager.setCurrentChatId(null);
+    };
+  }, [currentUserId]);
+
+  // ✅ NEW FUNCTION: Handle new chat creation specifically for confidant
+  const handleNewChatCreatedForConfidant = (data) => {
+    console.log("🆕 Handling new chat creation for confidant", {
+      chatId: data.chatId,
+      conversationName: data.conversationName,
+      senderId: data.senderId,
+      currentUserId: currentUserId,
+    });
+
+    // Only add chat if current user is NOT the creator (to avoid duplicates)
+    const isMyChat = data.senderId === currentUserId;
+
+    if (!isMyChat) {
+      setMessages((prevMessages) => {
+        // Check if chat already exists
+        const existingChatIndex = prevMessages.findIndex(
+          (chat) => chat.id === data.chatId
+        );
+
+        if (existingChatIndex >= 0) {
+          console.log("Chat already exists in confidant list, skipping");
+          return prevMessages;
+        }
+
+        // Create new chat entry for confidant view
+        const newChat = {
+          id: data.chatId,
+          name:
+            data.conversationName ||
+            `Opinion Seeker ${data.recordingNumber || "New"}`,
+          message:
+            data.messageType === "audio"
+              ? `Audio (${data.duration || "0:00"})`
+              : "New chat created",
+          time: new Date(data.timestamp || data.createdAt).toLocaleTimeString(
+            [],
+            {
+              hour: "2-digit",
+              minute: "2-digit",
+            }
+          ),
+          profilePic: require("./assets/chat_icon.png"),
+          unread: 1, // Mark as unread for confidant
+          audioUri: data.messageType === "audio" ? data.mediaUrl : null,
+          audioDuration: data.messageType === "audio" ? data.duration : "0:00",
+          isNew: true, // Mark as new
+          seekerNumber: data.recordingNumber || 0,
+          userId: currentUserId,
+          timestamp: new Date(data.timestamp || data.createdAt).getTime(),
+        };
+
+        console.log("✅ Adding new chat to confidant list:", newChat.name);
+
+        // Add to beginning of list
+        const updatedMessages = [newChat, ...prevMessages];
+
+        // Save updated messages
+        saveMessages(updatedMessages);
+
+        return updatedMessages;
+      });
+    } else {
+      console.log(
+        "Chat created by current user, not adding to avoid duplicate"
+      );
+    }
+  };
+
+  // new function to update confidant chat list
+  const updateConfidantChatListWithNewMessage = (data) => {
+    console.log("Updating confidant chat list with new message", {
+      chatId: data.chatId,
+      messageType: data.messageType,
+      senderId: data.senderId,
+    });
+
+    setMessages((prevMessages) => {
+      // Find the chat that this message belongs to
+      const existingChatIndex = prevMessages.findIndex(
+        (chat) => chat.id === data.chatId
+      );
+
+      if (existingChatIndex >= 0) {
+        // Update existing chat
+        const updatedMessages = [...prevMessages];
+        const existingChat = updatedMessages[existingChatIndex];
+
+        // Update last message preview based on message type
+        let lastMessagePreview = "";
+        switch (data.messageType) {
+          case "text":
+            lastMessagePreview = data.messageContent || "Text message";
+            break;
+          case "audio":
+            lastMessagePreview = `Audio (${data.duration || "0:00"})`;
+            break;
+          case "video":
+            lastMessagePreview = "Video Response";
+            break;
+          default:
+            lastMessagePreview = "New message";
+        }
+
+        // Update the existing chat
+        updatedMessages[existingChatIndex] = {
+          ...existingChat,
+          message: lastMessagePreview,
+          time: new Date(data.timestamp).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          audioUri:
+            data.messageType === "audio"
+              ? data.mediaUrl
+              : existingChat.audioUri,
+          audioDuration:
+            data.messageType === "audio"
+              ? data.duration
+              : existingChat.audioDuration,
+          // Only increment unread count for incoming messages
+          unread:
+            data.senderId !== currentUserId
+              ? (existingChat.unread || 0) + 1
+              : existingChat.unread || 0,
+          isNew: data.senderId !== currentUserId,
+          timestamp: new Date(data.timestamp).getTime(), // Update timestamp for sorting
+        };
+
+        // Move updated chat to top only for actual new messages
+        const chatToMove = updatedMessages.splice(existingChatIndex, 1)[0];
+        return [chatToMove, ...updatedMessages];
+      } else {
+        // New chat - refresh the list
+        console.warn("Received message for unknown chat, refreshing chat list");
+        fetchChatsFromAPI(); // Use your existing API fetch function
+        return prevMessages;
+      }
+    });
+  };
 
   // Load global seeker counter
   const loadGlobalSeekerCounter = async () => {
@@ -544,90 +754,12 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
     }
   };
 
-  // Send a video response
-  const sendVideoResponse = async (chatId, seekerNumber) => {
-    try {
-      // Generate a unique message ID
-      const videoMessageId = `video-response-${Date.now()}-${Math.floor(
-        Math.random() * 1000
-      )}`;
-
-      // Create message data
-      const messageData = {
-        chatId: chatId,
-        messageId: videoMessageId,
-        senderId: currentUserId, // Current user is sending this
-        messageContent: "Video Response",
-        timestamp: new Date(),
-        readBy: [currentUserId], // Already read by sender
-        messageType: "video",
-        mediaUrl: null, // This would be set after uploading
-        mediaStatus: "pending",
-      };
-
-      // Send via WebSocket
-      if (stompClient.current && stompClient.current.connected) {
-        stompClient.current.publish({
-          destination: "/app/new-message",
-          body: JSON.stringify(messageData),
-        });
-      }
-
-      // Also send via REST API as a backup
-      const response = await fetch(`${API_URL}/api/messages`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(messageData),
-      });
-
-      if (response.ok) {
-        console.log("Video response message created");
-
-        // Update UI
-        const updatedMessages = messages.map((msg) =>
-          msg.id === chatId
-            ? {
-                ...msg,
-                message: "Video Response",
-                time: new Date().toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                }),
-                timestamp: new Date().getTime(), // Update timestamp for sorting
-              }
-            : msg
-        );
-
-        // Move this chat to the top after updating
-        const chatIndex = updatedMessages.findIndex((msg) => msg.id === chatId);
-        if (chatIndex > -1) {
-          const chatToMove = updatedMessages.splice(chatIndex, 1)[0];
-          updatedMessages.unshift(chatToMove);
-        }
-
-        setMessages(updatedMessages);
-        saveMessages(updatedMessages);
-
-        // Add to chat history
-        appendMessageToExistingChat({
-          ...messageData,
-          sender: "me",
-        });
-      }
-    } catch (error) {
-      console.error("Error sending video response:", error);
-    }
-  };
   // Updated navigateToChatPage to use socket
   const navigateToChatPage = (item) => {
-    // Join the chat room using STOMP
-    if (stompClient.current && stompClient.current.connected) {
-      joinChatRoom(item.id);
-    }
+    // Set current chat ID for WebSocket manager
+    webSocketManager.setCurrentChatId(item.id);
 
-    // Mark message as read when navigating to it
+    // Only mark as read and update UI if there are actually unread messages
     if (item.unread > 0) {
       markChatAsRead(item.id);
 
@@ -641,6 +773,7 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
       saveMessages(updatedMessages);
     }
 
+    // Navigate without updating timestamp/position if no unread messages
     navigation.navigate("ConfidantChatPage", {
       chatId: item.id,
       audioUri: item.audioUri,

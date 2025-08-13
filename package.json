@@ -10,13 +10,10 @@
   },
   "dependencies": {
     "@expo-google-fonts/bangers": "^0.4.0",
-    "@expo-google-fonts/chela-one": "^0.4.0",
-    "@expo-google-fonts/fascinate": "^0.4.0",
     "@expo-google-fonts/fredoka-one": "^0.2.3",
     "@expo-google-fonts/knewave": "^0.3.0",
     "@expo-google-fonts/kolker-brush": "^0.3.0",
     "@expo-google-fonts/luckiest-guy": "^0.4.0",
-    "@expo-google-fonts/patua-one": "^0.4.0",
     "@expo/webpack-config": "^19.0.1",
     "@lottiefiles/dotlottie-react": "^0.6.5",
     "@react-native-async-storage/async-storage": "2.1.2",

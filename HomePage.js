@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useFonts, Knewave_400Regular } from "@expo-google-fonts/knewave";
 import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
+import { LuckiestGuy_400Regular } from "@expo-google-fonts/luckiest-guy";
 import { FredokaOne_400Regular } from '@expo-google-fonts/fredoka-one';
 import {Bangers_400Regular} from '@expo-google-fonts/bangers';
 import * as SplashScreen from "expo-splash-screen";
@@ -116,8 +117,10 @@ const HomePage = () => {
   const [fontsLoaded] = useFonts({
     Knewave: Knewave_400Regular,
     KolkerBrush: KolkerBrush_400Regular,
+    lucky: LuckiestGuy_400Regular,
     fredoka: FredokaOne_400Regular,
-    bangers: Bangers_400Regular,
+    bangers: Bangers_400Regular
+
   });
   Logger.debug(COMPONENT, "Fonts loading status", { fontsLoaded });
 
@@ -1219,7 +1222,7 @@ const HomeStyles = StyleSheet.create({
     backgroundColor: "transparent",
     zIndex: 1,
     position: "absolute",
-    paddingBottom: 100
+    paddingBottom: 150
   },
   micTouchableArea: {
     padding: 5, // Add some padding for better touch area
@@ -1230,14 +1233,14 @@ const HomeStyles = StyleSheet.create({
   },
   speakNow: {
     fontSize: 50,
-    fontFamily: "fredoka",
+    fontFamily: "sean-sherif",
     letterSpacing: 2,
-    fontWeight: "bold", // Made bold as requested
+    fontWeight: "normal", // Made bold as requested
     color: "#191a1bff",
     textAlign: "center",
-    marginTop: 150,
-    textShadowColor: "#373e40ff",
-    textShadowOffset: { width: 2, height: 1 },
+    marginTop: 200,
+    textShadowColor: "#222526ff",
+    textShadowOffset: { width: 3, height: 1 },
     textShadowRadius: 3,
   },
   promptContainer: {
@@ -1260,12 +1263,12 @@ const HomeStyles = StyleSheet.create({
     fontFamily: "fredoka",
     textAlign: "center",
     fontWeight: "600",
-    paddingBottom: 270
+    paddingBottom: 300
   },
   timerSection: {
     alignItems: "center",
     position: "absolute",
-    bottom: 190,
+    bottom: 220,
     width: "100%",
   },
   timerContainer: {
@@ -1287,8 +1290,8 @@ const HomeStyles = StyleSheet.create({
     fontWeight: "bold",
     color: "#332f55ff",
     textShadowColor: "rgba(239, 228, 228, 0.89)",
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 1,
+    textShadowOffset: { width: 3, height: 1 },
+    textShadowRadius: 2,
   },
   countdownText: {
     fontSize: 18,

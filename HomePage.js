@@ -7,11 +7,14 @@ import {
   Animated,
   Dimensions,
   Platform,
+  Image,
+  Modal,
 } from "react-native";
-import LottieView from "lottie-react-native";
 import { useFonts, Knewave_400Regular } from "@expo-google-fonts/knewave";
 import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
-//import AppLoading from "expo-app-loading";
+import { LuckiestGuy_400Regular } from "@expo-google-fonts/luckiest-guy";
+import { FredokaOne_400Regular } from '@expo-google-fonts/fredoka-one';
+import {Bangers_400Regular} from '@expo-google-fonts/bangers';
 import * as SplashScreen from "expo-splash-screen";
 import { FontAwesome5, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -114,12 +117,14 @@ const HomePage = () => {
   const [fontsLoaded] = useFonts({
     Knewave: Knewave_400Regular,
     KolkerBrush: KolkerBrush_400Regular,
+    lucky: LuckiestGuy_400Regular,
+    fredoka: FredokaOne_400Regular,
+    bangers: Bangers_400Regular
+
   });
   Logger.debug(COMPONENT, "Fonts loading status", { fontsLoaded });
 
   const [isRecording, setIsRecording] = useState(false);
-  const [isListening, setIsListening] = useState(false);
-  const [displayText, setDisplayText] = useState("");
   const [recording, setRecording] = useState(null);
   const [audioUri, setAudioUri] = useState(null);
   const [recordingStartTime, setRecordingStartTime] = useState(null);
@@ -127,20 +132,23 @@ const HomePage = () => {
   const [isPreparingRecording, setIsPreparingRecording] = useState(false);
   const [isStoppingRecording, setIsStoppingRecording] = useState(false);
 
-  // Countdown timer state
+  // Confirmation Modal State
+  const [showConfirmationModal, setShowConfirmationModal] = useState(false);
+  const [recordingResult, setRecordingResult] = useState(null);
+
+  // Recording countdown timer state (separate from recording timer)
   const [timeLeft, setTimeLeft] = useState(299); // 4:59 in seconds
   const [timerMessage, setTimerMessage] = useState("");
   const [isWarning, setIsWarning] = useState(false);
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const recordingPulseAnim = useRef(new Animated.Value(1)).current;
   const timerInterval = useRef(null);
 
-  const micAnimation = useRef(null);
-  const micScale = useRef(new Animated.Value(1)).current;
-  const listeningOpacity = useRef(new Animated.Value(0)).current;
-  const micPosition = useRef(new Animated.Value(0)).current;
-  const pulseAnimation = useRef(null);
-  const textAnimationTimer = useRef(null);
+  // Countdown state (separate from recording timer)
   const [countdown, setCountdown] = useState(null); // null = no countdown
+  const countdownPulseAnim = useRef(new Animated.Value(1)).current;
+
+  // Simplified animation refs - only need scale for pop in/out
+  const micScale = useRef(new Animated.Value(1)).current;
 
   // Cross-platform recording options
   const RECORDING_OPTIONS = {
@@ -169,70 +177,111 @@ const HomePage = () => {
     options: RECORDING_OPTIONS[Platform.OS],
   });
 
-  // Timer animation functions
-  const startTimerPulseAnimation = () => {
+  // Synchronized animation for both mic and timer
+  const startSynchronizedPulseAnimation = () => {
     Logger.animation(
-      "startTimerPulseAnimation",
-      "Starting timer pulse animation"
+      "startSynchronizedPulseAnimation",
+      "Starting synchronized pulse animation for mic and timer"
     );
-    Animated.loop(
+    
+    const pulseAnimation = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulseAnim, {
+        Animated.timing(recordingPulseAnim, {
           toValue: 1.1,
           duration: 800,
           useNativeDriver: true,
         }),
-        Animated.timing(pulseAnim, {
+        Animated.timing(recordingPulseAnim, {
           toValue: 1,
           duration: 800,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    
+    const micAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(micScale, {
+          toValue: 1.1,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+        Animated.timing(micScale, {
+          toValue: 1,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    
+    pulseAnimation.start();
+    micAnimation.start();
+  };
+
+  // Countdown pulse animation (separate from recording timer)
+  const startCountdownPulseAnimation = () => {
+    Logger.animation(
+      "startCountdownPulseAnimation",
+      "Starting countdown pulse animation"
+    );
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(countdownPulseAnim, {
+          toValue: 1.2,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+        Animated.timing(countdownPulseAnim, {
+          toValue: 1,
+          duration: 500,
           useNativeDriver: true,
         }),
       ])
     ).start();
   };
 
-  // Timer management
+  // Recording timer management (separate from countdown)
   useEffect(() => {
-    Logger.timer("Timer management", { isRecording, timeLeft: timeLeft });
+    Logger.timer("Recording timer management", { isRecording, timeLeft: timeLeft });
 
     if (isRecording) {
-      // Start timer animation
-      startTimerPulseAnimation();
+      // Start synchronized animation for both mic and timer
+      startSynchronizedPulseAnimation();
 
-      // Reset timer state
+      // Reset recording timer state
       setTimeLeft(299); // 4:59
       setTimerMessage("");
       setIsWarning(false);
-      Logger.timer("Timer reset", { newValue: "4:59" });
+      Logger.timer("Recording timer reset", { newValue: "4:59" });
 
-      // Start countdown
+      // Start recording countdown
       timerInterval.current = setInterval(() => {
         setTimeLeft((prevTime) => {
           if (prevTime <= 0) {
-            Logger.timer("Timer reached zero", { action: "clearing interval" });
+            Logger.timer("Recording timer reached zero", { action: "clearing interval" });
             clearInterval(timerInterval.current);
             return 0;
           }
           return prevTime - 1;
         });
       }, 1000);
-      Logger.timer("Timer countdown started", { interval: "1 second" });
+      Logger.timer("Recording timer countdown started", { interval: "1 second" });
     } else {
-      // Clean up timer
-      Logger.timer("Cleaning up timer", { isRecording });
+      // Clean up recording timer
+      Logger.timer("Cleaning up recording timer", { isRecording });
       clearInterval(timerInterval.current);
-      pulseAnim.setValue(1);
+      recordingPulseAnim.setValue(1);
     }
 
     return () => {
-      Logger.timer("Timer useEffect cleanup", {
+      Logger.timer("Recording timer useEffect cleanup", {
         timerInterval: timerInterval.current ? "active" : "inactive",
       });
       clearInterval(timerInterval.current);
     };
   }, [isRecording]);
 
-  // Handle minute transitions and warning messages
+  // Handle minute transitions and warning messages for recording timer
   useEffect(() => {
     // Calculate minutes and seconds
     const minutes = Math.floor(timeLeft / 60);
@@ -259,7 +308,7 @@ const HomePage = () => {
 
     // When timer hits zero
     if (timeLeft === 0) {
-      Logger.timer("Timer complete", { message: "Time is up!" });
+      Logger.timer("Recording timer complete", { message: "Time is up!" });
       setTimerMessage("Time is up!");
       setIsWarning(true);
     }
@@ -382,6 +431,44 @@ const HomePage = () => {
     }
   };
 
+  // Function to delete recording file
+  const deleteRecording = async (filePath) => {
+    try {
+      Logger.debug(COMPONENT, "Deleting recording file", { filePath });
+      
+      if (!filePath) {
+        Logger.warn(COMPONENT, "No file path provided for deletion");
+        return;
+      }
+
+      // Check if file exists
+      const fileInfo = await FileSystem.getInfoAsync(filePath);
+      if (fileInfo.exists) {
+        await FileSystem.deleteAsync(filePath);
+        Logger.info(COMPONENT, "Recording file deleted successfully", { filePath });
+        
+        // Also delete metadata file if it exists
+        const timestamp = filePath.match(/recording_(\d+)_/)?.[1];
+        if (timestamp) {
+          const metadataPath = 
+            FileSystem.documentDirectory + 
+            "recordings/" + 
+            `metadata_${timestamp}.json`;
+          
+          const metadataInfo = await FileSystem.getInfoAsync(metadataPath);
+          if (metadataInfo.exists) {
+            await FileSystem.deleteAsync(metadataPath);
+            Logger.info(COMPONENT, "Metadata file deleted successfully", { metadataPath });
+          }
+        }
+      } else {
+        Logger.warn(COMPONENT, "File does not exist, cannot delete", { filePath });
+      }
+    } catch (error) {
+      Logger.error(COMPONENT, "Error deleting recording file", error);
+    }
+  };
+
   // Function to format recording duration
   const formatDuration = (startTime) => {
     if (!startTime) {
@@ -405,37 +492,6 @@ const HomePage = () => {
       remainingSeconds,
     });
     return formattedTime;
-  };
-
-  // Function to animate text appearing letter by letter
-  const animateTextLetterByLetter = () => {
-    Logger.animation(
-      "animateTextLetterByLetter",
-      "Starting letter-by-letter text animation"
-    );
-    const fullText = "I'm listening ...";
-    let currentIndex = 0;
-    setDisplayText("");
-
-    // Clear previous timer if any
-    if (textAnimationTimer.current) {
-      Logger.debug(COMPONENT, "Clearing previous text animation timer");
-      clearInterval(textAnimationTimer.current);
-    }
-
-    textAnimationTimer.current = setInterval(() => {
-      if (currentIndex <= fullText.length) {
-        const newText = fullText.slice(0, currentIndex);
-        Logger.animation("Text animation progress", { newText, currentIndex });
-        setDisplayText(newText);
-        currentIndex++;
-      } else {
-        // Restart animation
-        Logger.animation("Text animation restart", { currentIndex: 0 });
-        currentIndex = 0;
-        setDisplayText("");
-      }
-    }, 100);
   };
 
   // Setup audio recording with standardized file management and improved error handling
@@ -578,7 +634,6 @@ const HomePage = () => {
       // Reset state on error
       Logger.debug(COMPONENT, "Resetting state after recording error");
       setIsRecording(false);
-      setIsListening(false);
       resetMicAnimations();
     } finally {
       Logger.debug(COMPONENT, "Setting isPreparingRecording to false");
@@ -725,44 +780,6 @@ const HomePage = () => {
     }
   }
 
-  useEffect(() => {
-    Logger.debug(COMPONENT, "isListening effect triggered", { isListening });
-    if (isListening) {
-      Logger.animation("Text animation", "Starting letter-by-letter animation");
-      animateTextLetterByLetter();
-
-      Logger.animation("Listening opacity", "Animating to 1");
-      Animated.timing(listeningOpacity, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }).start();
-    } else {
-      if (textAnimationTimer.current) {
-        Logger.debug(COMPONENT, "Clearing text animation timer", {
-          cleaning: true,
-        });
-        clearInterval(textAnimationTimer.current);
-      }
-      Logger.debug(COMPONENT, "Clearing display text");
-      setDisplayText("");
-
-      Logger.animation("Listening opacity", "Animating to 0");
-      Animated.timing(listeningOpacity, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }).start();
-    }
-
-    return () => {
-      Logger.debug(COMPONENT, "isListening effect cleanup");
-      if (textAnimationTimer.current) {
-        clearInterval(textAnimationTimer.current);
-      }
-    };
-  }, [isListening]);
-
   const startListening = async () => {
     Logger.info(COMPONENT, "startListening called");
     // Prevent multiple calls when already processing
@@ -771,50 +788,16 @@ const HomePage = () => {
       return;
     }
 
-    // Start animations immediately for better perceived performance
-    setIsListening(true);
-
-    // Animate mic to the left side immediately
-    Logger.animation("Mic position", "Animating mic to left side");
-    Animated.timing(micPosition, {
-      toValue: -width / 3.5,
-      duration: 500,
-      useNativeDriver: true,
-    }).start();
-
-    // Start blinking/pulsing animation immediately
-    Logger.animation("Mic pulse", "Starting mic pulse animation");
-    pulseAnimation.current = Animated.loop(
-      Animated.sequence([
-        Animated.timing(micScale, {
-          toValue: 1.2,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-        Animated.timing(micScale, {
-          toValue: 0.9,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    pulseAnimation.current.start();
-
-    if (micAnimation.current) {
-      Logger.animation("Mic animation", "Playing mic animation");
-      micAnimation.current.play();
-    }
-
     try {
-      // Start recording audio (after animations have started)
+      // Start recording audio
       Logger.audio("Start listening", "Starting audio recording");
       await startRecording();
     } catch (error) {
       Logger.error(COMPONENT, "Error in startListening", error);
-      setIsListening(false);
       resetMicAnimations();
     }
   };
+
   const stopListening = async () => {
     Logger.info(COMPONENT, "stopListening called");
     // Prevent multiple calls when already processing
@@ -824,9 +807,6 @@ const HomePage = () => {
       });
       return;
     }
-
-    Logger.debug(COMPONENT, "Setting isListening to false");
-    setIsListening(false);
 
     try {
       // Stop recording audio and get results
@@ -840,15 +820,13 @@ const HomePage = () => {
       Logger.debug(COMPONENT, "Resetting mic animations");
       resetMicAnimations();
 
-      // Navigate only if we have a valid result
+      // Show confirmation modal if we have a valid result
       if (result) {
-        Logger.navigation("Navigate", "ChatBox", {
-          path: result.path,
-          duration: result.duration,
-        });
-        navigateToConfidantChat(result.path, result.duration, result.metadata);
+        Logger.info(COMPONENT, "Showing confirmation modal");
+        setRecordingResult(result);
+        setShowConfirmationModal(true);
       } else {
-        Logger.warn(COMPONENT, "No valid recording result, not navigating");
+        Logger.warn(COMPONENT, "No valid recording result, not showing modal");
       }
     } catch (error) {
       Logger.error(COMPONENT, "Error in stopListening", error);
@@ -858,20 +836,7 @@ const HomePage = () => {
 
   const resetMicAnimations = () => {
     Logger.animation("resetMicAnimations", "Function called");
-    // Stop pulse animation
-    if (pulseAnimation.current) {
-      Logger.animation("Pulse animation", "Stopping");
-      pulseAnimation.current.stop();
-    }
-
-    // Return mic to center
-    Logger.animation("Mic position", "Returning to center");
-    Animated.timing(micPosition, {
-      toValue: 0,
-      duration: 500,
-      useNativeDriver: true,
-    }).start();
-
+    
     // Reset mic scale
     Logger.animation("Mic scale", "Resetting to 1");
     Animated.timing(micScale, {
@@ -881,26 +846,44 @@ const HomePage = () => {
     }).start();
   };
 
-  // const handleMicPress = async () => {
-  //   Logger.info(COMPONENT, "Mic button pressed");
-  //   // Prevent rapid toggle and overlapping operations
-  //   if (isPreparingRecording || isStoppingRecording) {
-  //     Logger.warn(COMPONENT, "Recording operation in progress", {
-  //       isPreparingRecording,
-  //       isStoppingRecording,
-  //     });
-  //     return;
-  //   }
+  // Handle Send button in confirmation modal
+  const handleSendRecording = () => {
+    Logger.info(COMPONENT, "Send button pressed in confirmation modal");
+    
+    if (recordingResult) {
+      Logger.navigation("Navigate", "ChatBox", {
+        path: recordingResult.path,
+        duration: recordingResult.duration,
+      });
+      
+      navigateToConfidantChat(
+        recordingResult.path, 
+        recordingResult.duration, 
+        recordingResult.metadata
+      );
+    }
+    
+    // Close modal and reset
+    setShowConfirmationModal(false);
+    setRecordingResult(null);
+  };
 
-  //   Logger.debug(COMPONENT, "Mic pressed, current state", { isListening });
-  //   if (isListening) {
-  //     Logger.debug(COMPONENT, "Currently listening, will stop");
-  //     await stopListening();
-  //   } else {
-  //     Logger.debug(COMPONENT, "Not listening, will start");
-  //     await startListening();
-  //   }
-  // };
+  // Handle Cancel button in confirmation modal
+  const handleCancelRecording = async () => {
+    Logger.info(COMPONENT, "Cancel button pressed in confirmation modal");
+    
+    if (recordingResult) {
+      // Delete the recording file
+      await deleteRecording(recordingResult.path);
+      Logger.info(COMPONENT, "Recording cancelled and deleted");
+    }
+    
+    // Close modal and reset
+    setShowConfirmationModal(false);
+    setRecordingResult(null);
+    setAudioUri(null);
+  };
+
   const handleMicPress = async () => {
     Logger.info(COMPONENT, "Mic button pressed");
 
@@ -914,16 +897,16 @@ const HomePage = () => {
       return;
     }
 
-    Logger.debug(COMPONENT, "Mic pressed, current state", { isListening });
+    Logger.debug(COMPONENT, "Mic pressed, current state", { isRecording });
 
-    if (isListening) {
-      Logger.debug(COMPONENT, "Currently listening, will stop");
+    if (isRecording) {
+      Logger.debug(COMPONENT, "Currently recording, will stop");
       await stopListening();
     } else {
-      Logger.debug(COMPONENT, "Not listening, will start countdown first");
+      Logger.debug(COMPONENT, "Not recording, will start countdown first");
 
-      // ✅ Start the preparation state (this will hide the "Tap to record" prompt)
-      setIsPreparingRecording(true);
+      // Start countdown animation
+      startCountdownPulseAnimation();
 
       let countdownTime = 3; // seconds
       setCountdown(countdownTime);
@@ -934,15 +917,14 @@ const HomePage = () => {
         if (countdownTime <= 0) {
           clearInterval(interval);
           setCountdown(null);
+          countdownPulseAnim.setValue(1); // Reset countdown animation
 
-          // ✅ Start recording
+          // Start recording
           (async () => {
             try {
               await startListening();
             } catch (err) {
               console.error("Error starting recording:", err);
-            } finally {
-              setIsPreparingRecording(false); // ✅ End the preparation state
             }
           })();
         } else {
@@ -997,26 +979,15 @@ const HomePage = () => {
         }
       }
 
-      if (textAnimationTimer.current) {
-        console.log("Clearing text animation timer on unmount");
-        clearInterval(textAnimationTimer.current);
-      }
-
-      if (pulseAnimation.current) {
-        console.log("Stopping pulse animation on unmount");
-        pulseAnimation.current.stop();
-      }
-
       // Reset all animation values
       console.log("Resetting animation values on unmount");
       micScale.setValue(1);
-      listeningOpacity.setValue(0);
-      micPosition.setValue(0);
 
       // Clear timer as well
       console.log("Clearing timer interval on unmount");
       clearInterval(timerInterval.current);
-      pulseAnim.setValue(1);
+      recordingPulseAnim.setValue(1);
+      countdownPulseAnim.setValue(1);
       console.log("All cleanup complete");
     };
   }, []);
@@ -1026,95 +997,96 @@ const HomePage = () => {
     return null;
   }
 
-  // Format time for countdown display
-  const formatCountdownTime = () => {
+  // Format time for recording timer display
+  const formatRecordingTime = () => {
     const minutes = Math.floor(timeLeft / 60);
     const seconds = timeLeft % 60;
     const formatted = `${minutes}:${seconds < 10 ? "0" : ""}${seconds}`;
-    console.log("Formatted countdown time:", formatted);
+    console.log("Formatted recording time:", formatted);
     return formatted;
   };
 
   return (
     <LinearGradient
-      colors={theme.gradients.main}
+      colors={["#c4d4f1ff", '#ffff', '#ffff', "#ccccebff"]}
       style={HomeStyles.container}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
-      <Text style={HomeStyles.speakNow}>"Speak Now, Feel Lighter"</Text>
+      <Text style={HomeStyles.speakNow}>Say It Here</Text>
+      
       <View style={HomeStyles.mainContent}>
-        {/* {countdown !== null && (
-          <View style={HomeStyles.countdownContainer}>
-            <Text style={HomeStyles.countdownText}>
-              Recording starts in {countdown}...
-            </Text>
-          </View>
-        )} */}
-
-        {/* Text Container - Positioned to ensure it's not covered by mic */}
-        <Animated.View
-          style={[
-            HomeStyles.textContainer,
-            {
-              opacity: listeningOpacity,
-              // Positioned right of center to avoid the mic when it moves left
-              transform: [{ translateX: width * 0.2 }],
-            },
-          ]}
-        >
-          <Text style={HomeStyles.listeningText}>{displayText}</Text>
-        </Animated.View>
-
-        {/* Mic Container */}
+        {/* Mic Container with PNG Image - stays centered */}
         <Animated.View
           style={[
             HomeStyles.micContainer,
             {
-              transform: [{ translateX: micPosition }, { scale: micScale }],
+              transform: [{ scale: micScale }],
             },
           ]}
         >
           <TouchableOpacity
             onPress={handleMicPress}
-            activeOpacity={0.8}
+            activeOpacity={0.7}
             style={HomeStyles.micTouchableArea}
-            //disabled={isPreparingRecording || isStoppingRecording}
             disabled={
-              isPreparingRecording || isStoppingRecording || countdown !== null
+              isPreparingRecording || isStoppingRecording
             }
           >
-            <LottieView
-              ref={micAnimation}
-              source={require("./assets/Animation - 1740624439791 copy.json")}
-              autoPlay={true}
-              loop={false}
-              style={HomeStyles.mic}
-              pointerEvents="none"
+            <Image
+              source={require('./assets/Logo.png')}
+              style={HomeStyles.micImage}
+              resizeMode="contain"
             />
           </TouchableOpacity>
         </Animated.View>
-      </View>
-      {/* Tap prompts */}
-      {!isRecording && !isPreparingRecording && (
-        <Text style={HomeStyles.tapToRecordText}>Tap the mic to start</Text>
-      )}
-      {isRecording && (
-        <Text style={HomeStyles.tapToStopText}>Tap the mic again to stop</Text>
-      )}
 
-      {/* Countdown Timer - Only visible during recording */}
-      {(isRecording || countdown !== null) && (
+        {/* Tap prompts - positioned below the mic */}
+        <View style={HomeStyles.promptContainer}>
+          {!isRecording && countdown === null && (
+            <Text style={HomeStyles.tapToRecordText}>Tap on mic to start</Text>
+          )}
+          {isRecording && (
+            <Text style={HomeStyles.tapToStopText}>Tap the Mic again to stop</Text>
+          )}
+        </View>
+      </View>
+
+      {/* Countdown Timer - Only visible during countdown */}
+      {countdown !== null && (
         <View style={HomeStyles.timerSection}>
           <Animated.View
             style={[
               HomeStyles.timerContainer,
-              { transform: [{ scale: pulseAnim }] },
+              { transform: [{ scale: countdownPulseAnim }] },
+            ]}
+          >
+            <LinearGradient
+              colors={["#FF6B6B", "#4ECDC4"]}
+              style={HomeStyles.timerGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Text style={HomeStyles.countdownText}>
+                Recording starts in {countdown}...
+              </Text>
+            </LinearGradient>
+          </Animated.View>
+        </View>
+      )}
+
+      {/* Recording Timer - Only visible during recording */}
+      {isRecording && (
+        <View style={HomeStyles.timerSection}>
+          <Animated.View
+            style={[
+              HomeStyles.timerContainer,
+              { transform: [{ scale: recordingPulseAnim }] },
             ]}
           >
             <LinearGradient
               colors={
-                isWarning ? ["#FDCB82", "#F7A1C4"] : ["#FC466B", "#3F5EFB"]
+                isWarning ? ["#FDCB82", "#F7A1C4"] : ["#e6c5ccff", "#cceeecff"]
               }
               style={HomeStyles.timerGradient}
               start={{ x: 0, y: 0 }}
@@ -1122,20 +1094,16 @@ const HomePage = () => {
             >
               <Text
                 style={[
-                  countdown !== null
-                    ? HomeStyles.countdownTextSmall
-                    : HomeStyles.timerText,
+                  HomeStyles.timerText,
                   isWarning && HomeStyles.warningText,
                 ]}
               >
-                {countdown !== null
-                  ? `Recording starts in ${countdown}...`
-                  : formatCountdownTime()}
+                {formatRecordingTime()}
               </Text>
             </LinearGradient>
           </Animated.View>
 
-          {timerMessage.length > 0 && countdown === null && (
+          {timerMessage.length > 0 && (
             <View style={HomeStyles.messageContainer}>
               <Text
                 style={[
@@ -1149,6 +1117,56 @@ const HomePage = () => {
           )}
         </View>
       )}
+
+      {/* Confirmation Modal */}
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={showConfirmationModal}
+        onRequestClose={() => setShowConfirmationModal(false)}
+      >
+        <View style={HomeStyles.modalOverlay}>
+          <View style={HomeStyles.modalContainer}>
+            <LinearGradient
+              colors={["#f0f8ff", "#e6f3ff"]}
+              style={HomeStyles.modalContent}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Text style={HomeStyles.modalTitle}>Recording Complete!</Text>
+              <Text style={HomeStyles.modalMessage}>
+                Do you want to send this recording or cancel it?
+              </Text>
+              
+              <View style={HomeStyles.modalButtonContainer}>
+                <TouchableOpacity
+                  style={[HomeStyles.modalButton, HomeStyles.cancelButton]}
+                  onPress={handleCancelRecording}
+                  activeOpacity={0.8}
+                >
+                  <Text style={HomeStyles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity
+                  style={[HomeStyles.modalButton, HomeStyles.sendButton]}
+                  onPress={handleSendRecording}
+                  activeOpacity={0.8}
+                >
+                  <LinearGradient
+                    colors={["#4CAF50", "#45a049"]}
+                    style={HomeStyles.sendButtonGradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <Text style={HomeStyles.sendButtonText}>Send</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
+            </LinearGradient>
+          </View>
+        </View>
+      </Modal>
+
       {__DEV__ && (
         <TouchableOpacity
           style={HomeStyles.devButton}
@@ -1204,102 +1222,61 @@ const HomeStyles = StyleSheet.create({
     backgroundColor: "transparent",
     zIndex: 1,
     position: "absolute",
-    //zIndex: 2,
-    //position: "relative",
+    paddingBottom: 150
   },
-  micTouchable: {
-    width: 300,
-    height: 280,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  //micTouchOverlay: {
-  //position: "absolute",
-  //top: 0,
-  //left: 0,
-  //width: 300, // Same as mic dimensions
-  //height: 280, // Same as mic dimensions
-  //right: 0,
-  //bottom: 0,
-  //justifyContent: "center",
-  //alignItems: "center",
-  //zIndex: 10,
-  //},
-  //micPressable: {
-  //width: 300,
-  //height: 280,
-  //justifyContent: "center",
-  //alignItems: "center",
-  //},
-  //micTouchableArea: {
-  //position: "absolute",
-  //width: 400,
-  //height: 400,
-  //alignItems: "center",
-  //justifyContent: "center",
-  // Uncomment the line below to see the touchable area during development
-  // backgroundColor: "rgba(255, 0, 0, 0.1)",
-  //},
   micTouchableArea: {
-    position: "absolute",
-    width: 400,
-    height: 400,
-    alignItems: "center",
-    justifyContent: "center",
-    //top: "50%",
-    //left: "50%",
-    //marginTop: -200, // Half of height to center
-    //marginLeft: -200, // Half of width to center
-    //zIndex: 1,
-    // Uncomment the line below to see the touchable area during development
-    // backgroundColor: "rgba(255, 0, 0, 0.1)",
+    padding: 5, // Add some padding for better touch area
   },
-
-  mic: {
-    width: 300,
-    height: 280,
-  },
-  textContainer: {
-    zIndex: 2,
-    position: "absolute",
-    alignItems: "center",
-    justifyContent: "center",
+  micImage: {
+    width: 120,
+    height: 150,
   },
   speakNow: {
-    fontSize: 60,
-    fontFamily: "KolkerBrush",
-    color: "#DA291C",
+    fontSize: 50,
+    fontFamily: "sean-sherif",
+    letterSpacing: 2,
+    fontWeight: "normal", // Made bold as requested
+    color: "#191a1bff",
     textAlign: "center",
-    marginTop: 100,
-    textShadowColor: "rgba(195, 41, 41, 0.4)",
-    textShadowOffset: { width: 1, height: 1 },
+    marginTop: 200,
+    textShadowColor: "#222526ff",
+    textShadowOffset: { width: 3, height: 1 },
     textShadowRadius: 3,
   },
-  listeningText: {
-    fontSize: 60,
-    fontFamily: "KolkerBrush",
-    color: "#006400",
-    textAlign: "left",
-    lineHeight: 65,
-    textShadowColor: "rgba(118, 65, 65, 0.4)",
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-    minWidth: 200,
-    includeFontPadding: false,
-    textAlignVertical: "center",
+  promptContainer: {
+    position: "absolute",
+    bottom: -100, // Position below the mic
+    alignItems: "center",
+    width: "100%",
+  },
+  tapToRecordText: {
+    fontSize: 30,
+    color: "#333",
+    fontFamily: "fredoka",
+    textAlign: "center",
+    fontWeight: "500",
+    paddingBottom: 270
+  },
+  tapToStopText: {
+    fontSize: 20,
+    color: "#eb5454ff",
+    fontFamily: "fredoka",
+    textAlign: "center",
+    fontWeight: "600",
+    paddingBottom: 300
   },
   timerSection: {
     alignItems: "center",
     position: "absolute",
-    bottom: 200,
+    bottom: 220,
     width: "100%",
   },
   timerContainer: {
-    borderRadius: 10,
+    borderRadius: 15,
     overflow: "hidden",
     elevation: 10,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 2, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 4,
   },
@@ -1311,10 +1288,17 @@ const HomeStyles = StyleSheet.create({
   timerText: {
     fontSize: 36,
     fontWeight: "bold",
-    color: "dark red",
-    textShadowColor: "rgba(0, 0, 0, 0.2)",
-    textShadowOffset: { width: 1, height: 1 },
+    color: "#332f55ff",
+    textShadowColor: "rgba(239, 228, 228, 0.89)",
+    textShadowOffset: { width: 3, height: 1 },
     textShadowRadius: 2,
+  },
+  countdownText: {
+    fontSize: 18,
+    fontWeight: "600",
+    color: "#fff",
+    textAlign: "center",
+    paddingBottom: 0
   },
   warningText: {
     color: "#FFF",
@@ -1337,19 +1321,79 @@ const HomeStyles = StyleSheet.create({
     color: "#D32F2F",
     fontWeight: "bold",
   },
-  tapToRecordText: {
-    fontSize: 18,
-    color: "#333",
-    textAlign: "center",
-    marginTop: 20,
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
   },
-  tapToStopText: {
-    fontSize: 18,
-    color: "#D32F2F",
-    textAlign: "center",
-    marginTop: 20,
+  modalContainer: {
+    width: width * 0.85,
+    borderRadius: 20,
+    overflow: "hidden",
+    elevation: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
   },
-
+  modalContent: {
+    padding: 30,
+    alignItems: "center",
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontFamily: "fredoka",
+    fontWeight: "bold",
+    color: "#2c3e50",
+    marginBottom: 15,
+    textAlign: "center",
+  },
+  modalMessage: {
+    fontSize: 16,
+    color: "#34495e",
+    textAlign: "center",
+    marginBottom: 30,
+    lineHeight: 22,
+  },
+  modalButtonContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    width: "100%",
+    gap: 15,
+  },
+  modalButton: {
+    flex: 1,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  cancelButton: {
+    backgroundColor: "#95a5a6",
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+  },
+  cancelButtonText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  sendButton: {
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  sendButtonGradient: {
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+  },
+  sendButtonText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "600",
+    textAlign: "center",
+  },
   chatButton: {
     width: 60,
     height: 60,
@@ -1370,26 +1414,13 @@ const HomeStyles = StyleSheet.create({
   navButton: {
     alignItems: "center",
   },
-  countdownContainer: {
+  devButton: {
     position: "absolute",
-    top: 100,
-    alignSelf: "center",
-    backgroundColor: "rgba(0,0,0,0.6)",
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 10,
-    zIndex: 100,
-  },
-  // countdownText: {
-  //   fontSize: 24,
-  //   color: "#fff",
-  //   fontWeight: "bold",
-  // },
-  countdownTextSmall: {
-    fontSize: 18, // or 18 if you want it even smaller
-    fontWeight: "600",
-    color: "#fff",
-    textAlign: "center",
+    top: 50,
+    right: 20,
+    width: 50,
+    height: 50,
+    backgroundColor: "transparent"
   },
 });
 

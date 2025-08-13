@@ -63,8 +63,8 @@
           "savePhotosPermission": "Allow $(PRODUCT_NAME) to save photos."
         }
       ],
-      "expo-font",
-      "expo-build-properties"
+      "expo-font"
+      // "expo-build-properties"
     ],
     "extra": {
       "eas": {

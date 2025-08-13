@@ -1,11 +1,11 @@
 import React, { useEffect, useCallback, useState } from "react";
 import { NavigationContainer } from "@react-navigation/native";
 import { createStackNavigator } from "@react-navigation/stack";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { TokenManager } from "./TokenManager";
 import { webSocketManager } from "./WebSocketManager";
+import { TokenManager } from "./TokenManager";
 import { AppState, View, Text } from "react-native";
-//import * as SplashScreen from "expo-splash-screen";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
 // Import screens
 import LoginScreen from "./LoginScreen";
 import SignUpScreen from "./SignUpScreen";
@@ -17,42 +17,36 @@ import ConfidantChatBox from "./ConfidantChatBox";
 import ConfidantChatPage from "./ConfidantChatPage";
 import ForgotPassword from "./ForgotPassword";
 import VideoRecording from "./VideoRecording";
-import AudioDebugger from "./AudioDebugger";
+// import webSocketService from './WebSocketService';
+
 const Stack = createStackNavigator();
 
 const App = () => {
+  // ADD THESE MISSING STATE VARIABLES
   const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [isUserLoggedIn, setIsUserLoggedIn] = useState(false);
   const [userType, setUserType] = useState(null);
   const [userId, setUserId] = useState(null);
-
   // Check authentication status when app loads
   const checkAuthStatus = useCallback(async () => {
     try {
       console.log("🔍 Checking authentication status...");
 
-      // Add a small delay to ensure AsyncStorage is ready
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      // Check if user data and token exist
+      const userData = await AsyncStorage.getItem("userData");
+      const token = await TokenManager.getToken();
 
-      // Check if user data and token exist with error handling
-      let userData = null;
-      let token = null;
-
-      try {
-        userData = await AsyncStorage.getItem("userData");
-        token = await TokenManager.getToken();
-      } catch (storageError) {
-        console.error("❌ Error accessing storage:", storageError);
-        // If storage access fails, default to not logged in
-        setIsUserLoggedIn(false);
-        setIsAuthChecked(true);
-        return;
-      }
+      console.log(
+        "🔍 Auth Check - userData exists:",
+        !!userData,
+        "token exists:",
+        !!token
+      );
 
       if (userData && token) {
         try {
           const parsedUserData = JSON.parse(userData);
-          console.log("✅ Found existing user session:", {
+          console.log("✅ Found valid session:", {
             userId: parsedUserData.id,
             username: parsedUserData.username,
             userType: parsedUserData.userType,
@@ -63,113 +57,99 @@ const App = () => {
           setUserType(parsedUserData.userType);
           setUserId(parsedUserData.id);
 
-          // Reconnect WebSocket for existing session (don't block app startup)
+          // Reconnect WebSocket (don't block app startup)
           setTimeout(() => {
-            try {
-              console.log("🔌 Reconnecting WebSocket...");
-              webSocketManager
-                .connect()
-                .then((wsConnected) => {
-                  if (wsConnected) {
-                    console.log("✅ WebSocket reconnected successfully");
-                  } else {
-                    console.warn("⚠️ WebSocket reconnection failed");
-                  }
-                })
-                .catch((wsError) => {
-                  console.error("❌ WebSocket reconnection error:", wsError);
-                });
-            } catch (wsError) {
-              console.error("❌ WebSocket reconnection error:", wsError);
-            }
-          }, 1000); // Delay WebSocket connection to not block UI
+            console.log("🔌 Reconnecting WebSocket...");
+            webSocketManager
+              .connect()
+              .then((wsConnected) => {
+                console.log(
+                  wsConnected
+                    ? "✅ WebSocket reconnected"
+                    : "⚠️ WebSocket failed"
+                );
+              })
+              .catch((wsError) => {
+                console.error("❌ WebSocket reconnection error:", wsError);
+              });
+          }, 500);
         } catch (parseError) {
           console.error("❌ Error parsing user data:", parseError);
-          // If user data is corrupted, clear it and set as not logged in
-          try {
-            await AsyncStorage.removeItem("userData");
-            await TokenManager.removeToken();
-          } catch (clearError) {
-            console.error("Error clearing corrupted data:", clearError);
-          }
+          // Clear corrupted data
+          await AsyncStorage.removeItem("userData");
+          await TokenManager.removeToken();
           setIsUserLoggedIn(false);
         }
       } else {
-        console.log("❌ No existing session found, user not logged in");
+        console.log("❌ No valid session found");
         setIsUserLoggedIn(false);
       }
     } catch (error) {
-      console.error("❌ Critical error in auth check:", error);
+      console.error("❌ Auth check error:", error);
       setIsUserLoggedIn(false);
     } finally {
       setIsAuthChecked(true);
     }
   }, []);
 
+  // Run auth check when app starts
   useEffect(() => {
-    const initializeAuth = async () => {
-      // Only run auth check once when app loads
-      if (!isAuthChecked) {
-        await checkAuthStatus();
+    checkAuthStatus();
+  }, [checkAuthStatus]);
+
+  // Handle app state changes (when app comes to foreground)
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState) => {
+      if (nextAppState === "active" && isAuthChecked) {
+        console.log("🔄 App became active, rechecking auth...");
+        checkAuthStatus();
       }
     };
-    initializeAuth();
-  }, [checkAuthStatus, isAuthChecked]);
 
-  // Show simple loading until auth check is complete
+    const subscription = AppState.addEventListener(
+      "change",
+      handleAppStateChange
+    );
+    return () => subscription?.remove();
+  }, [isAuthChecked, checkAuthStatus]);
+
+  // Show loading until auth check is complete
   if (!isAuthChecked) {
-    return <View style={{ flex: 1, backgroundColor: "#F8F8F8" }} />;
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#F8F8F8",
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <Text>Loading...</Text>
+      </View>
+    );
   }
 
-  // Determine initial route based on auth status
+  // Determine initial route
   const getInitialRoute = () => {
+    console.log(
+      "🎯 Determining route - isLoggedIn:",
+      isUserLoggedIn,
+      "userType:",
+      userType
+    );
     if (isUserLoggedIn) {
-      if (userType === "confidant") {
-        return "ConfidantChatBox";
-      } else {
-        return "Home";
-      }
+      return userType === "confidant" ? "ConfidantChatBox" : "Home";
     }
     return "Login";
   };
-  // const [isLoading, setIsLoading] = useState(true);
-  // const [isLoggedIn, setIsLoggedIn] = useState(false);
-  // const [userType, setUserType] = useState(null);
-
-  // useEffect(() => {
-  //   checkAuth();
-  // }, []);
-
-  // const checkAuth = async () => {
-  //   try {
-  //     const userData = await AsyncStorage.getItem("userData");
-  //     if (userData) {
-  //       const user = JSON.parse(userData);
-  //       setIsLoggedIn(true);
-  //       setUserType(user.userType);
-  //     }
-  //   } catch (error) {
-  //     // Do nothing - just stay logged out
-  //   }
-  //   setIsLoading(false);
-  // };
-
-  // // if (isLoading) {
-  // //   return <View style={{ flex: 1, backgroundColor: "#F8F8F8" }} />;
-  // // }
-
-  // const initialRoute = isLoggedIn
-  //   ? userType === "confidant"
-  //     ? "ConfidantChatBox"
-  //     : "Home"
-  //   : "Login";
 
   return (
     <NavigationContainer>
       <Stack.Navigator
-        //initialRouteName={initialRoute}
         initialRouteName={getInitialRoute()}
-        screenOptions={{ headerShown: false }}
+        screenOptions={{
+          headerShown: false,
+        }}
       >
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />
@@ -181,7 +161,7 @@ const App = () => {
         <Stack.Screen name="ConfidantChatPage" component={ConfidantChatPage} />
         <Stack.Screen name="ForgotPassword" component={ForgotPassword} />
         <Stack.Screen name="VideoRecording" component={VideoRecording} />
-        <Stack.Screen name="AudioDebugger" component={AudioDebugger} />
+        {/* <Stack.Screen name="WebSocketService" component={webSocketService} /> */}
       </Stack.Navigator>
     </NavigationContainer>
   );

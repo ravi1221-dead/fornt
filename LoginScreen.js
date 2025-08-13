@@ -233,24 +233,35 @@ const LoginScreen = ({ navigation }) => {
           console.error("❌ WebSocket connection error:", wsError);
           // Log the error but don't prevent successful login
         }
-        // // Handle the redirectTo path from the backend
-        // const redirectPath = response.data.redirectTo;
-
-        // if (redirectPath === "/confidant-chat") {
-        //   Logger.info(
-        //     COMPONENT,
-        //     "Navigating to ConfidantChatBox (confidant user)"
-        //   );
-        //   navigation.navigate("ConfidantChatBox");
-        // } else {
-        //   // Default route for opinion seeker
-        //   Logger.info(COMPONENT, "Navigating to Home (opinion seeker)", {
-        //     userId: id,
-        //   });
-        //   navigation.navigate("Home", { userId: id });
-        // }
+        // Handle the redirectTo path from the backend
         const redirectPath = response.data.redirectTo;
-        navigateAfterLogin(redirectPath, id);
+
+        if (redirectPath === "/confidant-chat") {
+          Logger.info(
+            COMPONENT,
+            "Navigating to ConfidantChatBox (confidant user)"
+          );
+          //navigation.navigate("ConfidantChatBox");
+          // ✅ CORRECT - Use reset to prevent back navigation
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "ConfidantChatBox" }],
+          });
+        } else {
+          // Default route for opinion seeker
+          Logger.info(COMPONENT, "Navigating to Home (opinion seeker)", {
+            userId: id,
+          });
+          //   navigation.navigate("Home", { userId: id });
+          // }
+          // ✅ CORRECT - Use reset to prevent back navigation
+          navigation.reset({
+            index: 0,
+            routes: [{ name: "Home", params: { userId: id } }],
+          });
+        }
+        // const redirectPath = response.data.redirectTo;
+        // navigateAfterLogin(redirectPath, id);
       } else {
         Logger.error(
           COMPONENT,
@@ -299,24 +310,6 @@ const LoginScreen = ({ navigation }) => {
         Logger.error(COMPONENT, "Login failed: Unexpected error", error);
         Alert.alert("Error", "An unexpected error occurred. Please try again.");
       }
-    }
-  };
-  // ADD THIS NEW FUNCTION HERE:
-  const navigateAfterLogin = (redirectPath, userId) => {
-    if (redirectPath === "/confidant-chat") {
-      Logger.info(COMPONENT, "Navigating to ConfidantChatBox (confidant user)");
-      // Reset navigation stack to prevent back navigation to login
-      navigation.reset({
-        index: 0,
-        routes: [{ name: "ConfidantChatBox" }],
-      });
-    } else {
-      Logger.info(COMPONENT, "Navigating to Home (opinion seeker)", { userId });
-      // Reset navigation stack to prevent back navigation to login
-      navigation.reset({
-        index: 0,
-        routes: [{ name: "Home", params: { userId } }],
-      });
     }
   };
 

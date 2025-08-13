@@ -13,8 +13,8 @@ import {
 import { useFonts, Knewave_400Regular } from "@expo-google-fonts/knewave";
 import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
 import { LuckiestGuy_400Regular } from "@expo-google-fonts/luckiest-guy";
-import { FredokaOne_400Regular } from '@expo-google-fonts/fredoka-one';
-import {Bangers_400Regular} from '@expo-google-fonts/bangers';
+import { FredokaOne_400Regular } from "@expo-google-fonts/fredoka-one";
+import { Bangers_400Regular } from "@expo-google-fonts/bangers";
 import * as SplashScreen from "expo-splash-screen";
 import { FontAwesome5, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -119,8 +119,7 @@ const HomePage = () => {
     KolkerBrush: KolkerBrush_400Regular,
     lucky: LuckiestGuy_400Regular,
     fredoka: FredokaOne_400Regular,
-    bangers: Bangers_400Regular
-
+    bangers: Bangers_400Regular,
   });
   Logger.debug(COMPONENT, "Fonts loading status", { fontsLoaded });
 
@@ -183,7 +182,7 @@ const HomePage = () => {
       "startSynchronizedPulseAnimation",
       "Starting synchronized pulse animation for mic and timer"
     );
-    
+
     const pulseAnimation = Animated.loop(
       Animated.sequence([
         Animated.timing(recordingPulseAnim, {
@@ -198,7 +197,7 @@ const HomePage = () => {
         }),
       ])
     );
-    
+
     const micAnimation = Animated.loop(
       Animated.sequence([
         Animated.timing(micScale, {
@@ -213,7 +212,7 @@ const HomePage = () => {
         }),
       ])
     );
-    
+
     pulseAnimation.start();
     micAnimation.start();
   };
@@ -242,7 +241,10 @@ const HomePage = () => {
 
   // Recording timer management (separate from countdown)
   useEffect(() => {
-    Logger.timer("Recording timer management", { isRecording, timeLeft: timeLeft });
+    Logger.timer("Recording timer management", {
+      isRecording,
+      timeLeft: timeLeft,
+    });
 
     if (isRecording) {
       // Start synchronized animation for both mic and timer
@@ -258,14 +260,18 @@ const HomePage = () => {
       timerInterval.current = setInterval(() => {
         setTimeLeft((prevTime) => {
           if (prevTime <= 0) {
-            Logger.timer("Recording timer reached zero", { action: "clearing interval" });
+            Logger.timer("Recording timer reached zero", {
+              action: "clearing interval",
+            });
             clearInterval(timerInterval.current);
             return 0;
           }
           return prevTime - 1;
         });
       }, 1000);
-      Logger.timer("Recording timer countdown started", { interval: "1 second" });
+      Logger.timer("Recording timer countdown started", {
+        interval: "1 second",
+      });
     } else {
       // Clean up recording timer
       Logger.timer("Cleaning up recording timer", { isRecording });
@@ -435,7 +441,7 @@ const HomePage = () => {
   const deleteRecording = async (filePath) => {
     try {
       Logger.debug(COMPONENT, "Deleting recording file", { filePath });
-      
+
       if (!filePath) {
         Logger.warn(COMPONENT, "No file path provided for deletion");
         return;
@@ -445,24 +451,30 @@ const HomePage = () => {
       const fileInfo = await FileSystem.getInfoAsync(filePath);
       if (fileInfo.exists) {
         await FileSystem.deleteAsync(filePath);
-        Logger.info(COMPONENT, "Recording file deleted successfully", { filePath });
-        
+        Logger.info(COMPONENT, "Recording file deleted successfully", {
+          filePath,
+        });
+
         // Also delete metadata file if it exists
         const timestamp = filePath.match(/recording_(\d+)_/)?.[1];
         if (timestamp) {
-          const metadataPath = 
-            FileSystem.documentDirectory + 
-            "recordings/" + 
+          const metadataPath =
+            FileSystem.documentDirectory +
+            "recordings/" +
             `metadata_${timestamp}.json`;
-          
+
           const metadataInfo = await FileSystem.getInfoAsync(metadataPath);
           if (metadataInfo.exists) {
             await FileSystem.deleteAsync(metadataPath);
-            Logger.info(COMPONENT, "Metadata file deleted successfully", { metadataPath });
+            Logger.info(COMPONENT, "Metadata file deleted successfully", {
+              metadataPath,
+            });
           }
         }
       } else {
-        Logger.warn(COMPONENT, "File does not exist, cannot delete", { filePath });
+        Logger.warn(COMPONENT, "File does not exist, cannot delete", {
+          filePath,
+        });
       }
     } catch (error) {
       Logger.error(COMPONENT, "Error deleting recording file", error);
@@ -836,7 +848,7 @@ const HomePage = () => {
 
   const resetMicAnimations = () => {
     Logger.animation("resetMicAnimations", "Function called");
-    
+
     // Reset mic scale
     Logger.animation("Mic scale", "Resetting to 1");
     Animated.timing(micScale, {
@@ -849,20 +861,20 @@ const HomePage = () => {
   // Handle Send button in confirmation modal
   const handleSendRecording = () => {
     Logger.info(COMPONENT, "Send button pressed in confirmation modal");
-    
+
     if (recordingResult) {
       Logger.navigation("Navigate", "ChatBox", {
         path: recordingResult.path,
         duration: recordingResult.duration,
       });
-      
+
       navigateToConfidantChat(
-        recordingResult.path, 
-        recordingResult.duration, 
+        recordingResult.path,
+        recordingResult.duration,
         recordingResult.metadata
       );
     }
-    
+
     // Close modal and reset
     setShowConfirmationModal(false);
     setRecordingResult(null);
@@ -871,13 +883,13 @@ const HomePage = () => {
   // Handle Cancel button in confirmation modal
   const handleCancelRecording = async () => {
     Logger.info(COMPONENT, "Cancel button pressed in confirmation modal");
-    
+
     if (recordingResult) {
       // Delete the recording file
       await deleteRecording(recordingResult.path);
       Logger.info(COMPONENT, "Recording cancelled and deleted");
     }
-    
+
     // Close modal and reset
     setShowConfirmationModal(false);
     setRecordingResult(null);
@@ -1008,13 +1020,13 @@ const HomePage = () => {
 
   return (
     <LinearGradient
-      colors={["#c4d4f1ff", '#ffff', '#ffff', "#ccccebff"]}
+      colors={["#c4d4f1ff", "#ffff", "#ffff", "#ccccebff"]}
       style={HomeStyles.container}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
       <Text style={HomeStyles.speakNow}>Say It Here</Text>
-      
+
       <View style={HomeStyles.mainContent}>
         {/* Mic Container with PNG Image - stays centered */}
         <Animated.View
@@ -1029,12 +1041,10 @@ const HomePage = () => {
             onPress={handleMicPress}
             activeOpacity={0.7}
             style={HomeStyles.micTouchableArea}
-            disabled={
-              isPreparingRecording || isStoppingRecording
-            }
+            disabled={isPreparingRecording || isStoppingRecording}
           >
             <Image
-              source={require('./assets/Logo.png')}
+              source={require("./assets/homepage.png")}
               style={HomeStyles.micImage}
               resizeMode="contain"
             />
@@ -1047,7 +1057,9 @@ const HomePage = () => {
             <Text style={HomeStyles.tapToRecordText}>Tap on mic to start</Text>
           )}
           {isRecording && (
-            <Text style={HomeStyles.tapToStopText}>Tap the Mic again to stop</Text>
+            <Text style={HomeStyles.tapToStopText}>
+              Tap the Mic again to stop
+            </Text>
           )}
         </View>
       </View>
@@ -1137,7 +1149,7 @@ const HomePage = () => {
               <Text style={HomeStyles.modalMessage}>
                 Do you want to send this recording or cancel it?
               </Text>
-              
+
               <View style={HomeStyles.modalButtonContainer}>
                 <TouchableOpacity
                   style={[HomeStyles.modalButton, HomeStyles.cancelButton]}
@@ -1146,7 +1158,7 @@ const HomePage = () => {
                 >
                   <Text style={HomeStyles.cancelButtonText}>Cancel</Text>
                 </TouchableOpacity>
-                
+
                 <TouchableOpacity
                   style={[HomeStyles.modalButton, HomeStyles.sendButton]}
                   onPress={handleSendRecording}
@@ -1222,7 +1234,7 @@ const HomeStyles = StyleSheet.create({
     backgroundColor: "transparent",
     zIndex: 1,
     position: "absolute",
-    paddingBottom: 150
+    paddingBottom: 100,
   },
   micTouchableArea: {
     padding: 5, // Add some padding for better touch area
@@ -1233,14 +1245,14 @@ const HomeStyles = StyleSheet.create({
   },
   speakNow: {
     fontSize: 50,
-    fontFamily: "sean-sherif",
+    fontFamily: "fredoka-one",
     letterSpacing: 2,
-    fontWeight: "normal", // Made bold as requested
+    fontWeight: "bold", // Made bold as requested
     color: "#191a1bff",
     textAlign: "center",
     marginTop: 200,
     textShadowColor: "#222526ff",
-    textShadowOffset: { width: 3, height: 1 },
+    textShadowOffset: { width: 2, height: 1 },
     textShadowRadius: 3,
   },
   promptContainer: {
@@ -1255,7 +1267,7 @@ const HomeStyles = StyleSheet.create({
     fontFamily: "fredoka",
     textAlign: "center",
     fontWeight: "500",
-    paddingBottom: 270
+    paddingBottom: 270,
   },
   tapToStopText: {
     fontSize: 20,
@@ -1263,7 +1275,7 @@ const HomeStyles = StyleSheet.create({
     fontFamily: "fredoka",
     textAlign: "center",
     fontWeight: "600",
-    paddingBottom: 300
+    paddingBottom: 300,
   },
   timerSection: {
     alignItems: "center",
@@ -1298,7 +1310,7 @@ const HomeStyles = StyleSheet.create({
     fontWeight: "600",
     color: "#fff",
     textAlign: "center",
-    paddingBottom: 0
+    paddingBottom: 0,
   },
   warningText: {
     color: "#FFF",
@@ -1420,7 +1432,7 @@ const HomeStyles = StyleSheet.create({
     right: 20,
     width: 50,
     height: 50,
-    backgroundColor: "transparent"
+    backgroundColor: "transparent",
   },
 });
 

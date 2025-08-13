@@ -2847,9 +2847,9 @@ const ChatPageStyles = StyleSheet.create({
     padding: 5,
   },
   headerAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 50,
+    height: 50,
+    borderRadius: 15,
     marginLeft: 5,
   },
   headerInfo: {
@@ -2857,9 +2857,10 @@ const ChatPageStyles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "bold",
     color: "#333",
+    paddingTop: 10,
   },
   headerSubtitle: {
     fontSize: 14,
@@ -2960,7 +2961,7 @@ const ChatPageStyles = StyleSheet.create({
   audioPlayer: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 5,
+    marginBottom: 10,
   },
   audioWaveform: {
     flexDirection: "row",
@@ -3323,9 +3324,9 @@ const ChatPageStyles = StyleSheet.create({
   },
   micButtonAnimated: {
     backgroundColor: "#0084FF",
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 70,
+    height: 70,
+    borderRadius: 35,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -3340,7 +3341,7 @@ const ChatPageStyles = StyleSheet.create({
   },
   inputContainer: {
     position: "absolute",
-    bottom: 40, // controls how high above the bottom the mic is
+    bottom: 30, // controls how high above the bottom the mic is
     left: 0,
     right: 0,
     alignItems: "center",

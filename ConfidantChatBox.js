@@ -994,7 +994,7 @@ const ConfidantChatBoxStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#E6D6FF",
-    borderRadius: 15,
+    borderRadius: 20,
     marginBottom: 15,
     padding: 10,
     shadowColor: "#000",
@@ -1013,9 +1013,9 @@ const ConfidantChatBoxStyles = StyleSheet.create({
     marginRight: 12,
   },
   profileImage: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 55,
+    height: 55,
+    borderRadius: 15,
   },
   unreadBadge: {
     position: "absolute",

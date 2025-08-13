@@ -222,7 +222,7 @@ const ConfidantChatPage = () => {
                     data.messageType === "audio"
                       ? require("./assets/mic_clean.png")
                       : data.messageType === "video"
-                      ? require("./assets/video_icon.png")
+                      ? require("./assets/video.png")
                       : require("./assets/chat_icon.png"),
                   userId: userId,
                   uploadStatus: "completed",

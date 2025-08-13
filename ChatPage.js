@@ -244,81 +244,97 @@ const ChatPage = () => {
       try {
         // Set current chat ID to filter notifications
         webSocketManager.setCurrentChatId(chatId);
-      
+
         // Register callback for chat page updates
-        webSocketManager.registerMessageCallback('chatpage', (data, callbackId) => {
-          console.log("📨 Real-time message received in chat page:", data);
+        webSocketManager.registerMessageCallback(
+          "chatpage",
+          (data, callbackId) => {
+            console.log("📨 Real-time message received in chat page:", data);
 
-          if (data.type === "new_message" && data.chatId === chatId) {
-            const isIncomingMessage = data.senderId !== userId;
-          
-            // Only process incoming messages in the chat page
-            // (outgoing messages are handled by the send functions directly)
-            if (isIncomingMessage) {
-              console.log(`📨 Incoming message in active chat from ${data.senderId}`);
-            
-              const newMessage = {
-                id: data.messageId || `msg-${Date.now()}`,
-                sender: "other", // Always "other" since it's incoming
-                type: data.messageType || "text",
-                text: data.messageContent || "",
-                audioUri: data.messageType === "audio" ? data.mediaUrl : null,
-                videoUri: data.messageType === "video" ? data.mediaUrl : null,
-                audioDuration: data.messageType === "audio" ? data.duration || "0:00" : null,
-                videoDuration: data.messageType === "video" ? data.duration || "0:00" : null,
-                timestamp: new Date(data.timestamp).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                }),
-                profilePic:
-                  data.messageType === "audio"
-                    ? require("./assets/mic_clean.png")
-                    : data.messageType === "video"
-                    ? require("./assets/video_icon.png")
-                    : require("./assets/chat_icon.png"),
-                userId: userId,
-                uploadStatus: 'completed'
-              };
+            if (data.type === "new_message" && data.chatId === chatId) {
+              const isIncomingMessage = data.senderId !== userId;
 
-              // Add message to chat with duplicate prevention
-              setMessages((prevMessages) => {
-                const exists = prevMessages.some((msg) => msg.id === newMessage.id);
-                if (!exists) {
-                  console.log("✅ Adding new real-time message:", newMessage.id);
-                  const updatedMessages = [...prevMessages, newMessage];
-              
-                  // Auto-scroll to bottom for new messages
-                  setTimeout(() => {
-                    if (flatListRef.current) {
-                      flatListRef.current.scrollToEnd({ animated: true });
-                    }
-                  }, 100);
-              
-                  return updatedMessages;
-                } else {
-                  console.log("⚠️ Duplicate message ignored:", newMessage.id);
-                  return prevMessages;
-                }
-              });
+              // Only process incoming messages in the chat page
+              // (outgoing messages are handled by the send functions directly)
+              if (isIncomingMessage) {
+                console.log(
+                  `📨 Incoming message in active chat from ${data.senderId}`
+                );
+
+                const newMessage = {
+                  id: data.messageId || `msg-${Date.now()}`,
+                  sender: "other", // Always "other" since it's incoming
+                  type: data.messageType || "text",
+                  text: data.messageContent || "",
+                  audioUri: data.messageType === "audio" ? data.mediaUrl : null,
+                  videoUri: data.messageType === "video" ? data.mediaUrl : null,
+                  audioDuration:
+                    data.messageType === "audio"
+                      ? data.duration || "0:00"
+                      : null,
+                  videoDuration:
+                    data.messageType === "video"
+                      ? data.duration || "0:00"
+                      : null,
+                  timestamp: new Date(data.timestamp).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
+                  profilePic:
+                    data.messageType === "audio"
+                      ? require("./assets/mic_clean.png")
+                      : data.messageType === "video"
+                      ? require("./assets/video.png")
+                      : require("./assets/chat_icon.png"),
+                  userId: userId,
+                  uploadStatus: "completed",
+                };
+
+                // Add message to chat with duplicate prevention
+                setMessages((prevMessages) => {
+                  const exists = prevMessages.some(
+                    (msg) => msg.id === newMessage.id
+                  );
+                  if (!exists) {
+                    console.log(
+                      "✅ Adding new real-time message:",
+                      newMessage.id
+                    );
+                    const updatedMessages = [...prevMessages, newMessage];
+
+                    // Auto-scroll to bottom for new messages
+                    setTimeout(() => {
+                      if (flatListRef.current) {
+                        flatListRef.current.scrollToEnd({ animated: true });
+                      }
+                    }, 100);
+
+                    return updatedMessages;
+                  } else {
+                    console.log("⚠️ Duplicate message ignored:", newMessage.id);
+                    return prevMessages;
+                  }
+                });
+              }
+            }
+
+            // Handle typing indicators
+            if (data.type === "typing_start" && data.chatId === chatId) {
+              console.log(`${data.senderId} is typing...`);
+              // Add typing indicator logic here
+            }
+
+            if (data.type === "typing_stop" && data.chatId === chatId) {
+              console.log(`${data.senderId} stopped typing`);
+              // Remove typing indicator logic here
+            }
+
+            // Handle ping/pong for connection keepalive
+            if (data.type === "ping") {
+              webSocketManager.sendMessage({ type: "pong" });
             }
           }
-
-          // Handle typing indicators
-          if (data.type === "typing_start" && data.chatId === chatId) {
-            console.log(`${data.senderId} is typing...`);
-            // Add typing indicator logic here
-          }
-
-          if (data.type === "typing_stop" && data.chatId === chatId) {
-            console.log(`${data.senderId} stopped typing`);
-            // Remove typing indicator logic here
-          }
-
-          // Handle ping/pong for connection keepalive
-          if (data.type === "ping") {
-            webSocketManager.sendMessage({ type: "pong" });
-          }
-        });
+        );
 
         // Connect to WebSocket if not already connected
         if (!webSocketManager.isSocketConnected()) {
@@ -337,16 +353,15 @@ const ChatPage = () => {
           chatId: chatId,
           userId: userId,
           recipientId: recipientId,
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
         };
-    
+
         const sent = webSocketManager.sendMessage(joinMessage);
         if (sent) {
           console.log("✅ Joined chat room:", chatId);
         } else {
           console.warn("⚠️ Failed to join chat room");
         }
-      
       } catch (error) {
         console.error("❌ Failed to initialize WebSocket:", error);
       }
@@ -360,18 +375,18 @@ const ChatPage = () => {
     // Cleanup on unmount
     return () => {
       // Unregister callback
-      webSocketManager.unregisterMessageCallback('chatpage');
-    
+      webSocketManager.unregisterMessageCallback("chatpage");
+
       // Leave chat room before unmounting
       if (webSocketManager.isSocketConnected()) {
         webSocketManager.sendMessage({
           type: "leave_chat",
           chatId: chatId,
           userId: userId,
-          timestamp: new Date().toISOString()
+          timestamp: new Date().toISOString(),
         });
       }
-    
+
       // Clear current chat ID
       webSocketManager.setCurrentChatId(null);
     };
@@ -642,7 +657,7 @@ const ChatPage = () => {
 
     try {
       const token = await TokenManager.getToken();
-    
+
       // Transform message to backend format
       const messageData = {
         id: message.id,
@@ -655,17 +670,25 @@ const ChatPage = () => {
         readBy: [],
         messageType: message.type || "text",
         mediaUrl: message.audioUri || message.videoUri || null,
-        mediaStatus: (message.audioUri || message.videoUri) ? "completed" : null,
+        mediaStatus: message.audioUri || message.videoUri ? "completed" : null,
         audioDuration: message.audioDuration || message.videoDuration || null,
       };
 
       // Upload media if needed
-      if (message.type === "audio" && message.audioUri && message.audioUri.startsWith("file://")) {
+      if (
+        message.type === "audio" &&
+        message.audioUri &&
+        message.audioUri.startsWith("file://")
+      ) {
         const s3Url = await uploadAudioToS3(message.audioUri);
         messageData.mediaUrl = s3Url;
       }
 
-      if (message.type === "video" && message.videoUri && message.videoUri.startsWith("file://")) {
+      if (
+        message.type === "video" &&
+        message.videoUri &&
+        message.videoUri.startsWith("file://")
+      ) {
         const s3Url = await uploadVideoToS3(message.videoUri);
         messageData.mediaUrl = s3Url;
       }
@@ -682,13 +705,16 @@ const ChatPage = () => {
 
       // FIXED: WebSocket notification happens automatically in backend
       // The backend MessageService.createMessage() will handle broadcasting
-    
+
       return true;
     } catch (error) {
-      console.error(`❌ Error creating message ${message.id} in backend:`, error);
+      console.error(
+        `❌ Error creating message ${message.id} in backend:`,
+        error
+      );
       setIsOffline(true);
       setNetworkError(true);
-    
+
       // Queue the message for retry
       setMessageQueue((prev) => [...prev, message]);
       return false;

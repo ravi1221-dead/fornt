@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export const TokenManager = {
   // Get token from AsyncStorage
@@ -27,7 +27,7 @@ export const TokenManager = {
   removeToken: async () => {
     try {
       await AsyncStorage.removeItem("jwtToken");
-      await AsyncStorage.removeItem("userData");
+      //await AsyncStorage.removeItem("userData");
       console.log("✅ Token and user data removed successfully");
     } catch (error) {
       console.error("❌ Error removing token:", error);
@@ -38,5 +38,5 @@ export const TokenManager = {
   hasToken: async () => {
     const token = await TokenManager.getToken();
     return token !== null;
-  }
+  },
 };

@@ -68,10 +68,10 @@
     ],
     "extra": {
       "eas": {
-        //"projectId": "340fa5b6-2344-44f1-96e0-19736b1155a2"
-        "projectId": "68ddd16d-a9cb-47e7-b1d6-654ea0b09036"
+        "projectId": "340fa5b6-2344-44f1-96e0-19736b1155a2"
+        //"projectId": "68ddd16d-a9cb-47e7-b1d6-654ea0b09036"
       }
-    },
-    "owner": "saranyanaru"
+    }
+    //"owner": "saranyanaru"
   }
 }

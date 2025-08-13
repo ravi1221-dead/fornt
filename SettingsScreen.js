@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -14,11 +14,12 @@ import Ionicons from "react-native-vector-icons/Ionicons";
 import { useFonts, Knewave_400Regular } from "@expo-google-fonts/knewave";
 import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
 import * as ImagePicker from "expo-image-picker";
-//import AppLoading from 'expo-app-loading';
-import * as SplashScreen from "expo-splash-screen";
+//import AppLoading from "expo-app-loading";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { theme, globalStyles, SettingsStyles } from "./GlobalStyles";
-
+import { TokenManager } from "./TokenManager";
+import { webSocketManager } from "./WebSocketManager";
+import * as SplashScreen from "expo-splash-screen";
 SplashScreen.preventAutoHideAsync();
 
 const SettingsScreen = ({ navigation, route }) => {
@@ -32,15 +33,6 @@ const SettingsScreen = ({ navigation, route }) => {
   const [profileImage, setProfileImage] = useState(null);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
-
-  useEffect(() => {
-    const hideSplash = async () => {
-      if (fontsLoaded) {
-        await SplashScreen.hideAsync();
-      }
-    };
-    hideSplash();
-  }, [fontsLoaded]);
 
   // Fetch user data from AsyncStorage on component mount
   useEffect(() => {
@@ -90,15 +82,68 @@ const SettingsScreen = ({ navigation, route }) => {
       }
     }
   };
-
+  // const handleLogout = async () => {
+  //   // Clear user data from AsyncStorage on logout
+  //   await AsyncStorage.removeItem("userData");
+  //   navigation.navigate("Login");
+  // };
+  // Replace your existing handleLogout function with this:
   const handleLogout = async () => {
-    // Clear user data from AsyncStorage on logout
-    await AsyncStorage.removeItem("userData");
-    navigation.navigate("Login");
+    try {
+      console.log("🔓 User initiated logout");
+
+      // Show confirmation (optional)
+      // Alert.alert(
+      //   "Logout",
+      //   "Are you sure you want to logout?",
+      //   [
+      //     { text: "Cancel", style: "cancel" },
+      //     { text: "Logout", onPress: performLogout }
+      //   ]
+      // );
+
+      // Or directly logout:
+      await performLogout();
+    } catch (error) {
+      console.error("❌ Error during logout:", error);
+      navigation.navigate("Login");
+    }
+  };
+  const performLogout = async () => {
+    try {
+      // Disconnect WebSocket
+      if (webSocketManager.isSocketConnected()) {
+        webSocketManager.disconnect();
+        console.log("🔌 WebSocket disconnected");
+      }
+
+      // Clear all authentication data
+      await AsyncStorage.removeItem("userData");
+      await TokenManager.removeToken();
+
+      console.log("✅ User data cleared successfully");
+
+      // Navigate to login screen and reset navigation stack
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "Login" }],
+      });
+    } catch (error) {
+      console.error("❌ Error clearing user data:", error);
+      // Still navigate to login
+      navigation.navigate("Login");
+    }
   };
 
+  // if (!fontsLoaded) {
+  //   return <AppLoading />;
+  // }
   if (!fontsLoaded) {
-    return null;
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+        <Text>Loading...</Text>
+      </View>
+    );
   }
 
   return (

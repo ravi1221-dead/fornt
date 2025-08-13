@@ -22,8 +22,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as SplashScreen from "expo-splash-screen";
-import { webSocketManager } from './WebSocketManager';
-import { TokenManager } from './TokenManager';
+import { webSocketManager } from "./WebSocketManager";
+import { TokenManager } from "./TokenManager";
 
 // Prevent splash screen from auto-hiding
 SplashScreen.preventAutoHideAsync();
@@ -125,7 +125,6 @@ const LoginScreen = ({ navigation }) => {
       SplashScreen.hideAsync();
     }
   }, [fontsLoaded]);
-  
   if (!fontsLoaded) {
     Logger.debug(COMPONENT, "Fonts not loaded yet, returning null");
     return null;
@@ -176,7 +175,12 @@ const LoginScreen = ({ navigation }) => {
           "Content-Type": "application/json",
         },
       });
-      Logger.api("POST", url, { success: response.data.success }, response.status);
+      Logger.api(
+        "POST",
+        url,
+        { success: response.data.success },
+        response.status
+      );
       if (response.data.success) {
         const { id, username, email, userType } = response.data.user;
         const { token } = response.data; //Extract JWT token
@@ -200,40 +204,53 @@ const LoginScreen = ({ navigation }) => {
         await AsyncStorage.setItem("userData", JSON.stringify(userData));
         await TokenManager.setToken(token); // Store token separately for easy access
         Logger.debug(COMPONENT, "User data and token saved successfully");
+        // ADD THE TESTING CODE HERE:
+        console.log("🔍 TESTING: Just stored data, now reading it back...");
+        const testData = await AsyncStorage.getItem("userData");
+        const testToken = await TokenManager.getToken();
+        console.log("🔍 TESTING: Retrieved userData immediately:", testData);
+        console.log("🔍 TESTING: Retrieved token immediately:", testToken);
 
         // 🚀 CONNECT TO WEBSOCKET AFTER SUCCESSFUL LOGIN
         Logger.info(COMPONENT, "Attempting to connect to WebSocket...");
         try {
-          webSocketManager.connect().then(wsConnected => {
-            if (wsConnected) {
-              console.log("✅ WebSocket connection established successfully");
-            } else {
-              console.warn("⚠️ WebSocket connection failed, but continuing with login");
-            }
-          }).catch(wsError => {
-            console.error("❌ WebSocket connection error:", wsError);
-            // Login continues even if WebSocket fails
-          });
+          webSocketManager
+            .connect()
+            .then((wsConnected) => {
+              if (wsConnected) {
+                console.log("✅ WebSocket connection established successfully");
+              } else {
+                console.warn(
+                  "⚠️ WebSocket connection failed, but continuing with login"
+                );
+              }
+            })
+            .catch((wsError) => {
+              console.error("❌ WebSocket connection error:", wsError);
+              // Login continues even if WebSocket fails
+            });
         } catch (wsError) {
           console.error("❌ WebSocket connection error:", wsError);
           // Log the error but don't prevent successful login
         }
-        // Handle the redirectTo path from the backend
-        const redirectPath = response.data.redirectTo;
+        // // Handle the redirectTo path from the backend
+        // const redirectPath = response.data.redirectTo;
 
-        if (redirectPath === "/confidant-chat") {
-          Logger.info(
-            COMPONENT,
-            "Navigating to ConfidantChatBox (confidant user)"
-          );
-          navigation.navigate("ConfidantChatBox");
-        } else {
-          // Default route for opinion seeker
-          Logger.info(COMPONENT, "Navigating to Home (opinion seeker)", {
-            userId: id,
-          });
-          navigation.navigate("Home", { userId: id });
-        }
+        // if (redirectPath === "/confidant-chat") {
+        //   Logger.info(
+        //     COMPONENT,
+        //     "Navigating to ConfidantChatBox (confidant user)"
+        //   );
+        //   navigation.navigate("ConfidantChatBox");
+        // } else {
+        //   // Default route for opinion seeker
+        //   Logger.info(COMPONENT, "Navigating to Home (opinion seeker)", {
+        //     userId: id,
+        //   });
+        //   navigation.navigate("Home", { userId: id });
+        // }
+        const redirectPath = response.data.redirectTo;
+        navigateAfterLogin(redirectPath, id);
       } else {
         Logger.error(
           COMPONENT,
@@ -282,6 +299,24 @@ const LoginScreen = ({ navigation }) => {
         Logger.error(COMPONENT, "Login failed: Unexpected error", error);
         Alert.alert("Error", "An unexpected error occurred. Please try again.");
       }
+    }
+  };
+  // ADD THIS NEW FUNCTION HERE:
+  const navigateAfterLogin = (redirectPath, userId) => {
+    if (redirectPath === "/confidant-chat") {
+      Logger.info(COMPONENT, "Navigating to ConfidantChatBox (confidant user)");
+      // Reset navigation stack to prevent back navigation to login
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "ConfidantChatBox" }],
+      });
+    } else {
+      Logger.info(COMPONENT, "Navigating to Home (opinion seeker)", { userId });
+      // Reset navigation stack to prevent back navigation to login
+      navigation.reset({
+        index: 0,
+        routes: [{ name: "Home", params: { userId } }],
+      });
     }
   };
 

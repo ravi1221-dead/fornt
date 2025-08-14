@@ -1245,13 +1245,13 @@ const HomeStyles = StyleSheet.create({
   },
   speakNow: {
     fontSize: 50,
-    fontFamily: "fredoka-one",
+    fontFamily: "fredoka",
     letterSpacing: 2,
     fontWeight: "bold", // Made bold as requested
     color: "#191a1bff",
     textAlign: "center",
-    marginTop: 200,
-    textShadowColor: "#222526ff",
+    marginTop: 150,
+    textShadowColor: "#373e40ff",
     textShadowOffset: { width: 2, height: 1 },
     textShadowRadius: 3,
   },
@@ -1275,12 +1275,12 @@ const HomeStyles = StyleSheet.create({
     fontFamily: "fredoka",
     textAlign: "center",
     fontWeight: "600",
-    paddingBottom: 300,
+    paddingBottom: 270,
   },
   timerSection: {
     alignItems: "center",
     position: "absolute",
-    bottom: 220,
+    bottom: 190,
     width: "100%",
   },
   timerContainer: {
@@ -1302,8 +1302,8 @@ const HomeStyles = StyleSheet.create({
     fontWeight: "bold",
     color: "#332f55ff",
     textShadowColor: "rgba(239, 228, 228, 0.89)",
-    textShadowOffset: { width: 3, height: 1 },
-    textShadowRadius: 2,
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 1,
   },
   countdownText: {
     fontSize: 18,

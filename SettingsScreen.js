@@ -88,53 +88,66 @@ const SettingsScreen = ({ navigation, route }) => {
   //   navigation.navigate("Login");
   // };
   // Replace your existing handleLogout function with this:
+  // const handleLogout = async () => {
+  //   try {
+  //     console.log("🔓 User initiated logout");
+
+  //     // Show confirmation (optional)
+  //     // Alert.alert(
+  //     //   "Logout",
+  //     //   "Are you sure you want to logout?",
+  //     //   [
+  //     //     { text: "Cancel", style: "cancel" },
+  //     //     { text: "Logout", onPress: performLogout }
+  //     //   ]
+  //     // );
+
+  //     // Or directly logout:
+  //     await performLogout();
+  //   } catch (error) {
+  //     console.error("❌ Error during logout:", error);
+  //     navigation.navigate("Login");
+  //   }
+  // };
+  // const performLogout = async () => {
+  //   try {
+  //     // Disconnect WebSocket
+  //     if (webSocketManager.isSocketConnected()) {
+  //       webSocketManager.disconnect();
+  //       console.log("🔌 WebSocket disconnected");
+  //     }
+
+  //     // Clear all authentication data
+  //     await AsyncStorage.removeItem("userData");
+  //     await TokenManager.removeToken();
+
+  //     console.log("✅ User data cleared successfully");
+
+  //     // Navigate to login screen and reset navigation stack
+  //     navigation.reset({
+  //       index: 0,
+  //       routes: [{ name: "Login" }],
+  //     });
+  //   } catch (error) {
+  //     console.error("❌ Error clearing user data:", error);
+  //     // Still navigate to login
+  //     navigation.navigate("Login");
+  //   }
+  // };
   const handleLogout = async () => {
     try {
-      console.log("🔓 User initiated logout");
+      await TokenManager.clearAllAuthData();
+      // Disconnect WebSocket if connected
+      webSocketManager.disconnect();
 
-      // Show confirmation (optional)
-      // Alert.alert(
-      //   "Logout",
-      //   "Are you sure you want to logout?",
-      //   [
-      //     { text: "Cancel", style: "cancel" },
-      //     { text: "Logout", onPress: performLogout }
-      //   ]
-      // );
-
-      // Or directly logout:
-      await performLogout();
-    } catch (error) {
-      console.error("❌ Error during logout:", error);
-      navigation.navigate("Login");
-    }
-  };
-  const performLogout = async () => {
-    try {
-      // Disconnect WebSocket
-      if (webSocketManager.isSocketConnected()) {
-        webSocketManager.disconnect();
-        console.log("🔌 WebSocket disconnected");
-      }
-
-      // Clear all authentication data
-      await AsyncStorage.removeItem("userData");
-      await TokenManager.removeToken();
-
-      console.log("✅ User data cleared successfully");
-
-      // Navigate to login screen and reset navigation stack
       navigation.reset({
         index: 0,
         routes: [{ name: "Login" }],
       });
     } catch (error) {
-      console.error("❌ Error clearing user data:", error);
-      // Still navigate to login
-      navigation.navigate("Login");
+      console.error("Logout error:", error);
     }
   };
-
   // if (!fontsLoaded) {
   //   return <AppLoading />;
   // }

@@ -22,146 +22,116 @@ import VideoRecording from "./VideoRecording";
 const Stack = createStackNavigator();
 
 const App = () => {
-  // ADD THESE MISSING STATE VARIABLES
-  const [isAuthChecked, setIsAuthChecked] = useState(false);
-  const [isUserLoggedIn, setIsUserLoggedIn] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [userType, setUserType] = useState(null);
   const [userId, setUserId] = useState(null);
-  // Check authentication status when app loads
-  const checkAuthStatus = useCallback(async () => {
+
+  useEffect(() => {
+    checkAuthStatus();
+  }, []);
+
+  const checkAuthStatus = async () => {
     try {
       console.log("🔍 Checking authentication status...");
 
-      // Check if user data and token exist
-      const userData = await AsyncStorage.getItem("userData");
+      // Check if token exists
       const token = await TokenManager.getToken();
+      console.log("🔍 Token exists:", token ? "YES" : "NO");
 
-      console.log(
-        "🔍 Auth Check - userData exists:",
-        !!userData,
-        "token exists:",
-        !!token
-      );
+      if (token) {
+        // Get user data
+        const userDataString = await AsyncStorage.getItem("userData");
+        console.log("🔍 User data exists:", userDataString ? "YES" : "NO");
 
-      if (userData && token) {
-        try {
-          const parsedUserData = JSON.parse(userData);
-          console.log("✅ Found valid session:", {
-            userId: parsedUserData.id,
-            username: parsedUserData.username,
-            userType: parsedUserData.userType,
-          });
+        if (userDataString) {
+          try {
+            const userData = JSON.parse(userDataString);
+            console.log("🔍 User data parsed successfully:", {
+              id: userData.id,
+              userType: userData.userType,
+              email: userData.email,
+            });
 
-          // Set user as logged in
-          setIsUserLoggedIn(true);
-          setUserType(parsedUserData.userType);
-          setUserId(parsedUserData.id);
-
-          // Reconnect WebSocket (don't block app startup)
-          setTimeout(() => {
-            console.log("🔌 Reconnecting WebSocket...");
-            webSocketManager
-              .connect()
-              .then((wsConnected) => {
-                console.log(
-                  wsConnected
-                    ? "✅ WebSocket reconnected"
-                    : "⚠️ WebSocket failed"
-                );
-              })
-              .catch((wsError) => {
-                console.error("❌ WebSocket reconnection error:", wsError);
-              });
-          }, 500);
-        } catch (parseError) {
-          console.error("❌ Error parsing user data:", parseError);
-          // Clear corrupted data
-          await AsyncStorage.removeItem("userData");
-          await TokenManager.removeToken();
-          setIsUserLoggedIn(false);
+            if (userData.id && userData.userType) {
+              setIsAuthenticated(true);
+              setUserType(userData.userType);
+              setUserId(userData.id);
+              console.log("✅ User is authenticated");
+            } else {
+              console.log("⚠️ Invalid user data, clearing storage");
+              await clearAuthData();
+            }
+          } catch (parseError) {
+            console.error("❌ Error parsing user data:", parseError);
+            await clearAuthData();
+          }
+        } else {
+          console.log("⚠️ No user data found, clearing token");
+          await clearAuthData();
         }
       } else {
-        console.log("❌ No valid session found");
-        setIsUserLoggedIn(false);
+        console.log("ℹ️ No token found, user needs to login");
       }
     } catch (error) {
-      console.error("❌ Auth check error:", error);
-      setIsUserLoggedIn(false);
+      console.error("❌ Error checking auth status:", error);
+      await clearAuthData();
     } finally {
-      setIsAuthChecked(true);
+      setIsLoading(false);
+      console.log("🏁 Auth check completed");
     }
-  }, []);
-
-  // Run auth check when app starts
-  useEffect(() => {
-    checkAuthStatus();
-  }, [checkAuthStatus]);
-
-  // Handle app state changes (when app comes to foreground)
-  useEffect(() => {
-    const handleAppStateChange = (nextAppState) => {
-      if (nextAppState === "active" && isAuthChecked) {
-        console.log("🔄 App became active, rechecking auth...");
-        checkAuthStatus();
-      }
-    };
-
-    const subscription = AppState.addEventListener(
-      "change",
-      handleAppStateChange
-    );
-    return () => subscription?.remove();
-  }, [isAuthChecked, checkAuthStatus]);
-
-  // Show loading until auth check is complete
-  if (!isAuthChecked) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "#F8F8F8",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <Text>Loading...</Text>
-      </View>
-    );
-  }
-
-  // Determine initial route
-  const getInitialRoute = () => {
-    console.log(
-      "🎯 Determining route - isLoggedIn:",
-      isUserLoggedIn,
-      "userType:",
-      userType
-    );
-    if (isUserLoggedIn) {
-      return userType === "confidant" ? "ConfidantChatBox" : "Home";
-    }
-    return "Login";
   };
+
+  const clearAuthData = async () => {
+    try {
+      await TokenManager.removeToken();
+      await AsyncStorage.removeItem("userData");
+      setIsAuthenticated(false);
+      setUserType(null);
+      setUserId(null);
+      console.log("🧹 Auth data cleared");
+    } catch (error) {
+      console.error("❌ Error clearing auth data:", error);
+    }
+  };
+
+  const getInitialRoute = () => {
+    if (!isAuthenticated) {
+      return "Login";
+    }
+
+    // Determine route based on user type
+    if (userType === "confidant") {
+      return "ConfidantChatBox";
+    } else {
+      return "Home";
+    }
+  };
+
+  const initialRoute = getInitialRoute();
+  console.log("🚀 App starting with initial route:", initialRoute);
 
   return (
     <NavigationContainer>
       <Stack.Navigator
-        initialRouteName={getInitialRoute()}
+        initialRouteName={initialRoute}
         screenOptions={{
           headerShown: false,
         }}
       >
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="SignUp" component={SignUpScreen} />
-        <Stack.Screen name="Home" component={HomePage} />
+        <Stack.Screen
+          name="Home"
+          component={HomePage}
+          initialParams={{ userId: userId }}
+        />
         <Stack.Screen name="Settings" component={SettingsScreen} />
         <Stack.Screen name="ChatBox" component={ChatBox} />
         <Stack.Screen name="ChatPage" component={ChatPage} />
         <Stack.Screen name="ConfidantChatBox" component={ConfidantChatBox} />
         <Stack.Screen name="ConfidantChatPage" component={ConfidantChatPage} />
         <Stack.Screen name="ForgotPassword" component={ForgotPassword} />
-        <Stack.Screen name="VideoRecording" component={VideoRecording} />
-        {/* <Stack.Screen name="WebSocketService" component={webSocketService} /> */}
       </Stack.Navigator>
     </NavigationContainer>
   );

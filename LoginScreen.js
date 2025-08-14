@@ -233,6 +233,7 @@ const LoginScreen = ({ navigation }) => {
           console.error("❌ WebSocket connection error:", wsError);
           // Log the error but don't prevent successful login
         }
+
         // Handle the redirectTo path from the backend
         const redirectPath = response.data.redirectTo;
 

@@ -1685,88 +1685,77 @@ const ConfidantChatPage = () => {
             />
           )}
 
-          <View
-            style={[
-              ConfidantChatPageStyles.videoMessageBubble,
-              isUserMessage
-                ? ConfidantChatPageStyles.userBubble
-                : ConfidantChatPageStyles.otherBubble,
-            ]}
-          >
-            <View style={ConfidantChatPageStyles.videoContainer}>
-              <TouchableOpacity
-                style={{ flex: 1 }}
-                onPress={() => {
-                  if (item.uploadStatus === "uploading") {
-                    Alert.alert(
-                      "Processing",
-                      "Video is still being processed. Please wait."
-                    );
-                    return;
-                  }
-                  // Always open fullscreen on tap
-                  openFullscreenVideo(item);
-                }}
-                activeOpacity={0.9}
-              >
-                {/* Static image instead of video thumbnail */}
-                <Image
-                  source={require("./assets/chat_icon.png")} // Update this path to your image
-                  //source={require("./assets/video.png")}
-                  style={[
-                    ConfidantChatPageStyles.videoThumbnail,
-                    item.uploadStatus === "uploading" && { opacity: 0.7 },
-                  ]}
-                  resizeMode="cover"
-                />
-
-                {/* Upload status overlay */}
-                {item.uploadStatus === "uploading" && (
-                  <View style={ConfidantChatPageStyles.uploadingOverlay}>
-                    <ActivityIndicator size="small" color="white" />
-                    <Text style={ConfidantChatPageStyles.uploadingText}>
-                      Processing...
-                    </Text>
-                  </View>
-                )}
-
-                {/* Play button overlay - Always visible when not uploading */}
-                {item.uploadStatus !== "uploading" && (
-                  <View style={ConfidantChatPageStyles.videoOverlay}>
-                    <TouchableOpacity
-                      style={ConfidantChatPageStyles.playButton}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        openFullscreenVideo(item);
-                      }}
-                    >
-                      <Ionicons name="play" size={30} color="white" />
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </TouchableOpacity>
-            </View>
-
-            {/* <View style={ConfidantChatPageStyles.videoInfo}>
-              <Text style={ConfidantChatPageStyles.videoDuration}>
-                {item.uploadStatus === "uploading"
-                  ? "Processing..."
-                  : item.uploadStatus === "failed"
-                  ? "Upload failed"
-                  : item.videoDuration || "0:00"}
-              </Text>
-
-              <Text
+          <View style={ConfidantChatPageStyles.videoMessageWrapper}>
+            {/* Video container with fixed dimensions */}
+            <TouchableOpacity
+              onPress={() => {
+                if (item.uploadStatus === "uploading") {
+                  Alert.alert(
+                    "Processing",
+                    "Video is still being processed. Please wait."
+                  );
+                  return;
+                }
+                // Always open fullscreen on tap
+                openFullscreenVideo(item);
+              }}
+              activeOpacity={0.9}
+              style={ConfidantChatPageStyles.videoContainer}
+            >
+              {/* Static image instead of video thumbnail */}
+              <Image
+                source={require("./assets/chat_icon.png")} // Update this path to your image
                 style={[
-                  ConfidantChatPageStyles.messageTime,
-                  isUserMessage
-                    ? ConfidantChatPageStyles.userText
-                    : ConfidantChatPageStyles.otherText,
+                  ConfidantChatPageStyles.videoThumbnail,
+                  item.uploadStatus === "uploading" && { opacity: 0.7 },
                 ]}
+<<<<<<< HEAD
               >
                 {item.timestamp}
               </Text>
             </View> */}
+=======
+                resizeMode="cover"
+              />
+    
+              {/* Upload status overlay */}
+              {item.uploadStatus === "uploading" && (
+                <View style={ConfidantChatPageStyles.uploadingOverlay}>
+                  <ActivityIndicator size="small" color="white" />
+                  <Text style={ConfidantChatPageStyles.uploadingText}>
+                    Processing...
+                  </Text>
+                </View>
+              )}
+
+              {/* Play button overlay - Always visible when not uploading */}
+              {item.uploadStatus !== "uploading" && (
+                <View style={ConfidantChatPageStyles.videoOverlay}>
+                  <TouchableOpacity
+                    style={ConfidantChatPageStyles.playButton}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      openFullscreenVideo(item);
+                    }}
+                  >
+                    <Ionicons name="play" size={30} color="white" />
+                  </TouchableOpacity>
+                </View>
+              )}
+            </TouchableOpacity>
+
+            {/* Message timestamp outside the video container - similar to audio */}
+            <Text
+              style={[
+                ConfidantChatPageStyles.videoMessageTime,
+                isUserMessage
+                  ? ConfidantChatPageStyles.userMessageTime
+                  : ConfidantChatPageStyles.otherMessageTime,
+              ]}
+            >
+              {item.timestamp}
+            </Text>
+>>>>>>> 4a8fb39 (entire audio and video audjustments)
           </View>
 
           {isUserMessage && (
@@ -1777,16 +1766,18 @@ const ConfidantChatPage = () => {
           )}
         </View>
       );
-    } else if (item.type === "audio") {
+    } if (item.type === "audio") {
       const currentProgress = audioProgress[item.id] || 0;
       const currentTime = audioCurrentTime[item.id] || "0:00";
       const isThisAudioPlaying = currentlyPlayingId === item.id && isPlaying;
+
       // Audio message
       return (
         <View
           style={[
             ConfidantChatPageStyles.messageContainer,
             isUserMessage
+<<<<<<< HEAD
               ? [
                   ConfidantChatPageStyles.userMessageContainer,
                   { maxWidth: "65%" },
@@ -1795,6 +1786,10 @@ const ConfidantChatPage = () => {
                   ConfidantChatPageStyles.otherMessageContainer,
                   { maxWidth: "65%" },
                 ],
+=======
+              ? [ConfidantChatPageStyles.userMessageContainer, { maxWidth: '75%' }]
+              : [ConfidantChatPageStyles.otherMessageContainer, { maxWidth: '75%' }],
+>>>>>>> 4a8fb39 (entire audio and video audjustments)
           ]}
         >
           <Image
@@ -1817,64 +1812,78 @@ const ConfidantChatPage = () => {
                   : ConfidantChatPageStyles.otherBubble,
               ]}
             >
-              <TouchableOpacity
-                style={ConfidantChatPageStyles.audioPlayer}
-                onPress={async () => {
-                  console.log(
-                    "🎵 [AUDIO_PLAY] Audio play button pressed for:",
-                    item.id
-                  );
-
-                  try {
-                    // Get signed URL for S3 files if needed
-                    let playbackUri = item.audioUri;
-                    if (item.audioUri.includes("s3.ap-south-1.amazonaws.com")) {
-                      console.log(
-                        "🔗 [AUDIO_PLAY] Getting signed URL for S3 audio"
-                      );
-                      playbackUri = await getSignedUrl(item.audioUri);
-                      console.log(
-                        "✅ [AUDIO_PLAY] Got signed URL:",
-                        playbackUri
-                      );
+              <View style={ConfidantChatPageStyles.audioPlayer}>
+                {/* Centered Play/Pause Button */}
+                <TouchableOpacity
+                  style={[
+                    ConfidantChatPageStyles.audioPlayButton,
+                    {
+                      backgroundColor: isUserMessage 
+                        ? 'rgba(255, 255, 255, 0.25)' 
+                        : 'rgba(74, 108, 247, 0.25)',
                     }
-
-                    await playAudio(playbackUri, item.id);
-                  } catch (error) {
-                    console.error(
-                      "❌ [AUDIO_PLAY] Error playing audio:",
-                      error
-                    );
-                    Alert.alert(
-                      "Playback Error",
-                      "Could not play this audio file."
-                    );
-                  }
-                }}
-                disabled={!item.audioUri}
-              >
-                <FontAwesome5
-                  name={isThisAudioPlaying ? "pause" : "play"}
-                  size={18}
-                  color={isUserMessage ? "#fff" : "#333"}
-                />
-
-                {/* Progress bar container */}
-                <View style={ConfidantChatPageStyles.audioProgressContainer}>
-                  <View style={ConfidantChatPageStyles.audioProgressBackground}>
-                    <View
-                      style={[
-                        ConfidantChatPageStyles.audioProgressFill,
-                        {
-                          width: `${currentProgress}%`,
-                          backgroundColor: isUserMessage ? "#fff" : "#c2cdd6ff",
-                        },
-                      ]}
-                    />
+                  ]}
+                  onPress={async () => {
+                    console.log("🎵 [AUDIO_PLAY] Audio play button pressed for:", item.id);
+      
+                    try {
+                      // Get signed URL for S3 files if needed
+                      let playbackUri = item.audioUri;
+                      if (item.audioUri.includes("s3.ap-south-1.amazonaws.com")) {
+                        console.log("🔗 [AUDIO_PLAY] Getting signed URL for S3 audio");
+                        playbackUri = await getSignedUrl(item.audioUri);
+                        console.log("✅ [AUDIO_PLAY] Got signed URL:", playbackUri);
+                      }
+        
+                      await playAudio(playbackUri, item.id);
+                    } catch (error) {
+                      console.error("❌ [AUDIO_PLAY] Error playing audio:", error);
+                      Alert.alert("Playback Error", "Could not play this audio file.");
+                    }
+                  }}
+                  disabled={!item.audioUri}
+                >
+                  <FontAwesome5
+                    name={isThisAudioPlaying ? "pause" : "play"}
+                    size={18}
+                    style={{
+                      marginLeft: isThisAudioPlaying ? 0 : 2, // Slight adjustment for play icon centering
+                    }}
+                    color={isUserMessage ? "#fff" : "#4A6CF7"}
+                  />
+                </TouchableOpacity>
+    
+                {/* Progress bar and time container */}
+                <View style={ConfidantChatPageStyles.progressAndTimeContainer}>
+                  {/* Progress bar - extends fully when not playing, adjusts when playing */}
+                  <View style={[
+                    ConfidantChatPageStyles.audioProgressContainer,
+                    {
+                      // When playing, give space for current time display
+                      marginRight: (isThisAudioPlaying || (currentlyPlayingId === item.id && currentTime !== "0:00")) ? 5 : 10
+                    }
+                  ]}>
+                    <View style={[
+                      ConfidantChatPageStyles.audioProgressBackground,
+                      {
+                        backgroundColor: isUserMessage 
+                          ? 'rgba(255, 255, 255, 0.3)' 
+                          : 'rgba(0, 0, 0, 0.2)',
+                      }
+                    ]}>
+                      <View 
+                        style={[
+                          ConfidantChatPageStyles.audioProgressFill,
+                          { 
+                            width: `${currentProgress}%`,
+                            backgroundColor: isUserMessage ? "#fff" : "#4A6CF7",
+                          }
+                        ]} 
+                      />
+                    </View>
                   </View>
-                </View>
-              </TouchableOpacity>
 
+<<<<<<< HEAD
               {/* Timer display with current/total time */}
               <View style={ConfidantChatPageStyles.audioTimerContainer}>
                 {isThisAudioPlaying ||
@@ -1903,8 +1912,44 @@ const ConfidantChatPage = () => {
                     {item.audioDuration || "0:00"}
                   </Text>
                 )}
+=======
+                  {/* Time display - shows current time when playing */}
+                  {(isThisAudioPlaying || (currentlyPlayingId === item.id && currentTime !== "0:00")) && (
+                    <View style={ConfidantChatPageStyles.currentTimeContainer}>
+                      <Text
+                        style={[
+                          ConfidantChatPageStyles.audioCurrentTimeDisplay,
+                          isUserMessage
+                            ? ConfidantChatPageStyles.userText
+                            : ConfidantChatPageStyles.otherText,
+                        ]}
+                        
+                      >
+                        {currentTime} {"/"}
+                      </Text>
+                      
+                    </View>
+                  )}
+                 
+
+                  {/* Total duration - always visible */}
+                  <View style={ConfidantChatPageStyles.audioTimeContainer}>
+                    <Text
+                      style={[
+                        ConfidantChatPageStyles.audioTimeDisplay,
+                        isUserMessage
+                          ? ConfidantChatPageStyles.userText
+                          : ConfidantChatPageStyles.otherText,
+                      ]}
+                    >
+                      {item.audioDuration || "0:00"}
+                    </Text>
+                  </View>
+                </View>
+>>>>>>> 4a8fb39 (entire audio and video audjustments)
               </View>
             </View>
+    
             {/* Message timestamp outside the bubble */}
             <Text
               style={[
@@ -2289,10 +2334,12 @@ const ConfidantChatPageStyles = StyleSheet.create({
     backgroundColor: "#0084FF",
   },
   // userBubble: {
-  //   backgroundColor: "#ffff",
+  //   backgroundColor: "#4A6CF7",
   // },
   otherBubble: {
-    backgroundColor: "#E4E6EB",
+    backgroundColor: "#b9becb45",
+    paddingTop: 5,
+    paddingBottom: 5
   },
   messageText: {
     fontSize: 16,
@@ -2308,12 +2355,20 @@ const ConfidantChatPageStyles = StyleSheet.create({
     fontSize: 12,
     color: "#999",
   },
+<<<<<<< HEAD
 
   // Video message styles - Instagram-like
   videoMessageBubble: {
     backgroundColor: "rgba(64, 76, 212, 0.6)",
+=======
+  videoMessageWrapper: {
+    flex: 1,
+    maxWidth: '100%',
+  },
+  videoMessageBubble: {
+>>>>>>> 4a8fb39 (entire audio and video audjustments)
     borderRadius: 20,
-    padding: 5,
+    padding: 15,
     marginVertical: 4,
     maxWidth: "85%",
     shadowColor: "#000",
@@ -2321,17 +2376,29 @@ const ConfidantChatPageStyles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 10,
     elevation: 3,
+    // Remove backgroundColor to make it transparent
   },
   videoContainer: {
-    position: "relative",
-    borderRadius: 15,
-    overflow: "hidden",
-    backgroundColor: "#000",
+    position: 'relative',
+    width: 200, // Fixed width
+    height: 280, // Fixed height
+    borderRadius: 14,
+    marginVertical: 5,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+    alignSelf: 'flex-end', // Prevent full width expansion
+  },
+  videoMessageTime: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 4,
+    marginLeft: 2, // Small left margin to align with video edge
   },
   videoPlayer: {
     width: 200,
     height: 280, // Portrait aspect ratio like Instagram
     backgroundColor: "#000",
+    paddingBottom: 10
   },
   playPauseButton: {
     width: 10,
@@ -2427,7 +2494,29 @@ const ConfidantChatPageStyles = StyleSheet.create({
   audioPlayer: {
     flexDirection: "row",
     alignItems: "center",
+<<<<<<< HEAD
     marginBottom: 5,
+=======
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
+
+  // New larger play button style
+  audioPlayButton: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+
+  // New container for progress bar and time
+  progressAndTimeContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+>>>>>>> 4a8fb39 (entire audio and video audjustments)
   },
 
   audioWaveform: {
@@ -2447,49 +2536,6 @@ const ConfidantChatPageStyles = StyleSheet.create({
     fontSize: 15,
     marginLeft: 5,
   },
-
-  // // Input container styles
-  // inputContainer: {
-  //   flexDirection: "row",
-  //   alignItems: "center",
-  //   paddingHorizontal: 10,
-  //   paddingVertical: 8,
-  //   backgroundColor: "#fff",
-  //   borderTopWidth: 1,
-  //   borderTopColor: "#e0e0e0",
-  // },
-  // textInput: {
-  //   flex: 1,
-  //   borderWidth: 1,
-  //   borderColor: "#e0e0e0",
-  //   borderRadius: 20,
-  //   paddingHorizontal: 15,
-  //   paddingVertical: 8,
-  //   maxHeight: 100,
-  //   fontSize: 16,
-  //   backgroundColor: "#f8f8f8",
-  // },
-  // sendButton: {
-  //   backgroundColor: "#0084FF",
-  //   width: 40,
-  //   height: 40,
-  //   borderRadius: 20,
-  //   justifyContent: "center",
-  //   alignItems: "center",
-  //   marginLeft: 8,
-  // },
-  // videoButtonSmall: {
-  //   backgroundColor: "#4682B4",
-  //   width: 40,
-  //   height: 40,
-  //   borderRadius: 20,
-  //   justifyContent: "center",
-  //   alignItems: "center",
-  //   marginLeft: 8,
-  // },
-  // disabledButton: {
-  //   opacity: 0.5,
-  // },
 
   // Processing overlay
   processingOverlay: {
@@ -2632,9 +2678,15 @@ const ConfidantChatPageStyles = StyleSheet.create({
     textAlign: "right",
   },
   videoThumbnail: {
+<<<<<<< HEAD
     width: 200,
     height: 280, // Same dimensions as your video player
     backgroundColor: "#4A6CF7",
+=======
+    width: '100%', // Fill container
+    height: '100%', // Fill container
+    backgroundColor: "#000",
+>>>>>>> 4a8fb39 (entire audio and video audjustments)
     borderRadius: 12,
   },
   centeredVideoButtonContainer: {
@@ -2655,6 +2707,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
   },
   audioProgressContainer: {
     flex: 1,
+<<<<<<< HEAD
     marginHorizontal: 12,
     justifyContent: "center",
   },
@@ -2681,6 +2734,39 @@ const ConfidantChatPageStyles = StyleSheet.create({
   audioCurrentTimeDisplay: {
     fontSize: 12,
     fontWeight: "600",
+=======
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  audioProgressBackground: {
+    height: 3,
+    borderRadius: 1.5,
+    overflow: 'hidden',
+  },
+  audioProgressFill: {
+    height: '100%',
+    borderRadius: 1.5,
+    // Color will be set dynamically based on message type
+  },
+  audioTimeContainer: {
+    minWidth: 40,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+  },
+  currentTimeContainer: {
+    minWidth: 35,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 10,
+  },
+  audioTimeDisplay: {
+    fontSize: 14,
+    fontWeight: '500',
+  },  
+  audioCurrentTimeDisplay: {
+    fontSize: 14,
+    fontWeight: '600',
+>>>>>>> 4a8fb39 (entire audio and video audjustments)
   },
 
   audioMessageWrapper: {
@@ -2692,6 +2778,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
     marginTop: 2,
   },
   userMessageTime: {
+<<<<<<< HEAD
     textAlign: "right",
   },
   otherMessageTime: {
@@ -2700,6 +2787,20 @@ const ConfidantChatPageStyles = StyleSheet.create({
     fontSize: 13,
     color: "#333",
     paddingRight: 10,
+=======
+    textAlign: 'center',
+    color: '#333',
+    fontSize: 12,
+    fontWeight: 'bold',
+    marginRight: 2, // Small right margin for user messages
+  },
+  otherMessageTime: {
+    textAlign: 'right',
+    color: '#333',
+    fontSize: 12,
+    fontWeight: 'bold',
+    paddingRight: 10
+>>>>>>> 4a8fb39 (entire audio and video audjustments)
   },
 });
 

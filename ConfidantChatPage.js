@@ -104,6 +104,9 @@ const ConfidantChatPage = () => {
   const [fullscreenVideo, setFullscreenVideo] = useState(null);
   const [isFullscreenVisible, setIsFullscreenVisible] = useState(false);
   const [videoProgress, setVideoProgress] = useState({});
+  const [audioProgress, setAudioProgress] = useState({});
+  const [audioCurrentTime, setAudioCurrentTime] = useState({});
+  const [audioPausedPositions, setAudioPausedPositions] = useState({});
 
   // Refs
   const soundRef = useRef(null);
@@ -993,20 +996,46 @@ const ConfidantChatPage = () => {
     try {
       console.log(`[AUDIO] Starting playback for: ${audioUri}`);
 
+      // If clicking on the same audio that's currently playing, pause it
+      if (currentlyPlayingId === messageId && isPlaying && soundRef.current) {
+        console.log("[AUDIO] Pausing current audio");
+        await soundRef.current.pauseAsync();
+
+        // Get current position and store it
+        const status = await soundRef.current.getStatusAsync();
+        if (status.isLoaded && status.positionMillis) {
+          setAudioPausedPositions((prev) => ({
+            ...prev,
+            [messageId]: status.positionMillis,
+          }));
+        }
+
+        setIsPlaying(false);
+        return;
+      }
+
+      // If clicking on the same audio that's paused, resume it
+      if (currentlyPlayingId === messageId && !isPlaying && soundRef.current) {
+        console.log("[AUDIO] Resuming paused audio");
+        await soundRef.current.playAsync();
+        setIsPlaying(true);
+        return;
+      }
+
       // Stop current audio if playing
       if (soundRef.current) {
         console.log("[AUDIO] Stopping current audio before playing new one");
         await stopAudio();
       }
 
-      // Set audio mode for playback
+      // Set audio mode for playback - do this once in component mount instead
       console.log("[AUDIO] Setting audio mode...");
       await Audio.setAudioModeAsync({
         allowsRecordingIOS: false,
         playsInSilentModeIOS: true,
         staysActiveInBackground: true,
-        interruptionModeIOS: 1,
-        interruptionModeAndroid: 1,
+        interruptionModeIOS: 1, // Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX
+        interruptionModeAndroid: 1, // Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX
         shouldDuckAndroid: true,
         playThroughEarpieceAndroid: false,
       });
@@ -1014,7 +1043,7 @@ const ConfidantChatPage = () => {
       // Determine final playback URI
       let playbackUri = audioUri;
 
-      // If S3 URL, use directly
+      // If S3 URL, use directly as we're skipping signed URL for now
       if (audioUri.includes("s3.ap-south-1.amazonaws.com")) {
         console.log("[AUDIO] Using S3 URL directly");
         playbackUri = audioUri;
@@ -1037,18 +1066,50 @@ const ConfidantChatPage = () => {
       // Set up statusUpdate before loading to catch all events
       soundObject.setOnPlaybackStatusUpdate((status) => {
         if (status.isLoaded) {
+          const currentTimeSeconds = Math.floor(
+            (status.positionMillis || 0) / 1000
+          );
+          const totalDurationSeconds = Math.floor(
+            (status.durationMillis || 1) / 1000
+          );
+          const progressPercentage = Math.min(
+            ((status.positionMillis || 0) / (status.durationMillis || 1)) * 100,
+            100
+          );
+
+          // Update progress and current time
+          setAudioProgress((prev) => ({
+            ...prev,
+            [messageId]: progressPercentage,
+          }));
+
+          setAudioCurrentTime((prev) => ({
+            ...prev,
+            [messageId]: `${Math.floor(currentTimeSeconds / 60)}:${(
+              currentTimeSeconds % 60
+            )
+              .toString()
+              .padStart(2, "0")}`,
+          }));
+
           if (status.didJustFinish) {
             console.log("[AUDIO] Playback finished normally");
             cleanupSound(soundObject);
-          } else if (status.isPlaying) {
-            // Optional: Track playback progress
-            if (status.positionMillis % 5000 < 1000) {
-              console.log(
-                `[AUDIO] Playing: ${Math.round(
-                  status.positionMillis / 1000
-                )}s / ${Math.round(status.durationMillis / 1000)}s`
-              );
-            }
+            // Reset progress when finished
+            setAudioProgress((prev) => ({
+              ...prev,
+              [messageId]: 0,
+            }));
+            setAudioCurrentTime((prev) => ({
+              ...prev,
+              [messageId]: "0:00",
+            }));
+            // Clear paused position
+            setAudioPausedPositions((prev) => ({
+              ...prev,
+              [messageId]: 0,
+            }));
+            cleanupSound(soundObject);
           }
         } else if (status.error) {
           console.error(
@@ -1067,14 +1128,25 @@ const ConfidantChatPage = () => {
       setCurrentlyPlayingId(messageId);
 
       try {
-        // Load with optimized options
+        // Load with optimized options for progress tracking
         const loadOptions = {
-          progressUpdateIntervalMillis: 1000,
-          shouldPlay: true,
+          progressUpdateIntervalMillis: 100, // Update every 100ms for smooth progress
+          shouldPlay: false, // Don't auto-play, we'll control this
         };
 
-        // Load and play in one operation for faster response
+        // Load the audio
         await soundObject.loadAsync({ uri: playbackUri }, loadOptions);
+
+        // Check if there's a paused position for this audio
+        const pausedPosition = audioPausedPositions[messageId] || 0;
+
+        if (pausedPosition > 0) {
+          console.log(`[AUDIO] Resuming from position: ${pausedPosition}ms`);
+          await soundObject.setPositionAsync(pausedPosition);
+        }
+
+        // Start playing
+        await soundObject.playAsync();
 
         console.log("[AUDIO] Audio loaded and playing");
       } catch (playError) {
@@ -1082,8 +1154,6 @@ const ConfidantChatPage = () => {
           "[AUDIO] Error during audio loading or playback:",
           playError
         );
-
-        // Clean up on error
         cleanupSound(soundObject);
         throw playError;
       }
@@ -1132,7 +1202,6 @@ const ConfidantChatPage = () => {
       if (soundRef.current) {
         cleanupSound(soundRef.current);
       } else {
-        // Reset state if no sound reference exists
         setIsPlaying(false);
         setCurrentlyPlayingId(null);
       }
@@ -1143,7 +1212,6 @@ const ConfidantChatPage = () => {
   const cleanupSound = async (sound) => {
     try {
       if (sound) {
-        // Stop and unload the sound
         await sound.stopAsync();
         await sound.unloadAsync();
         console.log("[AUDIO] Sound cleaned up successfully");
@@ -1154,12 +1222,21 @@ const ConfidantChatPage = () => {
       setCurrentlyPlayingId(null);
     } catch (error) {
       console.error("[AUDIO] Error during sound cleanup:", error);
-      // Force reset state even on error
       soundRef.current = null;
       setIsPlaying(false);
       setCurrentlyPlayingId(null);
     }
   };
+
+  // Clear paused positions when leaving the page
+  useEffect(() => {
+    return () => {
+      // Clear all paused positions when component unmounts
+      setAudioPausedPositions({});
+      setAudioProgress({});
+      setAudioCurrentTime({});
+    };
+  }, []);
 
   // Stop audio function with improved error handling
   const stopAudio = async () => {
@@ -1167,6 +1244,18 @@ const ConfidantChatPage = () => {
 
     try {
       console.log("[AUDIO] Stopping audio playback");
+
+      // Get current position before stopping (for pause functionality)
+      if (currentlyPlayingId) {
+        const status = await soundRef.current.getStatusAsync();
+        if (status.isLoaded && status.positionMillis) {
+          setAudioPausedPositions((prev) => ({
+            ...prev,
+            [currentlyPlayingId]: status.positionMillis,
+          }));
+        }
+      }
+
       await cleanupSound(soundRef.current);
       console.log("[AUDIO] Audio stopped and unloaded successfully");
     } catch (error) {
@@ -1251,6 +1340,8 @@ const ConfidantChatPage = () => {
         let s3Key;
         const bucketUrl = `${bucketName}.s3.ap-south-1.amazonaws.com/`;
         const keyStartIndex = videoUri.indexOf(bucketUrl);
+
+        // Cloud front: d141x16dkloeek.cloudfront.net
 
         if (keyStartIndex !== -1) {
           s3Key = videoUri.substring(keyStartIndex + bucketUrl.length);
@@ -1686,75 +1777,153 @@ const ConfidantChatPage = () => {
           )}
         </View>
       );
-    }
-    if (item.type === "audio") {
+    } else if (item.type === "audio") {
+      const currentProgress = audioProgress[item.id] || 0;
+      const currentTime = audioCurrentTime[item.id] || "0:00";
+      const isThisAudioPlaying = currentlyPlayingId === item.id && isPlaying;
       // Audio message
       return (
         <View
           style={[
             ConfidantChatPageStyles.messageContainer,
-            ConfidantChatPageStyles.otherMessageContainer,
+            isUserMessage
+              ? [
+                  ConfidantChatPageStyles.userMessageContainer,
+                  { maxWidth: "65%" },
+                ]
+              : [
+                  ConfidantChatPageStyles.otherMessageContainer,
+                  { maxWidth: "65%" },
+                ],
           ]}
         >
           <Image
             source={item.profilePic || require("./assets/chat_icon.png")}
             style={ConfidantChatPageStyles.chatAvatar}
           />
+          {!isUserMessage && (
+            <Image
+              source={item.profilePic || require("./assets/mic_clean.png")}
+              style={ConfidantChatPageStyles.chatAvatar}
+            />
+          )}
 
-          <View
-            style={[
-              ConfidantChatPageStyles.audioMessageBubble,
-              ConfidantChatPageStyles.otherBubble,
-            ]}
-          >
-            <TouchableOpacity
-              style={ConfidantChatPageStyles.audioPlayer}
-              onPress={async () => {
-                if (currentlyPlayingId === item.id) {
-                  await stopAudio();
-                } else {
-                  const signedUrl = await getSignedUrl(item.audioUri);
-                  playAudio(signedUrl, item.id);
-                }
-              }}
+          <View style={ConfidantChatPageStyles.audioMessageWrapper}>
+            <View
+              style={[
+                ConfidantChatPageStyles.audioMessageBubble,
+                isUserMessage
+                  ? ConfidantChatPageStyles.userBubble
+                  : ConfidantChatPageStyles.otherBubble,
+              ]}
             >
-              <FontAwesome5
-                name={currentlyPlayingId === item.id ? "pause" : "play"}
-                size={18}
-                color="#333"
-              />
-              <View style={ConfidantChatPageStyles.audioWaveform}>
-                {Array.from({ length: 10 }).map((_, i) => (
-                  <View
-                    key={i}
-                    style={[
-                      ConfidantChatPageStyles.waveformBar,
-                      {
-                        height: 5 + Math.random() * 15,
-                        backgroundColor: "#333",
-                      },
-                    ]}
-                  />
-                ))}
-              </View>
-              <Text
-                style={[
-                  ConfidantChatPageStyles.audioDuration,
-                  ConfidantChatPageStyles.otherText,
-                ]}
+              <TouchableOpacity
+                style={ConfidantChatPageStyles.audioPlayer}
+                onPress={async () => {
+                  console.log(
+                    "🎵 [AUDIO_PLAY] Audio play button pressed for:",
+                    item.id
+                  );
+
+                  try {
+                    // Get signed URL for S3 files if needed
+                    let playbackUri = item.audioUri;
+                    if (item.audioUri.includes("s3.ap-south-1.amazonaws.com")) {
+                      console.log(
+                        "🔗 [AUDIO_PLAY] Getting signed URL for S3 audio"
+                      );
+                      playbackUri = await getSignedUrl(item.audioUri);
+                      console.log(
+                        "✅ [AUDIO_PLAY] Got signed URL:",
+                        playbackUri
+                      );
+                    }
+
+                    await playAudio(playbackUri, item.id);
+                  } catch (error) {
+                    console.error(
+                      "❌ [AUDIO_PLAY] Error playing audio:",
+                      error
+                    );
+                    Alert.alert(
+                      "Playback Error",
+                      "Could not play this audio file."
+                    );
+                  }
+                }}
+                disabled={!item.audioUri}
               >
-                {item.audioDuration}
-              </Text>
-            </TouchableOpacity>
+                <FontAwesome5
+                  name={isThisAudioPlaying ? "pause" : "play"}
+                  size={18}
+                  color={isUserMessage ? "#fff" : "#333"}
+                />
+
+                {/* Progress bar container */}
+                <View style={ConfidantChatPageStyles.audioProgressContainer}>
+                  <View style={ConfidantChatPageStyles.audioProgressBackground}>
+                    <View
+                      style={[
+                        ConfidantChatPageStyles.audioProgressFill,
+                        {
+                          width: `${currentProgress}%`,
+                          backgroundColor: isUserMessage ? "#fff" : "#c2cdd6ff",
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              </TouchableOpacity>
+
+              {/* Timer display with current/total time */}
+              <View style={ConfidantChatPageStyles.audioTimerContainer}>
+                {isThisAudioPlaying ||
+                (currentlyPlayingId === item.id && currentTime !== "0:00") ? (
+                  // When playing: show "current/total" format
+                  <Text
+                    style={[
+                      ConfidantChatPageStyles.audioTimeDisplay,
+                      isUserMessage
+                        ? ConfidantChatPageStyles.userText
+                        : ConfidantChatPageStyles.otherText,
+                    ]}
+                  >
+                    {currentTime} / {item.audioDuration || "0:00"}
+                  </Text>
+                ) : (
+                  // When not playing: show only duration
+                  <Text
+                    style={[
+                      ConfidantChatPageStyles.audioTimeDisplay,
+                      isUserMessage
+                        ? ConfidantChatPageStyles.userText
+                        : ConfidantChatPageStyles.otherText,
+                    ]}
+                  >
+                    {item.audioDuration || "0:00"}
+                  </Text>
+                )}
+              </View>
+            </View>
+            {/* Message timestamp outside the bubble */}
             <Text
               style={[
-                ConfidantChatPageStyles.messageTime,
-                ConfidantChatPageStyles.otherText,
+                ConfidantChatPageStyles.audioMessageTime,
+                isUserMessage
+                  ? ConfidantChatPageStyles.userMessageTime
+                  : ConfidantChatPageStyles.otherMessageTime,
               ]}
             >
               {item.timestamp}
             </Text>
           </View>
+
+          {isUserMessage && (
+            <Image
+              source={item.profilePic || require("./assets/mic_clean.png")}
+              style={ConfidantChatPageStyles.chatAvatar}
+            />
+          )}
         </View>
       );
     } else {
@@ -2036,7 +2205,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "bold",
     color: "#333",
-    paddingTop: 10
+    paddingTop: 10,
   },
   headerSubtitle: {
     fontSize: 14,
@@ -2248,6 +2417,9 @@ const ConfidantChatPageStyles = StyleSheet.create({
   audioMessageBubble: {
     borderRadius: 18,
     paddingHorizontal: 12,
+    paddingVertical: 12,
+    maxWidth: "100%",
+    marginBottom: 4,
     backgroundColor: "#4A6CF7",
     paddingVertical: 8,
     maxWidth: "100%",
@@ -2257,6 +2429,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 5,
   },
+
   audioWaveform: {
     flexDirection: "row",
     alignItems: "center",
@@ -2448,7 +2621,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
   },
   progressBarFill: {
     height: "100%",
-    backgroundColor: "#ADD8E6",
+    backgroundColor: "#de7f0aff",
     borderRadius: 2,
   },
   timeDisplay: {
@@ -2479,6 +2652,54 @@ const ConfidantChatPageStyles = StyleSheet.create({
     borderRadius: 35,
     justifyContent: "center",
     alignItems: "center",
+  },
+  audioProgressContainer: {
+    flex: 1,
+    marginHorizontal: 12,
+    justifyContent: "center",
+  },
+  audioProgressBackground: {
+    height: 4,
+    backgroundColor: "#000", // Black background line
+    borderRadius: 2,
+    overflow: "hidden",
+  },
+  audioProgressFill: {
+    height: "100%",
+    borderRadius: 2,
+    // Color will be set dynamically based on message type
+  },
+  audioTimerContainer: {
+    justifyContent: "flex-start",
+    alignItems: "flex-end",
+    marginTop: 6,
+  },
+  audioTimeDisplay: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  audioCurrentTimeDisplay: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+
+  audioMessageWrapper: {
+    flex: 1,
+  },
+  audioMessageTime: {
+    fontSize: 12,
+    color: "#999",
+    marginTop: 2,
+  },
+  userMessageTime: {
+    textAlign: "right",
+  },
+  otherMessageTime: {
+    textAlign: "right",
+    fontWeight: "bold",
+    fontSize: 13,
+    color: "#333",
+    paddingRight: 10,
   },
 });
 

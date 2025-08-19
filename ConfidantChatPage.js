@@ -2042,6 +2042,7 @@ const ConfidantChatPage = () => {
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
               {/* Timer display with current/total time */}
               <View style={ConfidantChatPageStyles.audioTimerContainer}>
                 {isThisAudioPlaying ||
@@ -2075,6 +2076,8 @@ const ConfidantChatPage = () => {
                   {(isThisAudioPlaying || (currentlyPlayingId === item.id && currentTime !== "0:00")) && (
                     <View style={ConfidantChatPageStyles.currentTimeContainer}>
 =======
+=======
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
 >>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
                       try {
@@ -2159,6 +2162,9 @@ const ConfidantChatPage = () => {
 
                       {/* Total duration - always visible */}
 <<<<<<< HEAD
+<<<<<<< HEAD
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
+=======
 >>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
 >>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
@@ -2354,6 +2360,7 @@ const ConfidantChatPage = () => {
       </LinearGradient>
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 
       {/* Message input container */}
       {/* <View style={ConfidantChatPageStyles.inputContainer}>
@@ -2411,6 +2418,11 @@ const ConfidantChatPage = () => {
           zIndex: 100,
         }}
       >
+=======
+    
+      {/* Bottom container for video button */}
+        <View style={ConfidantChatPageStyles.bottomButtonContainer}>
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
     
       {/* Bottom container for video button */}
@@ -2789,7 +2801,11 @@ const ConfidantChatPageStyles = StyleSheet.create({
     alignItems: 'center',
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> 4a8fb39 (entire audio and video audjustments)
+=======
+    minHeight: 20,
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
     minHeight: 20,
 >>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
@@ -3020,6 +3036,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
     flex: 1,
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     marginHorizontal: 12,
     justifyContent: "center",
   },
@@ -3052,6 +3069,13 @@ const ConfidantChatPageStyles = StyleSheet.create({
     height: 20,
   },
   audioProgressBackground: {
+=======
+    justifyContent: 'center',
+    marginRight: 4,
+    height: 20,
+  },
+  audioProgressBackground: {
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
     justifyContent: 'center',
     marginRight: 4,
@@ -3092,8 +3116,13 @@ const ConfidantChatPageStyles = StyleSheet.create({
     fontSize: 14,
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     fontWeight: '600',
 >>>>>>> 4a8fb39 (entire audio and video audjustments)
+=======
+    fontWeight: '500',
+    textAlignVertical: 'center',
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
     fontWeight: '500',
     textAlignVertical: 'center',

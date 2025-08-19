@@ -2420,6 +2420,7 @@ const ChatPage = () => {
                       </View>
                     </View>
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> 4a8fb39 (entire audio and video audjustments)
                   </View>
 
@@ -2458,6 +2459,9 @@ const ChatPage = () => {
                     <View style={ChatPageStyles.currentTimeContainer}>
 =======
 
+=======
+
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
                     {/* Time display container - compact layout */}
                     <View style={ChatPageStyles.timeDisplayContainer}>
                       {/* Current time - only show when playing */}
@@ -2489,6 +2493,9 @@ const ChatPage = () => {
                       )}
 
                       {/* Total duration - always visible */}
+<<<<<<< HEAD
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
+=======
 >>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
                       <Text
                         style={[
@@ -2830,7 +2837,11 @@ const ChatPage = () => {
               </Text>
             </View>
 <<<<<<< HEAD
+<<<<<<< HEAD
 
+=======
+    
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
     
 >>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
@@ -2843,7 +2854,11 @@ const ChatPage = () => {
               onPress={async () => {
                 console.log("🛑 [OVERLAY] Stop recording button pressed");
 <<<<<<< HEAD
+<<<<<<< HEAD
 
+=======
+        
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
         
 >>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
@@ -2857,6 +2872,7 @@ const ChatPage = () => {
                 try {
                   const result = await handleRecordingToggle();
 <<<<<<< HEAD
+<<<<<<< HEAD
 
                   if (result && result.path) {
                     console.log("📤 [OVERLAY] Recording completed, uploading");
@@ -2865,6 +2881,16 @@ const ChatPage = () => {
                     try {
                       const s3Url = await uploadAudioToS3(result.path);
 
+=======
+          
+                  if (result && result.path) {
+                    console.log("📤 [OVERLAY] Recording completed, uploading");
+                    setIsUploadingAudio(true);
+            
+                    try {
+                      const s3Url = await uploadAudioToS3(result.path);
+              
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
           
                   if (result && result.path) {
@@ -2937,7 +2963,11 @@ const ChatPage = () => {
               )}
             </TouchableOpacity>
 <<<<<<< HEAD
+<<<<<<< HEAD
 
+=======
+    
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
     
 >>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
@@ -3144,7 +3174,11 @@ const ChatPageStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> 4a8fb39 (entire audio and video audjustments)
+=======
+    minHeight: 20,
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
     minHeight: 20,
 >>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
@@ -3531,6 +3565,7 @@ const ChatPageStyles = StyleSheet.create({
     borderRadius: 12,
   },
 <<<<<<< HEAD
+<<<<<<< HEAD
   micButtonAnimated: {
     backgroundColor: "#0084FF",
     width: 80,
@@ -3559,6 +3594,8 @@ const ChatPageStyles = StyleSheet.create({
     padding: 0,
     zIndex: 100,
   },
+=======
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
 =======
 >>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
   videoDuration: {
@@ -3646,6 +3683,22 @@ const ChatPageStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     minWidth: 40, // Minimum width for time display
+<<<<<<< HEAD
+=======
+  },
+  timeSeparator: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginHorizontal: 2, // Small space around separator
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+  },
+  audioCurrentTimeDisplay: {
+    fontSize: 13,
+    fontWeight: '500',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+>>>>>>> 5915d03 (scrolling bottom changes and audio/video player styling changes)
   },
   timeSeparator: {
     fontSize: 12,

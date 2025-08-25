@@ -393,31 +393,49 @@ const ConfidantChatPage = () => {
     }
   }, [messages]);
 
+<<<<<<< HEAD
   // Add new video message to chat
   const addNewVideoMessage = async () => {
     try {
       console.log("[NEW_VIDEO] Starting to add new video message");
+=======
+  // Add new video message to chat  
+  const addNewVideoMessage = useCallback(async () => {
+    try {
+      console.log('[NEW_VIDEO] Starting to add new video message');
+>>>>>>> dfb2406 (optimization in video uploading)
 
       const timestamp = new Date().toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
       });
 
+<<<<<<< HEAD
       const messageId =
         route.params?.videoMessageId || `video-msg-${Date.now()}`;
+=======
+      const messageId = route.params?.videoMessageId || `video-msg-${Date.now()}`;
+
+      // Create message with local URI and show it IMMEDIATELY
+>>>>>>> dfb2406 (optimization in video uploading)
       const newMessage = {
         id: messageId,
         sender: "me",
         type: "video",
-        videoUri: initialVideoUri,
+        videoUri: initialVideoUri, // Keep local URI for immediate display
         videoDuration: initialVideoDuration,
         timestamp: timestamp,
         userId: userId,
+<<<<<<< HEAD
         uploadStatus: "uploading", // Add upload status
+=======
+        uploadStatus: 'uploading' // Start with uploading status
+>>>>>>> dfb2406 (optimization in video uploading)
       };
 
       console.log("[NEW_VIDEO] Created message object:", newMessage);
 
+<<<<<<< HEAD
       // FIX 3A: Add message to UI immediately for better UX
       setMessages((prevMessages) => {
         const updatedMessages = [...prevMessages, newMessage];
@@ -425,6 +443,31 @@ const ConfidantChatPage = () => {
           "[NEW_VIDEO] Added message to UI, total messages:",
           updatedMessages.length
         );
+=======
+      // Add message to UI state FIRST for instant display
+      setMessages(prevMessages => {
+        // Check for duplicates
+        const exists = prevMessages.some(msg => msg.id === messageId);
+        if (exists) {
+          console.log('[NEW_VIDEO] Message already exists, updating existing');
+          return prevMessages.map(msg => 
+            msg.id === messageId 
+              ? { ...msg, ...newMessage }
+              : msg
+          );
+        }
+  
+        const updatedMessages = [...prevMessages, newMessage];
+        console.log('[NEW_VIDEO] Message added to UI, total messages:', updatedMessages.length);
+    
+        // Force scroll to bottom immediately
+        setTimeout(() => {
+          if (flatListRef.current && isMountedRef.current) {
+            flatListRef.current.scrollToEnd({ animated: true });
+          }
+        }, 50);
+  
+>>>>>>> dfb2406 (optimization in video uploading)
         return updatedMessages;
       });
 
@@ -440,6 +483,7 @@ const ConfidantChatPage = () => {
         try {
           console.log("[NEW_VIDEO] Starting S3 upload");
           setIsUploadingVideo(true);
+<<<<<<< HEAD
 
           const s3Url = await uploadVideoToS3(initialVideoUri);
           console.log("[NEW_VIDEO] S3 upload completed:", s3Url);
@@ -450,10 +494,51 @@ const ConfidantChatPage = () => {
               prevMessages.map((msg) =>
                 msg.id === messageId
                   ? { ...msg, videoUri: s3Url, uploadStatus: "completed" }
+=======
+    
+          const s3Url = await uploadVideoToS3(initialVideoUri);
+          console.log('[NEW_VIDEO] S3 upload completed:', s3Url);
+
+          // Update the existing message with S3 URL and mark as ready to play
+          if (isMountedRef.current) {
+            setMessages(prevMessages => {
+              const updatedMessages = prevMessages.map(msg => {
+                if (msg.id === messageId) {
+                  console.log('[NEW_VIDEO] Updating message with S3 URL:', s3Url);
+                  return { 
+                    ...msg, 
+                    videoUri: s3Url, 
+                    uploadStatus: 'ready' // Changed from 'completed' to 'ready'
+                  };
+                }
+                return msg;
+              });
+              return updatedMessages;
+            });
+          }
+
+          // Send to backend with S3 URL
+          await createMessageInBackend({
+            ...newMessage,
+            videoUri: s3Url,
+            uploadStatus: 'ready'
+          });
+    
+        } catch (uploadError) {
+          console.error('[NEW_VIDEO] S3 upload failed:', uploadError);
+    
+          // Update message with error status but keep it visible
+          if (isMountedRef.current) {
+            setMessages(prevMessages => 
+              prevMessages.map(msg => 
+                msg.id === messageId 
+                  ? { ...msg, uploadStatus: 'failed' }
+>>>>>>> dfb2406 (optimization in video uploading)
                   : msg
               )
             );
           }
+<<<<<<< HEAD
 
           newMessage.videoUri = s3Url;
           newMessage.uploadStatus = "completed";
@@ -470,6 +555,10 @@ const ConfidantChatPage = () => {
           }
 
           // Show user-friendly error
+=======
+    
+          // Show user-friendly error but don't remove message
+>>>>>>> dfb2406 (optimization in video uploading)
           Alert.alert(
             "Upload Error",
             "Failed to upload video. It will be retried when connection improves.",
@@ -480,6 +569,7 @@ const ConfidantChatPage = () => {
             setIsUploadingVideo(false);
           }
         }
+<<<<<<< HEAD
       }
 
       // FIX 3D: Send to backend with retry mechanism
@@ -493,6 +583,40 @@ const ConfidantChatPage = () => {
     } catch (error) {
       console.error("[NEW_VIDEO] Critical error in addNewVideoMessage:", error);
 
+=======
+      } else {
+        // If it's already an S3 URL, mark as ready immediately
+        setMessages(prevMessages => 
+          prevMessages.map(msg => 
+            msg.id === messageId 
+              ? { ...msg, uploadStatus: 'ready' }
+              : msg
+          )
+        );
+  
+        // Send to backend
+        try {
+          await createMessageInBackend(newMessage);
+        } catch (backendError) {
+          console.error('[NEW_VIDEO] Backend save failed:', backendError);
+        }  
+      }
+
+      // Clear navigation params only after successful processing
+      setTimeout(() => {
+        navigation.setParams({
+          isNewVideo: false,
+          videoUri: null,
+          videoDuration: null,
+          videoMessageId: null,
+          navigationTimestamp: null
+        });
+      }, 500);
+  
+    } catch (error) {
+      console.error('[NEW_VIDEO] Critical error in addNewVideoMessage:', error);
+  
+>>>>>>> dfb2406 (optimization in video uploading)
       if (isMountedRef.current) {
         setIsUploadingVideo(false);
         Alert.alert(
@@ -501,8 +625,20 @@ const ConfidantChatPage = () => {
           [{ text: "OK" }]
         );
       }
+<<<<<<< HEAD
     }
   };
+=======
+
+      // Show error but don't crash
+      Alert.alert(
+        "Error", 
+        "There was an issue processing your video. Please try again.",
+        [{ text: "OK" }]
+      );
+    }
+  }, [initialVideoUri, initialVideoDuration, route.params?.videoMessageId, userId, chatId, navigation]);
+>>>>>>> dfb2406 (optimization in video uploading)
 
   // Process pending messages
   const processMessageQueue = async () => {
@@ -1745,6 +1881,13 @@ const ConfidantChatPage = () => {
                   );
                   return;
                 }
+                if (item.uploadStatus === "failed") {
+                  Alert.alert(
+                    "Upload Failed",
+                    "This video failed to upload. Please try recording again."
+                  );
+                  return;
+                }
                 // Always open fullscreen on tap
                 openFullscreenVideo(item);
               }}
@@ -1756,7 +1899,6 @@ const ConfidantChatPage = () => {
                 source={require("./assets/chat_icon.png")} // Update this path to your image
                 style={[
                   ConfidantChatPageStyles.videoThumbnail,
-                  item.uploadStatus === "uploading" && { opacity: 0.7 },
                 ]}
 <<<<<<< HEAD
               >
@@ -1767,19 +1909,42 @@ const ConfidantChatPage = () => {
                 resizeMode="cover"
               />
     
-              {/* Upload status overlay */}
-              {item.uploadStatus === "uploading" && (
-                <View style={ConfidantChatPageStyles.uploadingOverlay}>
-                  <ActivityIndicator size="small" color="white" />
-                  <Text style={ConfidantChatPageStyles.uploadingText}>
-                    Processing...
-                  </Text>
-                </View>
-              )}
-
-              {/* Play button overlay - Always visible when not uploading */}
-              {item.uploadStatus !== "uploading" && (
-                <View style={ConfidantChatPageStyles.videoOverlay}>
+              {/* Dynamic overlay based on upload status */}
+              <View style={ConfidantChatPageStyles.videoOverlay}>
+                {item.uploadStatus === "uploading" ? (
+                  // Show loading spinner while uploading (IN THE PLAY BUTTON AREA)
+                  <View style={ConfidantChatPageStyles.uploadingPlayButton}>
+                    <ActivityIndicator size="small" color="white" />
+                    <Text style={ConfidantChatPageStyles.uploadingText}>
+                      Uploading...
+                    </Text>
+                  </View>
+                ) : item.uploadStatus === "failed" ? (
+                  // Show retry button for failed uploads
+                  <TouchableOpacity
+                    style={ConfidantChatPageStyles.failedPlayButton}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      Alert.alert(
+                        "Upload Failed",
+                        "Would you like to retry uploading this video?",
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          { 
+                            text: "Retry", 
+                            onPress: () => {
+                              // Implement retry logic here
+                              console.log('Retry upload for:', item.id);
+                            }
+                          }
+                        ]
+                      );
+                    }}
+                  >
+                    <Ionicons name="refresh" size={30} color="white" />
+                  </TouchableOpacity>
+                ) : (
+                  // Show play button when ready
                   <TouchableOpacity
                     style={ConfidantChatPageStyles.playButton}
                     onPress={(e) => {
@@ -1789,8 +1954,8 @@ const ConfidantChatPage = () => {
                   >
                     <Ionicons name="play" size={30} color="white" />
                   </TouchableOpacity>
-                </View>
-              )}
+                )}
+              </View>
             </TouchableOpacity>
 
             {/* Message timestamp outside the video container - similar to audio */}
@@ -2459,19 +2624,32 @@ const ConfidantChatPageStyles = StyleSheet.create({
   },
   videoContainer: {
     position: 'relative',
-    width: 200, // Fixed width
-    height: 280, // Fixed height
+    width: 200,
+    height: 280,
     borderRadius: 14,
     marginVertical: 5,
     overflow: 'hidden',
     backgroundColor: '#000',
-    alignSelf: 'flex-end', // Prevent full width expansion
+    alignSelf: 'flex-end', // This will align to the right for user messages
+    // Add subtle border to make video area more defined
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   videoMessageTime: {
     fontSize: 12,
     color: '#999',
     marginTop: 4,
-    marginLeft: 2, // Small left margin to align with video edge
+    alignSelf: 'flex-end', // This will align the time to match the video
+  },
+  userVideoMessageTime: {
+    textAlign: 'right',
+    alignSelf: 'flex-end',
+    marginRight: 0, // No extra margin since video is already aligned right
+  },
+  otherVideoMessageTime: {
+    textAlign: 'left',
+    alignSelf: 'flex-start',
+    marginLeft: 0, // No extra margin since video should align left for others
   },
   videoPlayer: {
     width: 200,
@@ -2512,11 +2690,11 @@ const ConfidantChatPageStyles = StyleSheet.create({
   },
   uploadingText: {
     color: "white",
-    fontSize: 12,
-    marginTop: 5,
+    fontSize: 11,
+    marginTop: 4,
     fontWeight: "500",
+    textAlign: 'center',
   },
-
   // Fullscreen video modal styles
   fullscreenContainer: {
     flex: 1,
@@ -2645,7 +2823,6 @@ const ConfidantChatPageStyles = StyleSheet.create({
     marginTop: 10,
     color: "#333",
   },
-
   videoOverlay: {
     position: "absolute",
     top: 0,
@@ -2654,7 +2831,8 @@ const ConfidantChatPageStyles = StyleSheet.create({
     bottom: 0,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.3)",
+    backgroundColor: "rgba(0, 0, 0, 0.3)", // Light overlay
+    borderRadius: 12,
   },
   playPauseButton: {
     backgroundColor: "rgba(0,0,0,0.6)",
@@ -2679,13 +2857,13 @@ const ConfidantChatPageStyles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.7)",
   },
   playButton: {
-    backgroundColor: "rgba(116, 22, 224, 0.96)",
+    backgroundColor: "rgba(74, 108, 247, 0.9)", // Your brand blue with opacity
     borderRadius: 35,
     width: 70,
     height: 70,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#000",
+    shadowColor: "#4A6CF7",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
@@ -2763,6 +2941,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
   },
   videoThumbnail: {
 <<<<<<< HEAD
+<<<<<<< HEAD
     width: 200,
     height: 280, // Same dimensions as your video player
     backgroundColor: "#4A6CF7",
@@ -2771,7 +2950,13 @@ const ConfidantChatPageStyles = StyleSheet.create({
     height: '100%', // Fill container
     backgroundColor: "#000",
 >>>>>>> 4a8fb39 (entire audio and video audjustments)
+=======
+    width: '100%',
+    height: '100%',
+    backgroundColor: "#f0f0f0", // Light gray background as fallback
+>>>>>>> dfb2406 (optimization in video uploading)
     borderRadius: 12,
+    // Ensure image covers the area properly
   },
   centeredVideoButtonContainer: {
     justifyContent: "center",
@@ -2923,6 +3108,34 @@ const ConfidantChatPageStyles = StyleSheet.create({
     fontWeight: 'bold',
     paddingRight: 10
 >>>>>>> 4a8fb39 (entire audio and video audjustments)
+  },
+  uploadingPlayButton: {
+    backgroundColor: "rgba(0, 0, 0, 0.8)", // Dark background for loading
+    borderRadius: 35,
+    width: 70,
+    height: 70,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  
+  // Failed state for play button
+  failedPlayButton: {
+    backgroundColor: "rgba(255, 107, 107, 0.9)", // Red background for error
+    borderRadius: 35,
+    width: 70,
+    height: 70,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#FF6B6B",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
   },
 });
 

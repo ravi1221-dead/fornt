@@ -156,34 +156,8 @@ import AppNavigator from "./AppNavigator";
 export default function App() {
   console.log("[App] App component rendering...");
   return (
-<<<<<<< HEAD
     <AuthProvider>
       <AppNavigator />
     </AuthProvider>
-=======
-    <NavigationContainer>
-      <Stack.Navigator
-        initialRouteName={initialRoute}
-        screenOptions={{
-          headerShown: false,
-        }}
-      >
-        <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="SignUp" component={SignUpScreen} />
-        <Stack.Screen
-          name="Home"
-          component={HomePage}
-          initialParams={{ userId: userId }}
-        />
-        <Stack.Screen name="Settings" component={SettingsScreen} />
-        <Stack.Screen name="ChatBox" component={ChatBox} />
-        <Stack.Screen name="ChatPage" component={ChatPage} />
-        <Stack.Screen name="ConfidantChatBox" component={ConfidantChatBox} />
-        <Stack.Screen name="ConfidantChatPage" component={ConfidantChatPage} />
-        <Stack.Screen name="ForgotPassword" component={ForgotPassword} />
-        <Stack.Screen name="VideoRecording" component={VideoRecording} />
-      </Stack.Navigator>
-    </NavigationContainer>
->>>>>>> db6d290 (added video navigation stack in App.js)
   );
 }

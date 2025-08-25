@@ -394,15 +394,21 @@ const ConfidantChatPage = () => {
   }, [messages]);
 
 <<<<<<< HEAD
+<<<<<<< HEAD
   // Add new video message to chat
   const addNewVideoMessage = async () => {
     try {
       console.log("[NEW_VIDEO] Starting to add new video message");
 =======
+=======
+>>>>>>> dfb2406 (optimization in video uploading)
   // Add new video message to chat  
   const addNewVideoMessage = useCallback(async () => {
     try {
       console.log('[NEW_VIDEO] Starting to add new video message');
+<<<<<<< HEAD
+>>>>>>> dfb2406 (optimization in video uploading)
+=======
 >>>>>>> dfb2406 (optimization in video uploading)
 
       const timestamp = new Date().toLocaleTimeString([], {
@@ -417,6 +423,9 @@ const ConfidantChatPage = () => {
       const messageId = route.params?.videoMessageId || `video-msg-${Date.now()}`;
 
       // Create message with local URI and show it IMMEDIATELY
+<<<<<<< HEAD
+>>>>>>> dfb2406 (optimization in video uploading)
+=======
 >>>>>>> dfb2406 (optimization in video uploading)
       const newMessage = {
         id: messageId,
@@ -427,7 +436,11 @@ const ConfidantChatPage = () => {
         timestamp: timestamp,
         userId: userId,
 <<<<<<< HEAD
+<<<<<<< HEAD
         uploadStatus: "uploading", // Add upload status
+=======
+        uploadStatus: 'uploading' // Start with uploading status
+>>>>>>> dfb2406 (optimization in video uploading)
 =======
         uploadStatus: 'uploading' // Start with uploading status
 >>>>>>> dfb2406 (optimization in video uploading)
@@ -435,6 +448,7 @@ const ConfidantChatPage = () => {
 
       console.log("[NEW_VIDEO] Created message object:", newMessage);
 
+<<<<<<< HEAD
 <<<<<<< HEAD
       // FIX 3A: Add message to UI immediately for better UX
       setMessages((prevMessages) => {
@@ -444,6 +458,8 @@ const ConfidantChatPage = () => {
           updatedMessages.length
         );
 =======
+=======
+>>>>>>> dfb2406 (optimization in video uploading)
       // Add message to UI state FIRST for instant display
       setMessages(prevMessages => {
         // Check for duplicates
@@ -467,6 +483,9 @@ const ConfidantChatPage = () => {
           }
         }, 50);
   
+<<<<<<< HEAD
+>>>>>>> dfb2406 (optimization in video uploading)
+=======
 >>>>>>> dfb2406 (optimization in video uploading)
         return updatedMessages;
       });
@@ -484,6 +503,7 @@ const ConfidantChatPage = () => {
           console.log("[NEW_VIDEO] Starting S3 upload");
           setIsUploadingVideo(true);
 <<<<<<< HEAD
+<<<<<<< HEAD
 
           const s3Url = await uploadVideoToS3(initialVideoUri);
           console.log("[NEW_VIDEO] S3 upload completed:", s3Url);
@@ -495,6 +515,8 @@ const ConfidantChatPage = () => {
                 msg.id === messageId
                   ? { ...msg, videoUri: s3Url, uploadStatus: "completed" }
 =======
+=======
+>>>>>>> dfb2406 (optimization in video uploading)
     
           const s3Url = await uploadVideoToS3(initialVideoUri);
           console.log('[NEW_VIDEO] S3 upload completed:', s3Url);
@@ -539,6 +561,7 @@ const ConfidantChatPage = () => {
             );
           }
 <<<<<<< HEAD
+<<<<<<< HEAD
 
           newMessage.videoUri = s3Url;
           newMessage.uploadStatus = "completed";
@@ -556,6 +579,8 @@ const ConfidantChatPage = () => {
 
           // Show user-friendly error
 =======
+=======
+>>>>>>> dfb2406 (optimization in video uploading)
     
           // Show user-friendly error but don't remove message
 >>>>>>> dfb2406 (optimization in video uploading)
@@ -616,6 +641,9 @@ const ConfidantChatPage = () => {
     } catch (error) {
       console.error('[NEW_VIDEO] Critical error in addNewVideoMessage:', error);
   
+<<<<<<< HEAD
+>>>>>>> dfb2406 (optimization in video uploading)
+=======
 >>>>>>> dfb2406 (optimization in video uploading)
       if (isMountedRef.current) {
         setIsUploadingVideo(false);
@@ -626,9 +654,12 @@ const ConfidantChatPage = () => {
         );
       }
 <<<<<<< HEAD
+<<<<<<< HEAD
     }
   };
 =======
+=======
+>>>>>>> dfb2406 (optimization in video uploading)
 
       // Show error but don't crash
       Alert.alert(
@@ -638,6 +669,9 @@ const ConfidantChatPage = () => {
       );
     }
   }, [initialVideoUri, initialVideoDuration, route.params?.videoMessageId, userId, chatId, navigation]);
+<<<<<<< HEAD
+>>>>>>> dfb2406 (optimization in video uploading)
+=======
 >>>>>>> dfb2406 (optimization in video uploading)
 
   // Process pending messages
@@ -2855,6 +2889,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
     marginTop: 10,
     color: "#333",
   },
+<<<<<<< HEAD
   videoOverlay: {
     position: "absolute",
     top: 0,
@@ -2875,6 +2910,8 @@ const ConfidantChatPageStyles = StyleSheet.create({
     alignItems: "center",
   },
 
+=======
+>>>>>>> dfb2406 (optimization in video uploading)
   videoOverlay: {
     position: "absolute",
     top: 0,
@@ -2883,12 +2920,19 @@ const ConfidantChatPageStyles = StyleSheet.create({
     bottom: 0,
     justifyContent: "center",
     alignItems: "center",
+<<<<<<< HEAD
     backgroundColor: "rgba(0,0,0,0.4)",
   },
   playButton: {
     backgroundColor: "rgba(0,0,0,0.7)",
   },
   playButton: {
+=======
+    backgroundColor: "rgba(0, 0, 0, 0.3)", // Light overlay
+    borderRadius: 12,
+  },
+  playButton: {
+>>>>>>> dfb2406 (optimization in video uploading)
     backgroundColor: "rgba(74, 108, 247, 0.9)", // Your brand blue with opacity
     borderRadius: 35,
     width: 70,
@@ -2974,6 +3018,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
   videoThumbnail: {
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
     width: 200,
     height: 280, // Same dimensions as your video player
     backgroundColor: "#4A6CF7",
@@ -2982,6 +3027,11 @@ const ConfidantChatPageStyles = StyleSheet.create({
     height: '100%', // Fill container
     backgroundColor: "#000",
 >>>>>>> 4a8fb39 (entire audio and video audjustments)
+=======
+    width: '100%',
+    height: '100%',
+    backgroundColor: "#f0f0f0", // Light gray background as fallback
+>>>>>>> dfb2406 (optimization in video uploading)
 =======
     width: '100%',
     height: '100%',
@@ -3166,6 +3216,34 @@ const ConfidantChatPageStyles = StyleSheet.create({
     fontWeight: 'bold',
     paddingRight: 10
 >>>>>>> 4a8fb39 (entire audio and video audjustments)
+  },
+  uploadingPlayButton: {
+    backgroundColor: "rgba(0, 0, 0, 0.8)", // Dark background for loading
+    borderRadius: 35,
+    width: 70,
+    height: 70,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  
+  // Failed state for play button
+  failedPlayButton: {
+    backgroundColor: "rgba(255, 107, 107, 0.9)", // Red background for error
+    borderRadius: 35,
+    width: 70,
+    height: 70,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#FF6B6B",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
   },
   uploadingPlayButton: {
     backgroundColor: "rgba(0, 0, 0, 0.8)", // Dark background for loading

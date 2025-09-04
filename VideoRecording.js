@@ -339,15 +339,9 @@ const VideoRecording = () => {
       timerRef.current = null;
     }
   };
-<<<<<<< HEAD
-  
-  // Process recorded video - FIXED VERSION
-  const processVideo = async (videoUri) => {
-=======
 
   // Enter preview mode after recording
   const enterPreviewMode = async (videoUri, actualDuration = null) => {
->>>>>>> 78d3292 (recreated entire video component)
     try {
       console.log('[PREVIEW] Entering preview mode with:', videoUri);
       
@@ -476,13 +470,6 @@ const VideoRecording = () => {
       MediaLibrary.saveToLibraryAsync(recordedVideoUri).catch(console.error);
 
     } catch (error) {
-<<<<<<< HEAD
-      console.error('Error processing video:', error);
-      setIsProcessing(false);
-      setProcessingMessage('Processing video...');
-      Alert.alert('Error', 'Failed to process video: ' + error.message);
-    }
-=======
       console.error('[SEND] Error sending video:', error);
       Alert.alert('Error', 'Failed to send video: ' + error.message);
     } finally {
@@ -626,7 +613,6 @@ const VideoRecording = () => {
         </Animated.View>
       </View>
     );
->>>>>>> 78d3292 (recreated entire video component)
   };
   
   // Upload video to server with progress monitoring and enhanced error handling

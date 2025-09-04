@@ -18,6 +18,8 @@ import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { theme, globalStyles } from "./GlobalStyles";
 import { webSocketManager } from "./WebSocketManager";
+// import * as SplashScreen from "expo-splash-screen";
+// SplashScreen.preventAutoHideAsync();
 
 export const BASE_URL =
   Platform.OS === "android"
@@ -47,7 +49,61 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
   );
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Logout function
+  // //App readiness state
+  // const [isAppReady, setIsAppReady] = useState(false);
+
+  // Initialize app - similar to HomePage
+  useEffect(() => {
+    const initializeConfidantApp = async () => {
+      try {
+        console.log("[ConfidantChatBox] Starting app initialization");
+
+        // Add small delay to ensure component is ready
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        // Load user data first
+        const userData = await AsyncStorage.getItem("userData");
+        if (userData) {
+          const parsedUserData = JSON.parse(userData);
+          console.log("[ConfidantChatBox] User data loaded:", parsedUserData);
+
+          const userEmail = parsedUserData.email;
+          if (userEmail) {
+            console.log("[ConfidantChatBox] Found user email:", userEmail);
+            setCurrentUserId(userEmail);
+            navigation.setParams({ userId: userEmail });
+          }
+        }
+
+        setUserDataLoaded(true);
+
+        // Mark app as ready and hide splash screen
+        console.log(
+          "[ConfidantChatBox] All initialization complete, hiding splash screen"
+        );
+        setIsAppReady(true);
+
+        //await SplashScreen.hideAsync();
+        console.log("[ConfidantChatBox] Splash screen hidden successfully");
+      } catch (error) {
+        console.error("[ConfidantChatBox] Error during initialization:", error);
+        // Even on error, show the app
+        setUserDataLoaded(true);
+        setIsAppReady(true);
+        // try {
+        //   await SplashScreen.hideAsync();
+        // } catch (splashError) {
+        //   console.error(
+        //     "[ConfidantChatBox] Error hiding splash screen:",
+        //     splashError
+        //   );
+        // }
+      }
+    };
+
+    initializeConfidantApp();
+  }, []);
+  //Logout function
   const handleLogout = async () => {
     Alert.alert(
       "Logout",
@@ -102,42 +158,42 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
   // Store all processed URIs to prevent reprocessing on navigation
   const processedAudioUris = useRef(new Set());
 
-  // Load user data from AsyncStorage
-  useEffect(() => {
-    const loadUserData = async () => {
-      try {
-        console.log("Loading user data, current userId:", currentUserId);
-        console.log("Route params:", route.params);
+  // // Load user data from AsyncStorage
+  // useEffect(() => {
+  //   const loadUserData = async () => {
+  //     try {
+  //       console.log("Loading user data, current userId:", currentUserId);
+  //       console.log("Route params:", route.params);
 
-        const userData = await AsyncStorage.getItem("userData");
-        if (userData) {
-          const parsedUserData = JSON.parse(userData);
-          console.log("Loaded user data:", parsedUserData);
+  //       const userData = await AsyncStorage.getItem("userData");
+  //       if (userData) {
+  //         const parsedUserData = JSON.parse(userData);
+  //         console.log("Loaded user data:", parsedUserData);
 
-          // Use the email as the userId if available
-          const userEmail = parsedUserData.email;
-          if (userEmail) {
-            console.log("Found user email from AsyncStorage:", userEmail);
-            setCurrentUserId(userEmail);
-            // Also update route params to maintain consistency
-            navigation.setParams({ userId: userEmail });
-          }
-        }
+  //         // Use the email as the userId if available
+  //         const userEmail = parsedUserData.email;
+  //         if (userEmail) {
+  //           console.log("Found user email from AsyncStorage:", userEmail);
+  //           setCurrentUserId(userEmail);
+  //           // Also update route params to maintain consistency
+  //           navigation.setParams({ userId: userEmail });
+  //         }
+  //       }
 
-        // Check if this is the confidant user based on email
-        if (currentUserId === "user4@gmail.com") {
-          console.log("This is the confidant user");
-        }
+  //       // Check if this is the confidant user based on email
+  //       if (currentUserId === "user4@gmail.com") {
+  //         console.log("This is the confidant user");
+  //       }
 
-        setUserDataLoaded(true);
-      } catch (error) {
-        console.error("Error loading user data:", error);
-        setUserDataLoaded(true);
-      }
-    };
+  //       setUserDataLoaded(true);
+  //     } catch (error) {
+  //       console.error("Error loading user data:", error);
+  //       setUserDataLoaded(true);
+  //     }
+  //   };
 
-    loadUserData();
-  }, []);
+  //   loadUserData();
+  // }, []);
 
   // Check for userType updates from route params
   useEffect(() => {
@@ -795,22 +851,31 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
       message.message?.toLowerCase().includes(searchQuery.toLowerCase());
     return belongsToUser && matchesSearch;
   });
+  // // Return null while app is not ready - keep splash screen showing
+  // if (!isAppReady) {
+  //   return null;
+  // }
+  // Return null while loading (no splash screen handling needed)
+  // if (!userDataLoaded) {
+  //   return null;
+  // }
 
-  if (isLoading) {
-    return (
-      <View
-        style={[
-          ConfidantChatBoxStyles.wrapper,
-          ConfidantChatBoxStyles.loadingContainer,
-        ]}
-      >
-        <ActivityIndicator size="large" color="#ADD8E6" />
-        <Text style={ConfidantChatBoxStyles.loadingText}>
-          Loading your opinion requests...
-        </Text>
-      </View>
-    );
-  }
+  // if (isLoading) {
+  //   return (
+  //     <View
+  //       style={[
+  //         ConfidantChatBoxStyles.wrapper,
+  //         ConfidantChatBoxStyles.loadingContainer,
+  //       ]}
+  //     >
+  //       <ActivityIndicator size="large" color="#ADD8E6" />
+  //       <Text style={ConfidantChatBoxStyles.loadingText}>
+  //         Loading your opinion requests...
+  //       </Text>
+  //     </View>
+  //   );
+  // }
+  // Show loading while data is being loaded
 
   return (
     <View style={ConfidantChatBoxStyles.wrapper}>

@@ -175,6 +175,18 @@ const LoginScreen = ({ navigation }) => {
           "Content-Type": "application/json",
         },
       });
+      // ADD THESE DEBUG LINES:
+      console.log(
+        "🔍 FULL SERVER RESPONSE:",
+        JSON.stringify(response.data, null, 2)
+      );
+      console.log("🔍 RESPONSE STATUS:", response.status);
+      console.log("🔍 RESPONSE HEADERS:", response.headers);
+
+      const { token } = response.data;
+      console.log("🔍 EXTRACTED TOKEN:", token);
+      console.log("🔍 TOKEN TYPE:", typeof token);
+      console.log("🔍 TOKEN LENGTH:", token ? token.length : 0);
       Logger.api(
         "POST",
         url,

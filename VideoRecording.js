@@ -268,11 +268,6 @@ const VideoRecording = () => {
       const messageId = `video-msg-${Date.now()}`;
       const duration = formatDuration(recordingDuration);
   
-<<<<<<< HEAD
-      // DON'T UPLOAD HERE - just pass the local URI
-      console.log('Navigating back to chat with local video URI');
-  
-=======
       console.log('Processing complete, navigating back with:', {
         chatId,
         videoUri,
@@ -282,24 +277,10 @@ const VideoRecording = () => {
       
       const navigationTimestamp = Date.now();
       
->>>>>>> dfb2406 (optimization in video uploading)
       // Reset processing state BEFORE navigation
       setIsProcessing(false);
       setProcessingMessage('Processing video...');
   
-<<<<<<< HEAD
-      // Navigate back to chat with the LOCAL video URI
-      navigation.navigate('ConfidantChatPage', {
-        chatId: chatId,
-        videoUri: videoUri, // Pass LOCAL URI, not uploaded URL
-        videoDuration: duration,
-        videoMessageId: messageId,
-        userId: userId,
-        chatName: chatName,
-        confidantNumber: confidantNumber,
-        isNewVideo: true
-      });
-=======
       setTimeout(() => {
         // Navigate back to chat with the LOCAL video URI
         navigation.navigate('ConfidantChatPage', {
@@ -315,7 +296,6 @@ const VideoRecording = () => {
           forceRefresh: true
         });
       }, 200);
->>>>>>> dfb2406 (optimization in video uploading)
   
     } catch (error) {
       console.error('Error processing video:', error);

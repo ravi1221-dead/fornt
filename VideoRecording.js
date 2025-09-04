@@ -13,12 +13,14 @@ import {
 } from 'react-native';
 import { Camera } from 'expo-camera';
 import { Audio } from 'expo-av';
+import { Video } from 'expo-av';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons, MaterialIcons, FontAwesome5 } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Constants from 'expo-constants';
 import * as MediaLibrary from 'expo-media-library';
 import * as FileSystem from 'expo-file-system';
+import Svg, { Circle } from 'react-native-svg';
 
 const DEV_API_URL = Platform.OS === 'android'
   ? Constants.isDevice
@@ -30,7 +32,6 @@ const DEV_API_URL = Platform.OS === 'android'
 
 const PROD_API_URL = 'https://sayit-here.com/api';
 const API_BASE_URL = process.env.REACT_APP_API_URL || (__DEV__ ? DEV_API_URL : PROD_API_URL);
-const uploadVideoUrl = `${API_BASE_URL}/upload-video`;
 
 // Maximum recording duration in seconds
 const MAX_RECORDING_DURATION = 60;
@@ -50,15 +51,29 @@ const VideoRecording = () => {
   const [cameraType, setCameraType] = useState('back'); 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
-  const [isProcessing, setIsProcessing] = useState(false);
   const [flashMode, setFlashMode] = useState('off');
-  const [processingMessage, setProcessingMessage] = useState('Processing video...');
   const [isNearLimit, setIsNearLimit] = useState(false);
+  
+  // Preview state
+  const [recordedVideoUri, setRecordedVideoUri] = useState(null);
+  const [isInPreviewMode, setIsInPreviewMode] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  
+  // Enhanced video playback controls
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [videoPosition, setVideoPosition] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [actualRecordedDuration, setActualRecordedDuration] = useState(0);
   
   // Refs
   const cameraRef = useRef(null);
+  const videoRef = useRef(null);
   const timerRef = useRef(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const progressAnim = useRef(new Animated.Value(0)).current;
+  const recordingStartTime = useRef(null);
+  const recordingPromiseRef = useRef(null);
+  const hasReachedLimit = useRef(false);
   
   // Request camera and audio permissions
   useEffect(() => {
@@ -88,6 +103,16 @@ const VideoRecording = () => {
       }
     };
   }, []);
+
+  // Animate progress based on recording duration
+  useEffect(() => {
+    const progressValue = recordingDuration / MAX_RECORDING_DURATION;
+    Animated.timing(progressAnim, {
+      toValue: progressValue,
+      duration: 100,
+      useNativeDriver: false,
+    }).start();
+  }, [recordingDuration]);
 
   // Pulse animation for warning state
   useEffect(() => {
@@ -124,9 +149,23 @@ const VideoRecording = () => {
     return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
   };
 
-  // Get progress percentage for linear progress bar
+  // Format milliseconds to MM:SS
+  const formatMilliseconds = (millis) => {
+    const totalSeconds = Math.floor(millis / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const remainingSeconds = totalSeconds % 60;
+    return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
+  };
+
+  // Get progress percentage for circular progress
   const getProgressPercentage = () => {
     return Math.min((recordingDuration / MAX_RECORDING_DURATION) * 100, 100);
+  };
+
+  // Get video progress percentage for playback
+  const getVideoProgressPercentage = () => {
+    if (videoDuration === 0) return 0;
+    return Math.min((videoPosition / videoDuration) * 100, 100);
   };
 
   // Get remaining time
@@ -146,6 +185,27 @@ const VideoRecording = () => {
   const toggleFlashMode = () => {
     setFlashMode(flashMode === 'off' ? 'torch' : 'off');
   };
+
+  // Handle recording completion (either manual stop or auto-stop at limit)
+  const handleRecordingComplete = async (videoData) => {
+    console.log('[RECORDING] Recording completed, processing video...');
+    
+    if (videoData && videoData.uri) {
+      // Calculate actual recording duration
+      const actualDuration = recordingStartTime.current 
+        ? Math.round((Date.now() - recordingStartTime.current) / 1000)
+        : recordingDuration;
+      
+      console.log('[RECORDING] Video recorded at:', videoData.uri);
+      console.log('[RECORDING] Actual recording duration:', actualDuration);
+      
+      await enterPreviewMode(videoData.uri, actualDuration);
+    } else {
+      console.error('[RECORDING] No video data received');
+      Alert.alert('Recording Error', 'Failed to save recording');
+      resetRecordingState();
+    }
+  };
   
   // Start video recording
   const startRecording = async () => {
@@ -155,6 +215,11 @@ const VideoRecording = () => {
       setIsRecording(true);
       setRecordingDuration(0);
       setIsNearLimit(false);
+      hasReachedLimit.current = false;
+      recordingStartTime.current = Date.now();
+      
+      // Reset progress animation
+      progressAnim.setValue(0);
       
       // Configure audio mode
       await Audio.setAudioModeAsync({
@@ -162,12 +227,14 @@ const VideoRecording = () => {
         playsInSilentModeIOS: true,
       });
       
-      console.log('Starting recording...');
+      console.log('[RECORDING] Starting recording...');
       
-      // Start recording - REMOVED maxDuration to control it manually
-      const videoRecordPromise = cameraRef.current.recordAsync({
+      // Start recording with improved settings
+      recordingPromiseRef.current = cameraRef.current.recordAsync({
         mute: false,
         quality: '720p',
+        maxDuration: MAX_RECORDING_DURATION,
+        videoBitrate: 2000000,
       });
       
       // Start precise timer
@@ -175,53 +242,67 @@ const VideoRecording = () => {
         setRecordingDuration(prev => {
           const newDuration = prev + 1;
           
-          console.log(`Recording duration: ${newDuration}s`);
+          console.log(`[RECORDING] Recording duration: ${newDuration}s`);
           
           // Show warning when approaching 60 seconds (at 55 seconds)
           if (newDuration >= 55 && !isNearLimit) {
             setIsNearLimit(true);
-            console.log('Approaching 60 second limit...');
+            console.log('[RECORDING] Approaching 60 second limit...');
           }
           
-          // PRECISELY stop at 60 seconds
-          if (newDuration >= MAX_RECORDING_DURATION) {
-            console.log('Exactly 60 seconds reached - stopping recording NOW');
-            // Stop immediately without waiting
-            stopRecording();
-            return MAX_RECORDING_DURATION; // Cap at exactly 60
+          // Auto-stop at 59 seconds for immediate preview transition
+          if (newDuration >= (MAX_RECORDING_DURATION - 1) && !hasReachedLimit.current) {
+            console.log('[RECORDING] Reached limit - auto-stopping for immediate preview');
+            hasReachedLimit.current = true;
+            
+            // Stop recording immediately and handle the result
+            setTimeout(async () => {
+              try {
+                if (cameraRef.current && recordingPromiseRef.current) {
+                  cameraRef.current.stopRecording();
+                  const videoData = await recordingPromiseRef.current;
+                  await handleRecordingComplete(videoData);
+                }
+              } catch (error) {
+                console.error('[RECORDING] Auto-stop error:', error);
+                resetRecordingState();
+              }
+            }, 0);
+            
+            return MAX_RECORDING_DURATION - 1;
           }
           
           return newDuration;
         });
       }, 1000);
       
-      // Wait for recording to finish (either manually stopped or auto-stopped)
+      // Handle recording completion (for manual stops)
       try {
-        const data = await videoRecordPromise;
-        console.log('Video recorded at:', data.uri);
-        
-        // Only process if we have a valid recording
-        if (data && data.uri) {
-          await processVideo(data.uri);
+        const videoData = await recordingPromiseRef.current;
+        // Only process if it wasn't already handled by auto-stop
+        if (!hasReachedLimit.current) {
+          await handleRecordingComplete(videoData);
         }
-      } catch (recordingError) {
-        console.log('Recording stopped:', recordingError.message);
-        // This is expected when we stop recording manually
+      } catch (error) {
+        if (!hasReachedLimit.current) {
+          console.log('[RECORDING] Recording stopped:', error.message);
+          resetRecordingState();
+        }
       }
       
     } catch (error) {
-      console.error('Error starting recording:', error);
+      console.error('[RECORDING] Error starting recording:', error);
       Alert.alert('Recording Error', 'Failed to start recording');
       resetRecordingState();
     }
   };
   
-  // Stop video recording
+  // Stop video recording (manual stop)
   const stopRecording = async () => {
     if (!cameraRef.current || !isRecording) return;
     
     try {
-      console.log('Stopping recording...');
+      console.log('[RECORDING] Manually stopping recording...');
       
       // Clear timer FIRST to prevent further updates
       if (timerRef.current) {
@@ -229,15 +310,17 @@ const VideoRecording = () => {
         timerRef.current = null;
       }
       
-      // Stop the camera recording
-      cameraRef.current.stopRecording();
-      
       // Reset states
       setIsRecording(false);
       setIsNearLimit(false);
       
+      // Stop recording
+      if (cameraRef.current && recordingPromiseRef.current) {
+        cameraRef.current.stopRecording();
+      }
+      
     } catch (error) {
-      console.error('Error stopping recording:', error);
+      console.error('[RECORDING] Error stopping recording:', error);
       resetRecordingState();
     }
   };
@@ -247,62 +330,303 @@ const VideoRecording = () => {
     setIsRecording(false);
     setIsNearLimit(false);
     setRecordingDuration(0);
+    hasReachedLimit.current = false;
+    recordingStartTime.current = null;
+    recordingPromiseRef.current = null;
+    progressAnim.setValue(0);
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
   };
+<<<<<<< HEAD
   
   // Process recorded video - FIXED VERSION
   const processVideo = async (videoUri) => {
+=======
+
+  // Enter preview mode after recording
+  const enterPreviewMode = async (videoUri, actualDuration = null) => {
+>>>>>>> 78d3292 (recreated entire video component)
     try {
-      setIsProcessing(true);
-      setProcessingMessage('Saving video to library...');
-  
-      // Save to media library first
-      await MediaLibrary.saveToLibraryAsync(videoUri);
-      console.log('Video saved to library');
-  
-      // Prepare video metadata
+      console.log('[PREVIEW] Entering preview mode with:', videoUri);
+      
+      // Clear recording state first
+      resetRecordingState();
+      
+      // Verify file exists
+      const fileInfo = await FileSystem.getInfoAsync(videoUri);
+      if (!fileInfo.exists) {
+        throw new Error('Recorded video file not found');
+      }
+      
+      console.log('[PREVIEW] Video file verified, size:', fileInfo.size);
+      
+      // Set the actual recorded duration if provided
+      if (actualDuration) {
+        setActualRecordedDuration(actualDuration);
+      }
+      
+      // Set preview state - video will NOT auto-play
+      setRecordedVideoUri(videoUri);
+      setIsInPreviewMode(true);
+      setIsVideoPlaying(false);
+      setVideoPosition(0);
+      setVideoDuration(0);
+      
+    } catch (error) {
+      console.error('[PREVIEW] Error entering preview mode:', error);
+      Alert.alert('Error', 'Could not preview recorded video');
+      resetToRecording();
+    }
+  };
+
+  // Toggle video playback
+  const toggleVideoPlayback = async () => {
+    if (!videoRef.current) return;
+    
+    try {
+      if (isVideoPlaying) {
+        await videoRef.current.pauseAsync();
+        setIsVideoPlaying(false);
+      } else {
+        await videoRef.current.playAsync();
+        setIsVideoPlaying(true);
+      }
+    } catch (error) {
+      console.error('Error toggling video playback:', error);
+    }
+  };
+
+  // Handle video status updates
+  const onVideoStatusUpdate = (status) => {
+    if (status.isLoaded) {
+      // Set duration once when video loads
+      if (status.durationMillis && videoDuration === 0) {
+        setVideoDuration(status.durationMillis);
+        console.log('Video duration loaded:', status.durationMillis, 'ms');
+      }
+      
+      // Update position continuously during playback
+      if (status.positionMillis !== undefined) {
+        setVideoPosition(status.positionMillis);
+      }
+      
+      // Update playing state
+      setIsVideoPlaying(status.isPlaying || false);
+      
+      // If video reaches the end, pause and reset to beginning
+      if (status.didJustFinish) {
+        setIsVideoPlaying(false);
+        setVideoPosition(0);
+        if (videoRef.current) {
+          videoRef.current.setPositionAsync(0);
+          videoRef.current.pauseAsync();
+        }
+      }
+    }
+  };
+
+  // Seek to specific position in video
+  const seekToPosition = async (progressPercentage) => {
+    if (!videoRef.current || videoDuration === 0) return;
+    
+    const newPosition = (progressPercentage / 100) * videoDuration;
+    try {
+      await videoRef.current.setPositionAsync(newPosition);
+      setVideoPosition(newPosition);
+    } catch (error) {
+      console.error('Error seeking video position:', error);
+    }
+  };
+
+  // Send video after preview approval
+  const sendVideo = async () => {
+    if (!recordedVideoUri) return;
+    
+    try {
+      setIsSaving(true);
+
+      // Use actual video duration from the loaded video, not the timer
+      const durationToUse = videoDuration > 0 
+        ? Math.round(videoDuration / 1000) 
+        : (actualRecordedDuration || recordingDuration);
+
       const timestamp = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
       const messageId = `video-msg-${Date.now()}`;
-      const duration = formatDuration(recordingDuration);
-  
-      console.log('Processing complete, navigating back with:', {
-        chatId,
-        videoUri,
-        duration,
-        messageId
+      const duration = formatDuration(durationToUse);
+
+      console.log('[SEND] Navigating back with video data, duration:', duration);
+      
+      // Navigate back to chat with video data
+      navigation.navigate('ConfidantChatPage', {
+        chatId: chatId,
+        videoUri: recordedVideoUri,
+        videoDuration: duration,
+        videoMessageId: messageId,
+        userId: userId,
+        chatName: chatName,
+        confidantNumber: confidantNumber,
+        isNewVideo: true,
+        navigationTimestamp: Date.now(),
+        forceRefresh: true
       });
-      
-      const navigationTimestamp = Date.now();
-      
-      // Reset processing state BEFORE navigation
-      setIsProcessing(false);
-      setProcessingMessage('Processing video...');
-  
-      setTimeout(() => {
-        // Navigate back to chat with the LOCAL video URI
-        navigation.navigate('ConfidantChatPage', {
-          chatId: chatId,
-          videoUri: videoUri,
-          videoDuration: duration,
-          videoMessageId: messageId,
-          userId: userId,
-          chatName: chatName,
-          confidantNumber: confidantNumber,
-          isNewVideo: true,
-          navigationTimestamp: navigationTimestamp,
-          forceRefresh: true
-        });
-      }, 200);
-  
+
+      // Save to media library in background (don't await)
+      MediaLibrary.saveToLibraryAsync(recordedVideoUri).catch(console.error);
+
     } catch (error) {
+<<<<<<< HEAD
       console.error('Error processing video:', error);
       setIsProcessing(false);
       setProcessingMessage('Processing video...');
       Alert.alert('Error', 'Failed to process video: ' + error.message);
     }
+=======
+      console.error('[SEND] Error sending video:', error);
+      Alert.alert('Error', 'Failed to send video: ' + error.message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Cancel and go back to recording
+  const cancelPreview = () => {
+    console.log('[PREVIEW] Canceling preview, returning to recording');
+    resetToRecording();
+  };
+
+  // Reset to recording mode
+  const resetToRecording = () => {
+    setRecordedVideoUri(null);
+    setIsInPreviewMode(false);
+    setIsSaving(false);
+    setRecordingDuration(0);
+    setIsNearLimit(false);
+    setIsVideoPlaying(false);
+    setVideoPosition(0);
+    setVideoDuration(0);
+    setActualRecordedDuration(0);
+    hasReachedLimit.current = false;
+    recordingStartTime.current = null;
+    recordingPromiseRef.current = null;
+    progressAnim.setValue(0);
+  };
+
+  // Discard and go back to chat
+  const discardVideo = () => {
+    Alert.alert(
+      "Discard Video",
+      "Are you sure you want to discard this video?",
+      [
+        { text: "Cancel", style: "cancel" },
+        { 
+          text: "Discard", 
+          style: "destructive",
+          onPress: () => navigation.goBack()
+        }
+      ]
+    );
+  };
+
+  // Modern Circular Progress Component using SVG
+  const CircularProgress = ({ progress, isWarning }) => {
+    // Circle properties
+    const size = 90;
+    const strokeWidth = 4;
+    const radius = (size - strokeWidth) / 2;
+    const circumference = radius * 2 * Math.PI;
+    
+    // Calculate stroke offset based on progress
+    const strokeDashoffset = circumference - (progress / 100) * circumference;
+    
+    const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+    
+    // Animate the stroke offset
+    const animatedStrokeOffset = progressAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [circumference, 0],
+    });
+
+    return (
+      <View style={[styles.progressContainer, { width: size, height: size }]}>
+        <Svg width={size} height={size} style={styles.progressSvg}>
+          {/* Background circle */}
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke="rgba(255, 255, 255, 0.2)"
+            strokeWidth={strokeWidth}
+            fill="transparent"
+          />
+          
+          {/* Progress circle */}
+          <AnimatedCircle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke={isWarning ? '#FFD700' : '#FF4444'}
+            strokeWidth={strokeWidth}
+            fill="transparent"
+            strokeDasharray={circumference}
+            strokeDashoffset={animatedStrokeOffset}
+            strokeLinecap="round"
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        </Svg>
+      </View>
+    );
+  };
+
+  // Modern Recording Button Component with Smooth Circular Progress
+  const ModernRecordButton = () => {
+    return (
+      <View style={styles.modernRecordButtonContainer}>
+        {/* Show progress ring only when recording */}
+        {isRecording && (
+          <CircularProgress 
+            progress={getProgressPercentage()} 
+            isWarning={isNearLimit}
+          />
+        )}
+        
+        {/* Background ring when not recording */}
+        {!isRecording && (
+          <View style={styles.staticRingContainer}>
+            <View style={styles.staticRing} />
+          </View>
+        )}
+        
+        {/* Main Button */}
+        <Animated.View
+          style={[
+            styles.modernRecordButtonWrapper,
+            { transform: [{ scale: isNearLimit ? pulseAnim : 1 }] }
+          ]}
+        >
+          <TouchableOpacity
+            style={[
+              styles.modernRecordButton,
+              isRecording && styles.recordingButton,
+              isNearLimit && styles.warningRecordButton
+            ]}
+            onPress={isRecording ? stopRecording : startRecording}
+            activeOpacity={0.8}
+          >
+            {isRecording ? (
+              <View style={[
+                styles.stopButtonSquare,
+                isNearLimit && styles.warningStopButton
+              ]} />
+            ) : (
+              <View style={styles.recordButtonCircle} />
+            )}
+          </TouchableOpacity>
+        </Animated.View>
+      </View>
+    );
+>>>>>>> 78d3292 (recreated entire video component)
   };
   
   // Upload video to server with progress monitoring and enhanced error handling
@@ -461,7 +785,116 @@ const VideoRecording = () => {
       </View>
     );
   }
+
+  // Preview Mode UI
+  if (isInPreviewMode && recordedVideoUri) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="light-content" />
+        
+        {/* Preview Video Player - Full Screen */}
+        <Video
+          ref={videoRef}
+          source={{ uri: recordedVideoUri }}
+          style={styles.previewVideo}
+          resizeMode="cover"
+          shouldPlay={false}
+          isLooping={false}
+          useNativeControls={false}
+          onPlaybackStatusUpdate={onVideoStatusUpdate}
+          onError={(error) => {
+            console.error('[PREVIEW] Video playback error:', error);
+            Alert.alert('Playback Error', 'Could not play recorded video');
+          }}
+        />
+
+        {/* Top Controls - Clean back and send buttons */}
+        <View style={styles.previewTopControls}>
+          <TouchableOpacity 
+            style={styles.previewBackButton}
+            onPress={discardVideo}
+          >
+            <Ionicons name="close" size={28} color="#fff" />
+          </TouchableOpacity>
+          
+          <TouchableOpacity
+            style={[styles.previewSendButton, isSaving && styles.disabledButton]}
+            onPress={sendVideo}
+            disabled={isSaving}
+          >
+            {isSaving ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <>
+                <Ionicons name="send" size={20} color="#fff" />
+                <Text style={styles.previewSendText}>Send</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {/* Bottom Control Bar */}
+        <View style={styles.bottomVideoControls}>
+          <View style={styles.videoControlBar}>
+            {/* Play/Pause Button */}
+            <TouchableOpacity 
+              style={styles.videoPlayPauseButton}
+              onPress={toggleVideoPlayback}
+              activeOpacity={0.7}
+            >
+              <Ionicons 
+                name={isVideoPlaying ? "pause" : "play"} 
+                size={24} 
+                color="#fff" 
+              />
+            </TouchableOpacity>
+
+            {/* Progress Bar and Time */}
+            <View style={styles.videoProgressSection}>
+              {/* Current Time */}
+              <Text style={styles.videoTimeText}>
+                {formatMilliseconds(videoPosition)}
+              </Text>
+              
+              {/* Progress Bar */}
+              <TouchableOpacity 
+                style={styles.videoProgressTouchArea}
+                onPress={(event) => {
+                  const { locationX } = event.nativeEvent;
+                  const progressBarWidth = 200; // Approximate width
+                  const progressPercentage = (locationX / progressBarWidth) * 100;
+                  seekToPosition(Math.max(0, Math.min(100, progressPercentage)));
+                }}
+                activeOpacity={0.8}
+              >
+                <View style={styles.videoProgressBar}>
+                  <View 
+                    style={[
+                      styles.videoProgressFill,
+                      { width: `${getVideoProgressPercentage()}%` }
+                    ]}
+                  />
+                  <View 
+                    style={[
+                      styles.videoProgressHandle,
+                      { left: `${getVideoProgressPercentage()}%` }
+                    ]}
+                  />
+                </View>
+              </TouchableOpacity>
+              
+              {/* Total Time */}
+              <Text style={styles.videoTimeText}>
+                {formatMilliseconds(videoDuration)}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
   
+  // Recording Mode UI
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" />
@@ -508,7 +941,7 @@ const VideoRecording = () => {
           </View>
         </View>
         
-        {/* Enhanced timer display at the top */}
+        {/* Clean timer display without progress bar */}
         {isRecording && (
           <View style={styles.timerContainer}>
             <Animated.View 
@@ -530,39 +963,11 @@ const VideoRecording = () => {
                 )}
               </View>
             </Animated.View>
-            
-            {/* Linear progress bar below timer */}
-            <View style={styles.progressBarContainer}>
-              <View style={styles.progressBarBackground}>
-                <View 
-                  style={[
-                    styles.progressBarFill,
-                    {
-                      width: `${getProgressPercentage()}%`,
-                      backgroundColor: isNearLimit ? '#ffff00' : '#ff4444'
-                    }
-                  ]}
-                />
-              </View>
-            </View>
           </View>
         )}
         
         <View style={styles.bottomControls}>
-          <TouchableOpacity
-            style={[
-              isRecording ? styles.stopButton : styles.recordButton,
-              isNearLimit && styles.warningButton
-            ]}
-            onPress={isRecording ? stopRecording : startRecording}
-            disabled={isProcessing}
-          >
-            {isRecording ? (
-              <FontAwesome5 name="stop" size={20} color="#fff" />
-            ) : (
-              <View style={styles.recordButtonInner} />
-            )}
-          </TouchableOpacity>
+          <ModernRecordButton />
           
           {/* Duration limit indicator when not recording */}
           {!isRecording && (
@@ -570,13 +975,6 @@ const VideoRecording = () => {
           )}
         </View>
       </Camera>
-      
-      {isProcessing && (
-        <View style={styles.processingOverlay}>
-          <ActivityIndicator size="large" color="#ADD8E6" />
-          <Text style={styles.processingText}>{processingMessage}</Text>
-        </View>
-      )}
     </SafeAreaView>
   );
 };
@@ -589,23 +987,6 @@ const styles = StyleSheet.create({
   camera: {
     flex: 1,
     justifyContent: 'space-between',
-  },
-  processingOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 1000,
-  },
-  processingText: {
-    color: '#fff',
-    fontSize: 18,
-    marginTop: 20,
-    fontWeight: '600',
   },
   topControls: {
     flexDirection: 'row',
@@ -624,10 +1005,9 @@ const styles = StyleSheet.create({
     padding: 5,
     marginLeft: 15,
   },
-  // NEW: Timer container for top positioning
   timerContainer: {
     position: 'absolute',
-    top: 100, // Below top controls
+    top: 100,
     left: 0,
     right: 0,
     alignItems: 'center',
@@ -642,7 +1022,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.8)',
     borderRadius: 25,
     minWidth: 140,
-    marginBottom: 15,
   },
   warningContainer: {
     backgroundColor: 'rgba(255,0,0,0.9)',
@@ -673,23 +1052,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontWeight: '600',
   },
-  // NEW: Linear progress bar styles
-  progressBarContainer: {
-    width: 280,
-    alignItems: 'center',
-  },
-  progressBarBackground: {
-    width: '100%',
-    height: 6,
-    backgroundColor: 'rgba(255,255,255,0.3)',
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 3,
-    transition: 'width 0.3s ease',
-  },
   bottomControls: {
     flexDirection: 'column',
     justifyContent: 'center',
@@ -698,36 +1060,79 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.3)',
     zIndex: 10,
   },
-  recordButton: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(255,0,0,0.8)',
+  
+  // Modern Record Button Styles with SVG Circular Progress
+  modernRecordButtonContainer: {
+    position: 'relative',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 4,
-    borderColor: '#fff',
+    width: 100,
+    height: 100,
   },
-  recordButtonInner: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#ff0000',
-  },
-  stopButton: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#ff0000',
+  progressContainer: {
+    position: 'absolute',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 4,
-    borderColor: '#fff',
   },
-  warningButton: {
-    borderColor: '#ffff00',
-    backgroundColor: '#ff4444',
+  progressSvg: {
+    position: 'absolute',
   },
+  staticRingContainer: {
+    position: 'absolute',
+    width: 90,
+    height: 90,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  staticRing: {
+    width: 86,
+    height: 86,
+    borderRadius: 43,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.4)',
+  },
+  modernRecordButtonWrapper: {
+    position: 'relative',
+    zIndex: 2,
+  },
+  modernRecordButton: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 4.65,
+    elevation: 8,
+  },
+  recordingButton: {
+    backgroundColor: '#f8f8f8',
+  },
+  warningRecordButton: {
+    backgroundColor: '#FFD700',
+  },
+  recordButtonCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#FF4444',
+  },
+  stopButtonSquare: {
+    width: 24,
+    height: 24,
+    backgroundColor: '#FF4444',
+    borderRadius: 4,
+  },
+  warningStopButton: {
+    backgroundColor: '#FF6B00',
+  },
+  
   text: {
     color: '#fff',
     fontSize: 16,
@@ -751,6 +1156,119 @@ const styles = StyleSheet.create({
     marginTop: 12,
     textAlign: 'center',
     fontWeight: '500',
+  },
+
+  // Preview Mode Styles
+  previewVideo: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+  },
+  
+  // Clean top controls with back and send
+  previewTopControls: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 50,
+    paddingHorizontal: 20,
+    paddingBottom: 15,
+    zIndex: 10,
+  },
+  previewBackButton: {
+    padding: 8,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    borderRadius: 20,
+  },
+  previewSendButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  previewSendText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+
+  // Bottom Control Bar
+  bottomVideoControls: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    paddingBottom: 40,
+    paddingHorizontal: 20,
+  },
+  videoControlBar: {
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 25,
+    marginHorizontal: 10,
+  },
+  videoPlayPauseButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
+  videoProgressSection: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  videoTimeText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '500',
+    minWidth: 45,
+    textAlign: 'center',
+  },
+  videoProgressTouchArea: {
+    flex: 1,
+    height: 40,
+    justifyContent: 'center',
+    marginHorizontal: 12,
+  },
+  videoProgressBar: {
+    height: 4,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+    borderRadius: 2,
+    position: 'relative',
+  },
+  videoProgressFill: {
+    height: '100%',
+    backgroundColor: '#fff',
+    borderRadius: 2,
+  },
+  videoProgressHandle: {
+    position: 'absolute',
+    top: -4,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#fff',
+    marginLeft: -6,
   },
 });
 

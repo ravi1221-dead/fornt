@@ -520,14 +520,24 @@ const ConfidantChatPage = () => {
         //userId: userId,
         //}));
         const transformedMessages = backendMessages.map((msg) => {
-          let profilePic = null;
+          // let profilePic = null;
+          let profilePic;
 
-          if (msg.messageType === "audio") {
-            profilePic = require("./assets/mic_clean.png");
-          } else if (msg.messageType === "video") {
+          // if (msg.messageType === "audio") {
+          //   profilePic = require("./assets/mic_clean.png");
+          // } else if (msg.messageType === "video") {
+          //   profilePic = require("./assets/video.png");
+          // } else {
+          //   profilePic = null; // No icon for text or other types
+          // }
+          if (msg.messageType === "video") {
+            //profilePic = require("./assets/mic_clean.png");
             profilePic = require("./assets/video.png");
+          } else if (msg.messageType === "audio") {
+            //profilePic = require("./assets/video.png");
+            profilePic = require("./assets/mic_clean.png");
           } else {
-            profilePic = null; // No icon for text or other types
+            profilePic =require("./assets/chat_icon.png"); ; // No icon for text or other types
           }
 
           return {

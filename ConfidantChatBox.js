@@ -285,6 +285,8 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
       conversationName: data.conversationName,
       senderId: data.senderId,
       currentUserId: currentUserId,
+      globalRecordingNumber: data.globalRecordingNumber,
+      recordingNumber: data.recordingNumber
     });
 
     // Only add chat if current user is NOT the creator (to avoid duplicates)
@@ -293,56 +295,54 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
     if (!isMyChat) {
       setMessages((prevMessages) => {
         // Check if chat already exists
-        const existingChatIndex = prevMessages.findIndex(
-          (chat) => chat.id === data.chatId
-        );
-
+        const existingChatIndex = prevMessages.findIndex(chat => chat.id === data.chatId);
+    
         if (existingChatIndex >= 0) {
           console.log("Chat already exists in confidant list, skipping");
           return prevMessages;
         }
 
-        // Create new chat entry for confidant view
+        // ✅ Use globalRecordingNumber for confidant display
+        const globalNumber = data.globalRecordingNumber || data.recordingNumber;
+        const displayName = `Opinion Seeker ${globalNumber}`
+      
         const newChat = {
           id: data.chatId,
-          name:
-            data.conversationName ||
-            `Opinion Seeker ${data.recordingNumber || "New"}`,
-          message:
-            data.messageType === "audio"
-              ? `Audio (${data.duration || "0:00"})`
-              : "New chat created",
-          time: new Date(data.timestamp || data.createdAt).toLocaleTimeString(
-            [],
-            {
-              hour: "2-digit",
-              minute: "2-digit",
-            }
-          ),
-          profilePic: require("./assets/chat_icon.png"),
+          name: displayName,
+          message: data.messageType === 'audio' ? `Audio (${data.duration || '0:00'})` : 'New chat created',
+          time: new Date(data.timestamp || data.createdAt).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit'
+          }),
+          profilePic: require('./assets/chat_icon.png'),
           unread: 1, // Mark as unread for confidant
           audioUri: data.messageType === "audio" ? data.mediaUrl : null,
           audioDuration: data.messageType === "audio" ? data.duration : "0:00",
           isNew: true, // Mark as new
-          seekerNumber: data.recordingNumber || 0,
+          seekerNumber: globalNumber, // ✅ Use global sequential number
           userId: currentUserId,
           timestamp: new Date(data.timestamp || data.createdAt).getTime(),
         };
-
-        console.log("✅ Adding new chat to confidant list:", newChat.name);
-
+  
+        console.log(`✅ Adding new chat to confidant list: ${displayName} (Global #${globalNumber})`);
+  
         // Add to beginning of list
         const updatedMessages = [newChat, ...prevMessages];
-
+        updatedMessages.sort((a, b) => b.seekerNumber - a.seekerNumber);
+    
         // Save updated messages
         saveMessages(updatedMessages);
 
+        // Update global counter if this number is higher
+        if (globalNumber > globalSeekerCounter) {
+          setGlobalSeekerCounter(globalNumber);
+          saveGlobalSeekerCounter(globalNumber);
+        }
+  
         return updatedMessages;
       });
     } else {
-      console.log(
-        "Chat created by current user, not adding to avoid duplicate"
-      );
+      console.log("Chat created by current user (confidant), not adding to avoid duplicate");
     }
   };
 
@@ -352,6 +352,7 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
       chatId: data.chatId,
       messageType: data.messageType,
       senderId: data.senderId,
+      globalRecordingNumber: data.globalRecordingNumber
     });
 
     setMessages((prevMessages) => {
@@ -406,9 +407,10 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
           timestamp: new Date(data.timestamp).getTime(), // Update timestamp for sorting
         };
 
-        // Move updated chat to top only for actual new messages
-        const chatToMove = updatedMessages.splice(existingChatIndex, 1)[0];
-        return [chatToMove, ...updatedMessages];
+        // Sort by global recording number to maintain proper sequence
+        updatedMessages.sort((a, b) => b.seekerNumber - a.seekerNumber);
+      
+        return updatedMessages;
       } else {
         // New chat - refresh the list
         console.warn("Received message for unknown chat, refreshing chat list");
@@ -511,43 +513,42 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
 
   // Fetch chats from API
   const fetchChatsFromAPI = async () => {
-    if (currentUserId === "default") return;
-
+    if (currentUserId === 'default') return;
+  
     try {
-      const response = await fetch(
-        `${API_URL}/api/chats?userId=${currentUserId}`
-      );
-
+      const response = await fetch(`${API_URL}/api/chats?userId=${currentUserId}`);
+    
       if (response.ok) {
         const data = await response.json();
-
+      
         if (data.success && data.chats && data.chats.length > 0) {
-          console.log(`Fetched ${data.chats.length} chats from API`);
-
+          console.log(`Fetched ${data.chats.length} chats from API for confidant`);
+        
           // Convert API format to our internal format
-          const apiChats = data.chats.map((chat) => ({
+          // For confidants, use globalRecordingNumber instead of recordingNumber
+          const apiChats = data.chats.map(chat => ({
             id: chat.chatId,
-            name: chat.conversationName,
-            message: chat.lastMessagePreview || "No messages yet",
-            time: new Date(chat.updatedAt).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-            profilePic: require("./assets/chat_icon.png"),
+            name: `Opinion Seeker ${chat.globalRecordingNumber || chat.recordingNumber}`,
+            message: chat.lastMessagePreview || 'No messages yet',
+            time: new Date(chat.updatedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+            profilePic: require('./assets/chat_icon.png'),
             unread: chat.unreadCount || 0,
             audioUri: chat.lastMessageMediaUrl,
             audioDuration: chat.lastMessageDuration,
             isNew: false,
-            seekerNumber: chat.confidantNumber,
+            seekerNumber: chat.globalRecordingNumber || chat.recordingNumber, 
             userId: currentUserId,
-            timestamp: new Date(chat.updatedAt).getTime(), // Add timestamp for sorting
+            timestamp: new Date(chat.updatedAt).getTime()
           }));
 
+          // Sort by global recording number to maintain proper sequence
+          apiChats.sort((a, b) => b.seekerNumber - a.seekerNumber);
+        
           // Merge with any local chats that might not be in the API yet
           const mergedChats = mergeChats(messages, apiChats);
           setMessages(mergedChats);
-
-          // Find highest seeker counter
+        
+          // Find highest global seeker counter for confidants
           if (apiChats.length > 0) {
             const highestNumber = Math.max(
               ...apiChats.map((chat) => chat.seekerNumber || 0)
@@ -557,13 +558,13 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
               saveGlobalSeekerCounter(highestNumber);
             }
           }
-
+        
           // Save merged chats
           saveMessages(mergedChats);
         }
       }
     } catch (error) {
-      console.error("Error fetching chats from API:", error);
+      console.error('Error fetching chats from API for confidant:', error);
     }
   };
 
@@ -706,15 +707,11 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
   // Create a new chat with audio message via API
   const createNewChatWithAudio = async (audioUrl, duration) => {
     try {
-      // Increment global counter first
-      const newCounter = await incrementGlobalSeekerCounter();
-
-      // Determine chat name based on user type
-      const chatName = isConfidant
-        ? `Opinion Seeker ${newCounter}`
-        : `Confidant ${newCounter}`;
-      console.log("Will create chat with name:", chatName);
-
+      // For confidants, increment global counter (this should rarely happen as confidants don't usually create chats)
+      const newCounter = await incrementGlobalSeekerCounter();   
+    
+      console.log("Confidant creating chat with global counter:", newCounter);
+    
       // First create a new chat on the server
       const response = await fetch(`${API_URL}/api/create-audio-chat`, {
         method: "POST",
@@ -725,20 +722,20 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
           userId: currentUserId,
           audioUrl,
           audioDuration: duration,
-          seekerNumber: newCounter, // Pass the seeker number to API
-          isCinfidant: isConfidant,
+          recordingNumber: newCounter,  // Pass the global counter
+          isConfidant: true  // Indicate this is a confidant user
         }),
       });
-
+    
       if (response.ok) {
         const data = await response.json();
-        console.log("New chat created:", data);
-
+        console.log('New chat created by confidant:', data);
+      
         if (data.success) {
-          // Use the seeker number from our counter
-          const chatSeekerNumber = data.confidantNumber || newCounter;
-
-          // Create local chat entry
+          // Use the global sequential number for confidant's chat
+          const chatSeekerNumber = data.recordingNumber || newCounter;
+        
+          // Create local chat entry - confidants see "Opinion Seeker X" naming
           const newChat = {
             id: data.chatId,
             name: `Opinion Seeker ${chatSeekerNumber}`,
@@ -752,16 +749,16 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
             audioUri: audioUrl,
             audioDuration: duration,
             isNew: true,
-            seekerNumber: chatSeekerNumber,
+            seekerNumber: chatSeekerNumber, // Global sequential number
             userId: currentUserId,
-            timestamp: new Date().getTime(), // Add timestamp for sorting
+            timestamp: new Date().getTime()
           };
-
+        
           // Add to messages list and save
           const updatedMessages = [newChat, ...messages];
           setMessages(updatedMessages);
           saveMessages(updatedMessages);
-
+        
           // Create initial chat messages
           const initialChatMessages = [
             {
@@ -788,9 +785,9 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
               userId: currentUserId,
             },
           ];
-
+        
           saveInitialChatMessages(data.chatId, initialChatMessages);
-
+        
           // If we should open this chat immediately
           if (route.params?.shouldOpenSeeker) {
             navigation.navigate("ConfidantChatPage", {
@@ -806,7 +803,7 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
         }
       }
     } catch (error) {
-      console.error("Error creating new chat with audio:", error);
+      console.error('Error creating new chat with audio for confidant:', error);
     }
   };
 

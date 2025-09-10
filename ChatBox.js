@@ -89,7 +89,9 @@ const ChatBox = ({ defaultUserId = "default" }) => {
   const [userDataLoaded, setUserDataLoaded] = useState(false);
   const [sound, setSound] = useState();
   const [isPlaying, setIsPlaying] = useState(false);
+  const getUserSpecificCounterKey = (userId) => `user_${userId}_recording_counter`;
 
+  
   // Refs for tracking processed audio URIs
   const processedAudioUris = useRef(new Set());
   const isComponentMounted = useRef(true);
@@ -199,14 +201,56 @@ const ChatBox = ({ defaultUserId = "default" }) => {
     }
   }, [audioUri, isNewRecording, userDataLoaded]);
 
+  // Load user-specific recording counter
+  const loadUserRecordingCounter = async () => {
+    try {
+      const userCounterKey = getUserSpecificCounterKey(currentUserId);
+      const savedCounter = await AsyncStorage.getItem(userCounterKey);
+      if (savedCounter) {
+        setRecordingCounter(parseInt(savedCounter));
+        Logger.info(COMPONENT, `Loaded recording counter for ${currentUserId}: ${savedCounter}`);
+      } else {
+        setRecordingCounter(0);
+        Logger.info(COMPONENT, `No recording counter found for ${currentUserId}, starting at 0`);
+      }
+    } catch (error) {
+      Logger.error(COMPONENT, 'Error loading user recording counter', error);
+      setRecordingCounter(0);
+    }
+  };
+
+  // Save user-specific recording counter
+  const saveUserRecordingCounter = async (newValue) => {
+    try {
+      const userCounterKey = getUserSpecificCounterKey(currentUserId);
+      await AsyncStorage.setItem(userCounterKey, newValue.toString());
+      Logger.info(COMPONENT, `Saved recording counter for ${currentUserId}: ${newValue}`);
+    } catch (error) {
+      Logger.error(COMPONENT, 'Error saving user recording counter', error);
+    }
+  };
+
+  // Increment user-specific recording counter
+  const incrementUserRecordingCounter = async () => {
+    const newValue = recordingCounter + 1;
+    setRecordingCounter(newValue);
+    await saveUserRecordingCounter(newValue);
+    Logger.info(COMPONENT, `Incremented recording counter for ${currentUserId} to: ${newValue}`);
+    return newValue;
+  };
+
   // ✅ INITIALIZE CHAT SYSTEM (Load chats + WebSocket)
   const initializeChatSystem = async () => {
     try {
-      // Load chats first
+      // Load user-specific recording counter instead of global
+      await loadUserRecordingCounter();
+    
+      // Load chats from backend
       await loadChatsFromBackend();
-
-      // Then initialize WebSocket for real-time updates
+    
+      // Initialize WebSocket for real-time updates
       await initializeWebSocket();
+    
     } catch (error) {
       Logger.error(COMPONENT, "Error initializing chat system", error);
     }
@@ -524,19 +568,25 @@ const ChatBox = ({ defaultUserId = "default" }) => {
 
   const updateRecordingCounter = (backendChats) => {
     if (backendChats.length > 0) {
-      const recordingNumbers = backendChats.map(
-        (chat) => chat.recordingNumber || 0
-      );
-      const maxRecordingNumber = Math.max(...recordingNumbers, 0);
-      Logger.info(COMPONENT, `Max recording number: ${maxRecordingNumber}`);
-      setRecordingCounter(maxRecordingNumber);
+      // Only consider chats that belong to the current user (opinion seeker)
+      const userChats = backendChats.filter(chat => chat.userId === currentUserId);
+    
+      if (userChats.length > 0) {
+        const recordingNumbers = userChats.map(chat => chat.recordingNumber || 0);
+        const maxRecordingNumber = Math.max(...recordingNumbers, 0);
+        Logger.info(COMPONENT, `Max user-specific recording number for ${currentUserId}: ${maxRecordingNumber}`);
+        setRecordingCounter(maxRecordingNumber);
+        saveUserRecordingCounter(maxRecordingNumber);
+      } else {
+        Logger.info(COMPONENT, `No user-specific chats found for ${currentUserId}`);
+      }
     }
   };
 
   // ✅ PROCESS NEW AUDIO RECORDING
   const processNewAudio = async () => {
-    Logger.info(COMPONENT, `Processing new audio: ${audioUri}`);
-
+    Logger.info(COMPONENT, `Processing new audio for opinion seeker: ${audioUri}`);
+  
     try {
       // Check if already processed
       if (processedAudioUris.current.has(audioUri)) {
@@ -555,25 +605,26 @@ const ChatBox = ({ defaultUserId = "default" }) => {
 
       // Mark as processed
       processedAudioUris.current.add(audioUri);
-
+  
       // Upload audio to S3
       const s3AudioUrl = await uploadAudioToS3(audioUri);
-
-      // Create new chat
-      const nextRecordingNumber = recordingCounter + 1;
+    
+      // Increment user-specific counter for opinion seeker
+      const nextRecordingNumber = await incrementUserRecordingCounter();
       const newChatId = `user_${currentUserId}_recording-${Date.now()}`;
-
+    
+      Logger.info(COMPONENT, `Creating new chat for opinion seeker with recording number: ${nextRecordingNumber}`);
+    
       const finalChatId = await createNewChatInBackend(
         newChatId,
         s3AudioUrl,
         audioDuration,
         nextRecordingNumber
       );
-
+  
       if (finalChatId) {
         await createInitialAudioMessage(finalChatId, s3AudioUrl);
-        setRecordingCounter(nextRecordingNumber);
-
+      
         // Refresh chat list
         setTimeout(() => {
           loadChatsFromBackend();
@@ -582,6 +633,12 @@ const ChatBox = ({ defaultUserId = "default" }) => {
     } catch (error) {
       Logger.error(COMPONENT, "Error processing new audio", error);
       processedAudioUris.current.delete(audioUri);
+      // Revert counter if chat creation failed
+      if (recordingCounter > 0) {
+        const revertedCounter = recordingCounter - 1;
+        setRecordingCounter(revertedCounter);
+        await saveUserRecordingCounter(revertedCounter);
+      }
     }
   };
 
@@ -638,7 +695,7 @@ const ChatBox = ({ defaultUserId = "default" }) => {
       chatId: chatId,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      participants: [currentUserId, "recording-auto"],
+      participants: [currentUserId, 'user4@gmail.com'], // Always include confidant for opinion seekers
       conversationName: `Recording ${recordingNumber}`,
       conversationType: "audio",
       lastMessagePreview: `Audio (${audioDuration})`,
@@ -650,6 +707,8 @@ const ChatBox = ({ defaultUserId = "default" }) => {
       recordingNumber: recordingNumber,
       isNew: true,
     };
+
+    Logger.info(COMPONENT, `Creating chat for opinion seeker with user-specific recording number: ${recordingNumber}`);
 
     const response = await axios.post(`${API_BASE_URL}/chats`, chatData);
     return response.data?.success ? response.data.chatId || chatId : null;

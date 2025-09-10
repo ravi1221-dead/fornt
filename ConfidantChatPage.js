@@ -114,12 +114,18 @@ const ConfidantChatPage = () => {
   const networkRetryTimerRef = useRef(null);
   const flatListRef = useRef(null);
   const videoRefs = useRef({});
+  const processedVideos = useRef(new Set());
+  const activeSessionsRef = useRef(new Set());
+  const pendingUpdatesRef = useRef({});
 
   // Cleanup when component unmounts
   useEffect(() => {
     return () => {
       console.log("[CLEANUP] Unmounting ConfidantChatPage");
       isMountedRef.current = false;
+
+       // Clear all sessions
+      activeSessionsRef.current.clear();
 
       // Clean up audio
       if (soundRef.current) {
@@ -162,23 +168,59 @@ const ConfidantChatPage = () => {
     };
   }, []);
 
+   //useEffect to handle proper scrolling after messages update
+  useEffect(() => {
+    // Scroll to bottom when messages change and component is mounted
+    if (messages.length > 0 && !isLoading && !isProcessingNewVideo) {
+      setTimeout(() => {
+        scrollToBottom(true);
+      }, 200);
+    }
+  }, [messages.length, isProcessingNewVideo]); 
+  
+   // 2. Updated scroll-to-bottom function
+   const scrollToBottom = (animated = true) => {
+    if (flatListRef.current && messages.length > 0) {
+      try {
+        // Use scrollToIndex to be more precise
+        flatListRef.current.scrollToIndex({
+          index: messages.length - 1,
+          animated: animated,
+          viewPosition: 0.1, // Position the last message slightly above bottom
+        });
+      } catch (error) {
+        // Fallback to scrollToEnd if scrollToIndex fails
+        console.log('Fallback to scrollToEnd');
+        flatListRef.current.scrollToEnd({ animated });
+      }
+    }
+  };
+
   // Handle new video from VideoRecording page
   useEffect(() => {
-    if (isNewVideo && initialVideoUri) {
+    if (isNewVideo && initialVideoUri && navigationTimestamp) {
       console.log("[NEW_VIDEO] Processing new video:", {
         uri: initialVideoUri,
         duration: initialVideoDuration,
+        timestamp: navigationTimestamp,
         messageId: route.params?.videoMessageId,
       });
 
-      // Add a small delay to ensure component is fully mounted
-      const timer = setTimeout(() => {
-        addNewVideoMessage();
-      }, 100);
-
-      return () => clearTimeout(timer);
+      // Check if we've already processed this video to prevent duplicates
+      const videoKey = route.params?.videoMessageId || `${navigationTimestamp}`;
+      if (processedVideos.current.has(videoKey)) {
+        console.log('[NEW_VIDEO] Video already processed, skipping');
+        return;
+      }
+    
+      processedVideos.current.add(videoKey);
+    
+      // Process immediately without delay
+      addNewVideoMessage();
+    
     }
-  }, [isNewVideo, initialVideoUri, route.params?.videoMessageId]);
+  }, [isNewVideo, initialVideoUri, navigationTimestamp, route.params?.videoMessageId, addNewVideoMessage]);
+
   // WebSocket connection and real-time message handling
   useEffect(() => {
     const initializeWebSocket = async () => {
@@ -245,10 +287,8 @@ const ConfidantChatPage = () => {
 
                     // Auto-scroll to bottom for new messages
                     setTimeout(() => {
-                      if (flatListRef.current) {
-                        flatListRef.current.scrollToEnd({ animated: true });
-                      }
-                    }, 100);
+                      scrollToBottom(true);
+                    }, 150);
 
                     return updatedMessages;
                   } else {
@@ -345,112 +385,164 @@ const ConfidantChatPage = () => {
   }, [messages]);
 
   // Add new video message to chat
-  const addNewVideoMessage = async () => {
-    try {
-      console.log("[NEW_VIDEO] Starting to add new video message");
+  // Add new video message to chat  
+  const addNewVideoMessage = useCallback(async () => {
+    if (!initialVideoUri) return;
 
-      const timestamp = new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+    const messageId = route.params?.videoMessageId || `video-msg-${Date.now()}`;
+    const timestamp = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
 
-      const messageId =
-        route.params?.videoMessageId || `video-msg-${Date.now()}`;
-      const newMessage = {
-        id: messageId,
-        sender: "me",
-        type: "video",
-        videoUri: initialVideoUri,
-        videoDuration: initialVideoDuration,
-        timestamp: timestamp,
-        userId: userId,
-        uploadStatus: "uploading", // Add upload status
-      };
+    // IMMEDIATE UI UPDATE - Show video with local URI right away
+    const immediateMessage = {
+      id: messageId,
+      sender: "me",
+      type: "video",
+      videoUri: initialVideoUri, // Use local URI for immediate playback
+      videoDuration: initialVideoDuration,
+      timestamp: timestamp,
+      userId: userId,
+      uploadStatus: 'local', // New status: locally available
+      isLocal: true, // Flag to track local vs cloud
+      profilePic: require("./assets/video.png")
+    };
 
-      console.log("[NEW_VIDEO] Created message object:", newMessage);
+    console.log('[IMMEDIATE] Adding video to UI instantly:', messageId);
 
-      // FIX 3A: Add message to UI immediately for better UX
-      setMessages((prevMessages) => {
-        const updatedMessages = [...prevMessages, newMessage];
-        console.log(
-          "[NEW_VIDEO] Added message to UI, total messages:",
-          updatedMessages.length
+    // Add to UI STATE IMMEDIATELY - MERGE with existing messages
+    setMessages(prevMessages => {
+      const exists = prevMessages.some(msg => msg.id === messageId);
+      if (exists) {
+        return prevMessages.map(msg => 
+          msg.id === messageId ? { ...msg, ...immediateMessage } : msg
         );
-        return updatedMessages;
-      });
+      }
 
-      // FIX 3B: Scroll to bottom after a short delay
+      const updated = [...prevMessages, immediateMessage];
+      console.log(`[IMMEDIATE] New message count: ${updated.length}`);
+
+      // Immediate scroll
       setTimeout(() => {
         if (flatListRef.current && isMountedRef.current) {
           flatListRef.current.scrollToEnd({ animated: true });
         }
-      }, 200);
+      }, 100);
 
-      // FIX 3C: Handle S3 upload in background with proper error handling
-      if (initialVideoUri.startsWith("file://")) {
-        try {
-          console.log("[NEW_VIDEO] Starting S3 upload");
-          setIsUploadingVideo(true);
+      return updated;
+    });
 
-          const s3Url = await uploadVideoToS3(initialVideoUri);
-          console.log("[NEW_VIDEO] S3 upload completed:", s3Url);
+    // STEP 2: Background processing (don't await this)
+    processVideoInBackground(messageId, initialVideoUri);
 
-          // Update the message with S3 URL and upload status
-          if (isMountedRef.current) {
-            setMessages((prevMessages) =>
-              prevMessages.map((msg) =>
-                msg.id === messageId
-                  ? { ...msg, videoUri: s3Url, uploadStatus: "completed" }
-                  : msg
-              )
-            );
-          }
+    // STEP 3: Clear navigation params immediately
+    setTimeout(() => {
+      navigation.setParams({
+        isNewVideo: false,
+        videoUri: null,
+        videoDuration: null,
+        videoMessageId: null,
+        navigationTimestamp: null
+      });
+    }, 100);
 
-          newMessage.videoUri = s3Url;
-          newMessage.uploadStatus = "completed";
-        } catch (uploadError) {
-          console.error("[NEW_VIDEO] S3 upload failed:", uploadError);
+  }, [initialVideoUri, initialVideoDuration, route.params?.videoMessageId, userId]);
 
-          // Update message with error status
-          if (isMountedRef.current) {
-            setMessages((prevMessages) =>
-              prevMessages.map((msg) =>
-                msg.id === messageId ? { ...msg, uploadStatus: "failed" } : msg
-              )
-            );
-          }
+  // Background processing function - runs independently
+  const processVideoInBackground = async (messageId, localVideoUri) => {
+    try {
+      console.log('[BACKGROUND] Starting video processing for:', messageId);
 
-          // Show user-friendly error
-          Alert.alert(
-            "Upload Error",
-            "Failed to upload video. It will be retried when connection improves.",
-            [{ text: "OK" }]
-          );
-        } finally {
-          if (isMountedRef.current) {
-            setIsUploadingVideo(false);
-          }
-        }
-      }
-
-      // FIX 3D: Send to backend with retry mechanism
-      try {
-        await createMessageInBackend(newMessage);
-        console.log("[NEW_VIDEO] Message sent to backend successfully");
-      } catch (backendError) {
-        console.error("[NEW_VIDEO] Backend save failed:", backendError);
-        // Message will be queued for retry automatically
-      }
-    } catch (error) {
-      console.error("[NEW_VIDEO] Critical error in addNewVideoMessage:", error);
-
-      if (isMountedRef.current) {
-        setIsUploadingVideo(false);
-        Alert.alert(
-          "Video Error",
-          "Failed to process video message. Please try again.",
-          [{ text: "OK" }]
+      const hasActiveSession = activeSessionsRef.current.has(messageId);
+      console.log('[BACKGROUND] Session check (SYNC):', {
+        messageId,
+        hasActiveSession,
+        allActiveSessions: Array.from(activeSessionsRef.current)
+      });
+  
+      // Only update UI if no active session
+      if (!hasActiveSession) {
+        console.log('[BACKGROUND] No active session - updating upload status');
+        setMessages(prevMessages => 
+          prevMessages.map(msg => 
+            msg.id === messageId 
+              ? { ...msg, uploadStatus: 'uploading' }
+              : msg
+          )
         );
+      }
+
+      const s3Url = await uploadVideoToS3(localVideoUri);
+      console.log('[BACKGROUND] S3 upload complete:', s3Url);
+
+      const stillHasActiveSession = activeSessionsRef.current.has(messageId);
+      console.log('[BACKGROUND] Post-upload session check (SYNC):', {
+        stillHasActiveSession,
+        currentSessions: Array.from(activeSessionsRef.current)
+      });
+
+      if (stillHasActiveSession) {
+        console.log('[BACKGROUND] Active session - storing in REF (no state updates)');
+      
+        // CRITICAL: Store in ref, NOT state - no re-renders!
+        pendingUpdatesRef.current[messageId] = {
+          videoUri: s3Url,
+          cloudVideoUri: s3Url,
+          uploadStatus: 'completed',
+          isLocal: false,
+          localUriToCleanup: localVideoUri
+        };
+
+      } else {
+        console.log('[BACKGROUND] No active session - safe to update immediately');
+      
+        setMessages(prevMessages => 
+          prevMessages.map(msg => 
+            msg.id === messageId 
+              ? { 
+                  ...msg, 
+                  uploadStatus: 'completed',
+                  cloudVideoUri: s3Url
+                }
+                : msg
+          )
+        );
+
+        cleanupLocalVideoFile(localVideoUri);
+      }
+
+      // Save to backend (this won't trigger UI re-renders)
+      const messageForBackend = {
+        id: messageId,
+        sender: "me",
+        type: "video", 
+        videoUri: s3Url,
+        videoDuration: initialVideoDuration,
+        timestamp: new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
+        userId: userId
+      };
+
+      await createMessageInBackend(messageForBackend);
+      setIsProcessingNewVideo(false);
+  
+    } catch (error) {
+      console.error('[BACKGROUND] Processing failed:', error);
+      setIsProcessingNewVideo(false);
+
+      const hasActiveSession = activeSessionsRef.current.has(messageId);
+  
+      if (!hasActiveSession) {
+        setMessages(prevMessages => 
+          prevMessages.map(msg => 
+            msg.id === messageId 
+              ? { ...msg, uploadStatus: 'failed' }
+              : msg
+          )
+        );
+      } else {
+        // Store error in ref, not state
+        pendingUpdatesRef.current[messageId] = { uploadStatus: 'failed' };
       }
     }
   };
@@ -482,7 +574,13 @@ const ConfidantChatPage = () => {
   };
 
   // Load chat messages from backend API
-  const loadChatMessagesFromBackend = async () => {
+ const loadChatMessagesFromBackend = async () => {
+    // EXTRA PROTECTION - Don't load if processing video
+    if (isProcessingNewVideo) {
+      console.log('[BACKEND] BLOCKED load - processing new video');
+      return;
+    }
+
     try {
       setNetworkError(false);
       console.log(
@@ -499,45 +597,15 @@ const ConfidantChatPage = () => {
           `Loaded ${backendMessages.length} messages from backend for chat ${chatId}`
         );
 
-        // Transform backend messages to match frontend structure
-        //const transformedMessages = backendMessages.map((msg) => ({
-        //id: msg.messageId || Date.now().toString(),
-        //sender: msg.senderId === userId ? "me" : "other",
-        //text: msg.messageContent || "",
-        //type: msg.messageType || "text",
-        //audioUri: msg.messageType === "audio" ? msg.mediaUrl : null,
-        //audioDuration:
-        //msg.messageType === "audio" ? msg.audioDuration : "0:00",
-        //videoUri: msg.messageType === "video" ? msg.mediaUrl : null,
-        //videoDuration:
-        //msg.messageType === "video" ? msg.audioDuration : "0:00",
-        //timestamp: new Date(msg.timestamp).toLocaleTimeString([], {
-        //hour: "2-digit",
-        //minute: "2-digit",
-        //}),
-        //senderName: msg.senderId === userId ? "You" : chatName,
-        //profilePic: require("./assets/mic_clean.png"),
-        //userId: userId,
-        //}));
+        // Transform backend messages
         const transformedMessages = backendMessages.map((msg) => {
-          // let profilePic = null;
           let profilePic;
-
-          // if (msg.messageType === "audio") {
-          //   profilePic = require("./assets/mic_clean.png");
-          // } else if (msg.messageType === "video") {
-          //   profilePic = require("./assets/video.png");
-          // } else {
-          //   profilePic = null; // No icon for text or other types
-          // }
           if (msg.messageType === "video") {
-            //profilePic = require("./assets/mic_clean.png");
             profilePic = require("./assets/video.png");
           } else if (msg.messageType === "audio") {
-            //profilePic = require("./assets/video.png");
             profilePic = require("./assets/mic_clean.png");
           } else {
-            profilePic =require("./assets/chat_icon.png"); ; // No icon for text or other types
+            profilePic = require("./assets/chat_icon.png");
           }
 
           return {
@@ -546,11 +614,9 @@ const ConfidantChatPage = () => {
             text: msg.messageContent || "",
             type: msg.messageType || "text",
             audioUri: msg.messageType === "audio" ? msg.mediaUrl : null,
-            audioDuration:
-              msg.messageType === "audio" ? msg.audioDuration : "0:00",
+            audioDuration: msg.messageType === "audio" ? msg.audioDuration : "0:00",
             videoUri: msg.messageType === "video" ? msg.mediaUrl : null,
-            videoDuration:
-              msg.messageType === "video" ? msg.audioDuration : "0:00",
+            videoDuration: msg.messageType === "video" ? msg.audioDuration : "0:00",
             timestamp: new Date(msg.timestamp).toLocaleTimeString([], {
               hour: "2-digit",
               minute: "2-digit",
@@ -558,13 +624,18 @@ const ConfidantChatPage = () => {
             senderName: msg.senderId === userId ? "You" : chatName,
             profilePic: profilePic,
             userId: userId,
+            uploadStatus: 'completed'
           };
         });
 
-        if (isMountedRef.current) {
+        // ONLY UPDATE STATE IF NOT PROCESSING VIDEO
+        if (isMountedRef.current && !isProcessingNewVideo) {
+          console.log('[BACKEND] Setting messages from backend');
           setMessages(transformedMessages);
           setIsLoading(false);
           setIsOffline(false);
+        } else {
+          console.log('[BACKEND] BLOCKED state update - processing video');
         }
 
         // Save locally as backup
@@ -572,13 +643,12 @@ const ConfidantChatPage = () => {
           `user_${userId}_chat_messages_${chatId}`,
           JSON.stringify(transformedMessages)
         );
-
-        // Mark all messages as read in the backend
-        markMessagesAsReadInBackend();
+         // Mark messages as read
+        if (!isProcessingNewVideo) {
+          markMessagesAsReadInBackend();
+        }
       } else {
-        console.log(
-          "No messages found or invalid response format from backend"
-        );
+        console.log("No messages found from backend");
         loadChatMessagesFromStorage();
       }
     } catch (error) {
@@ -747,25 +817,41 @@ const ConfidantChatPage = () => {
         audioDuration: message.audioDuration || message.videoDuration || null,
       };
 
-      // Upload media if needed
-      if (
-        message.type === "audio" &&
-        message.audioUri &&
-        message.audioUri.startsWith("file://")
-      ) {
-        const s3Url = await uploadAudioToS3(message.audioUri);
-        messageData.mediaUrl = s3Url;
-      }
+      // // Upload media if needed
+      // if (
+      //   message.type === "audio" &&
+      //   message.audioUri &&
+      //   message.audioUri.startsWith("file://")
+      // ) {
+      //   const s3Url = await uploadAudioToS3(message.audioUri);
+      //   messageData.mediaUrl = s3Url;
+      // }
 
-      if (
-        message.type === "video" &&
-        message.videoUri &&
-        message.videoUri.startsWith("file://")
-      ) {
-        const s3Url = await uploadVideoToS3(message.videoUri);
-        messageData.mediaUrl = s3Url;
+      // if (
+      //   message.type === "video" &&
+      //   message.videoUri &&
+      //   message.videoUri.startsWith("file://")
+      // ) {
+      //   const s3Url = await uploadVideoToS3(message.videoUri);
+      //   messageData.mediaUrl = s3Url;
+      // }
+ // For video messages, ensure we have the S3 URL
+      if (message.type === "video" && message.videoUri) {
+        if (message.videoUri.startsWith("file://")) {
+          // If still local, try to upload first
+          try {
+            const s3Url = await uploadVideoToS3(message.videoUri);
+            messageData.mediaUrl = s3Url;
+          } catch (uploadError) {
+            console.error('Failed to upload video for backend:', uploadError);
+            // Queue for later retry
+            setMessageQueue((prev) => [...prev, message]);
+            return false;
+          }
+        } else {
+          messageData.mediaUrl = message.videoUri;
+        }
       }
-
       // Send to backend API
       const response = await api.post("/messages", messageData, {
         headers: {
@@ -790,8 +876,7 @@ const ConfidantChatPage = () => {
 
       // Queue the message for retry
       setMessageQueue((prev) => [...prev, message]);
-      setIsOffline(true);
-      throw error;
+      return false;
     }
   };
 
@@ -844,7 +929,7 @@ const ConfidantChatPage = () => {
       // Set a timeout for the upload
       const uploadTimeout = setTimeout(() => {
         reject(new Error("Upload timeout - please check your connection"));
-      }, 60000); // 60 second timeout
+      }, 120000); // 60 second timeout
 
       try {
         console.log(`[S3_UPLOAD] Starting upload: ${fileUri}`);
@@ -859,7 +944,7 @@ const ConfidantChatPage = () => {
 
         // Create form data
         const formData = new FormData();
-        const fileName = fileUri.split("/").pop() || `video_${Date.now()}.mp4`;
+        const fileName = `video_${Date.now()}_${fileUri.split("/").pop() || 'video.mp4'}`;
 
         formData.append("video", {
           uri: fileUri,
@@ -869,14 +954,44 @@ const ConfidantChatPage = () => {
 
         console.log(`[S3_UPLOAD] Uploading file: ${fileName}`);
 
-        // Upload with timeout and progress tracking
-        const response = await fetch(`${API_BASE_URL}/upload-video`, {
-          method: "POST",
-          body: formData,
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        });
+          // Upload with retry logic
+        let retries = 3;
+        let response;
+        
+        while (retries > 0) {
+          try {
+            response = await fetch(`${API_BASE_URL}/upload-video`, {
+              method: "POST",
+              body: formData,
+              headers: {
+                "Content-Type": "multipart/form-data",
+              },
+            });
+
+            if (response.ok) {
+              break; // Success, exit retry loop
+            } else if (response.status >= 500 && retries > 1) {
+              // Server error, retry
+              console.log(`[S3_UPLOAD] Server error ${response.status}, retrying...`);
+              retries--;
+              await new Promise(resolve => setTimeout(resolve, 2000)); // Wait 2 seconds
+              continue;
+            } else {
+              // Client error or final retry
+              const errorText = await response.text();
+              throw new Error(`Upload failed: ${response.status} - ${errorText}`);
+            }
+          } catch (fetchError) {
+            if (retries > 1) {
+              console.log(`[S3_UPLOAD] Network error, retrying...`);
+              retries--;
+              await new Promise(resolve => setTimeout(resolve, 2000));
+              continue;
+            } else {
+              throw fetchError;
+            }
+          }
+        }
 
         clearTimeout(uploadTimeout);
 
@@ -885,60 +1000,16 @@ const ConfidantChatPage = () => {
           throw new Error(`Upload failed: ${response.status} - ${errorText}`);
         }
 
-        const videoUrl = await response.text();
-        console.log("[S3_UPLOAD] Upload successful:", videoUrl);
+        const result = await response.text();
+        console.log("[S3_UPLOAD] Upload successful:", result);
 
-        resolve(videoUrl);
+        resolve(result);
       } catch (error) {
         clearTimeout(uploadTimeout);
         console.error("[S3_UPLOAD] Upload failed:", error);
         reject(error);
       }
     });
-  };
-  // Send text message
-  const sendTextMessage = async () => {
-    if (!textMessage.trim()) return;
-
-    try {
-      setIsSendingText(true);
-
-      // Create unique identifier for the message
-      const timestamp = new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-      const newMessageId = `text-msg-${Date.now()}`;
-      const newMessage = {
-        id: newMessageId,
-        sender: "me",
-        type: "text",
-        text: textMessage.trim(),
-        timestamp: timestamp,
-        userId: userId,
-      };
-
-      // Add message to the list
-      setMessages((prevMessages) => [...prevMessages, newMessage]);
-
-      // Clear input
-      setTextMessage("");
-
-      // Send to backend
-      await createMessageInBackend(newMessage);
-
-      // Scroll to bottom after sending
-      if (flatListRef.current) {
-        setTimeout(() => {
-          flatListRef.current.scrollToEnd({ animated: true });
-        }, 100);
-      }
-    } catch (error) {
-      console.error("Error sending text message:", error);
-      Alert.alert("Error", "Failed to send message");
-    } finally {
-      setIsSendingText(false);
-    }
   };
 
   // Network status check and retry
@@ -963,14 +1034,28 @@ const ConfidantChatPage = () => {
 
   // Initialize by loading chat messages
   useEffect(() => {
-    // Try to load from backend first
+    // COMPLETELY PREVENT backend reload when processing new video
+    if (isProcessingNewVideo) {
+      console.log('[INIT] BLOCKED backend reload - processing new video');
+      return;
+    }
+
+    // PREVENT backend reload when we just added a new video
+    if (isNewVideo && initialVideoUri && navigationTimestamp) {
+      console.log('[INIT] BLOCKED backend reload - new video detected');
+      return;
+    }
+  
+    // Only load from backend if not processing a new video
+    console.log('[INIT] Loading messages from backend');
     loadChatMessagesFromBackend();
-  }, [chatId, initialVideoUri, isNewChat, userId]);
+  }, [chatId, isNewChat, userId]);
+
 
   // Save chat messages whenever they change
   useEffect(() => {
     const saveChatMessages = async () => {
-      if (messages.length > 0) {
+      if (messages.length > 0 && !isProcessingNewVideo) {
         try {
           await AsyncStorage.setItem(
             `user_${userId}_chat_messages_${chatId}`,
@@ -985,10 +1070,10 @@ const ConfidantChatPage = () => {
       }
     };
 
-    if (!isLoading && messages.length > 0) {
+    if (!isLoading && messages.length > 0 && !isProcessingNewVideo) {
       saveChatMessages();
     }
-  }, [messages, chatId, isLoading, userId]);
+  }, [messages, chatId, isLoading, userId,isProcessingNewVideo]);
 
   // Navigate to video recording screen
   const navigateToVideoRecording = () => {
@@ -1432,22 +1517,123 @@ const ConfidantChatPage = () => {
     }
   };
 
-  const openFullscreenVideo = (videoItem) => {
-    // Pause any currently playing video in chat
-    if (currentlyPlayingId) {
-      pauseVideo(currentlyPlayingId);
+ // Updated openFullscreenVideo to lock in the source
+  const openFullscreenVideo = async (videoItem) => {
+    console.log('[FULLSCREEN] Opening video for playback:', videoItem.id);
+
+    // CRITICAL: Set session synchronously FIRST
+    activeSessionsRef.current.add(videoItem.id);
+    console.log('[SESSION] Active sessions (sync):', Array.from(activeSessionsRef.current));
+
+    // Set playing state immediately
+    setActiveVideoPlaying(videoItem.id);
+    setCurrentlyPlayingId(videoItem.id);
+
+    // Pause other videos if needed
+    if (currentlyPlayingId && currentlyPlayingId !== videoItem.id) {
+      await pauseVideo(currentlyPlayingId);
     }
 
-    setFullscreenVideo(videoItem);
-    setIsFullscreenVisible(true);
+    try {
+      // Get the best available source
+      let playbackUri = videoItem.videoUri;
+  
+      // For local files, verify they still exist
+      if (playbackUri && playbackUri.startsWith('file://')) {
+        const fileInfo = await FileSystem.getInfoAsync(playbackUri);
+        if (fileInfo.exists) {
+          console.log('[FULLSCREEN] Using local URI');
+        } else if (videoItem.cloudVideoUri || videoItem.s3Uri) {
+          console.log('[FULLSCREEN] Local missing, using cloud URI');
+          playbackUri = await getVideoSignedUrl(videoItem.cloudVideoUri || videoItem.s3Uri);
+        } else {
+          throw new Error('No valid video source available');
+        }
+      } else if (playbackUri && playbackUri.includes('s3.ap-south-1.amazonaws.com')) {
+        console.log('[FULLSCREEN] Getting fresh signed URL');
+        playbackUri = await getVideoSignedUrl(playbackUri);
+      }
+
+      console.log('[SESSION] Session locked with URI:', playbackUri);
+  
+      setFullscreenVideo({
+        ...videoItem,
+        sessionPlaybackUri: playbackUri // This URI will NEVER change during playback
+      });
+      setIsFullscreenVisible(true);
+  
+    } catch (error) {
+      console.error('[FULLSCREEN] Error preparing video:', error);
+  
+      // Clean up session on error (synchronously)
+      activeSessionsRef.current.delete(videoItem.id);
+      setActiveVideoPlaying(null);
+      setCurrentlyPlayingId(null);
+  
+      Alert.alert("Video Error", "Could not load video for playback");
+    }
   };
 
-  const closeFullscreenVideo = () => {
+   const closeFullscreenVideo = async () => {
+    const wasPlayingVideoId = activeVideoPlaying;
+
+    console.log('[FULLSCREEN] Closing video, was playing:', wasPlayingVideoId);
+
+    // Clear session synchronously
+    if (wasPlayingVideoId) {
+      activeSessionsRef.current.delete(wasPlayingVideoId);
+      console.log('[SESSION] Removed session (sync):', wasPlayingVideoId);
+    }
+
+    // Clear playing state
+    setActiveVideoPlaying(null);
+    setCurrentlyPlayingId(null);
     setIsFullscreenVisible(false);
-    // Small delay to ensure modal closes before clearing video
+
+    // Apply pending updates from REF (not state)
+    if (wasPlayingVideoId && pendingUpdatesRef.current[wasPlayingVideoId]) {
+      const pendingUpdate = pendingUpdatesRef.current[wasPlayingVideoId];
+  
+      console.log('[CLEANUP] Applying deferred updates from REF:', pendingUpdate);
+    
+      setMessages(prevMessages => 
+        prevMessages.map(msg => 
+          msg.id === wasPlayingVideoId 
+            ? { ...msg, ...pendingUpdate }
+            : msg
+        )
+      );
+
+      if (pendingUpdate.localUriToCleanup && pendingUpdate.uploadStatus === 'completed') {
+        cleanupLocalVideoFile(pendingUpdate.localUriToCleanup);
+      }
+  
+      // Clear from ref
+      delete pendingUpdatesRef.current[wasPlayingVideoId];
+    }
+
     setTimeout(() => {
       setFullscreenVideo(null);
     }, 300);
+  };
+// Helper function for local file cleanup
+  const cleanupLocalVideoFile = async (localUri) => {
+    if (!localUri || !localUri.startsWith('file://')) return;
+  
+    setTimeout(async () => {
+      try {
+        await FileSystem.deleteAsync(localUri, { idempotent: true });
+        console.log('[CLEANUP] Local video file deleted:', localUri);
+      } catch (error) {
+        console.warn('[CLEANUP] Could not delete local file:', error);
+      }
+    }, 3000);
+  };
+
+  const formatTime = (timeInSeconds) => {
+    const minutes = Math.floor(timeInSeconds / 60);
+    const seconds = Math.floor(timeInSeconds % 60);
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
   };
 
   const handleVideoEnd = () => {
@@ -1459,42 +1645,31 @@ const ConfidantChatPage = () => {
   const FullscreenVideoModal = ({ video, visible, onClose, onVideoEnd }) => {
     const [fullscreenVideoRef, setFullscreenVideoRef] = useState(null);
     const [isFullscreenLoaded, setIsFullscreenLoaded] = useState(false);
-    const [fullscreenUri, setFullscreenUri] = useState(null);
+    //const [fullscreenUri, setFullscreenUri] = useState(null);
     const [videoStatus, setVideoStatus] = useState({
       position: 0,
       duration: 0,
       isPlaying: false,
     });
+    // CRITICAL: Memoize the video source so it NEVER changes during playback
+    const stableVideoSource = useMemo(() => {
+      if (!video?.sessionPlaybackUri) return null;
+      return { uri: video.sessionPlaybackUri };
+    }, [video?.id]);
 
-    // Prepare video URI when modal opens
+    // Create a stable key that won't change during playback
+    const stableVideoKey = useMemo(() => {
+      if (!video) return null;
+      return `stable-${video.id}`;
+    }, [video?.id]);
+
+  // Reset state when modal closes or video changes
     useEffect(() => {
-      const prepareVideo = async () => {
-        if (visible && video) {
-          try {
-            let uri = video.videoUri;
-
-            // Get signed URL if needed
-            if (uri.includes("s3.ap-south-1.amazonaws.com")) {
-              uri = await getVideoSignedUrl(uri);
-            }
-
-            setFullscreenUri(uri);
-            setIsFullscreenLoaded(false);
-            setVideoStatus({ position: 0, duration: 0, isPlaying: false });
-          } catch (error) {
-            console.error("Error preparing fullscreen video:", error);
-            Alert.alert("Video Error", "Could not load video");
-            onClose();
-          }
-        } else {
-          setFullscreenUri(null);
-          setIsFullscreenLoaded(false);
-          setVideoStatus({ position: 0, duration: 0, isPlaying: false });
-        }
-      };
-
-      prepareVideo();
-    }, [visible, video]);
+      if (!visible || !video) {
+        setIsFullscreenLoaded(false);
+        setVideoStatus({ position: 0, duration: 0, isPlaying: false });
+      }
+    }, [visible, video?.id]);
 
     // Auto-play when video is loaded
     useEffect(() => {
@@ -1505,14 +1680,17 @@ const ConfidantChatPage = () => {
       }
     }, [isFullscreenLoaded, fullscreenVideoRef]);
 
-    // Format time helper
-    const formatTime = (seconds) => {
-      const mins = Math.floor(seconds / 60);
-      const secs = seconds % 60;
-      return `${mins}:${secs.toString().padStart(2, "0")}`;
-    };
+    // // Format time helper
+    // const formatTime = (seconds) => {
+    //   const mins = Math.floor(seconds / 60);
+    //   const secs = seconds % 60;
+    //   return `${mins}:${secs.toString().padStart(2, "0")}`;
+    // };
 
-    if (!visible || !video || !fullscreenUri) return null;
+    if (!visible || !video ) return null;
+    // Use the locked playback URI - this will NEVER change during playback
+    const videoSource = video.sessionPlaybackUri;
+
 
     return (
       <Modal
@@ -1532,45 +1710,35 @@ const ConfidantChatPage = () => {
             <Ionicons name="close" size={30} color="white" />
           </TouchableOpacity>
 
-          {/* Fullscreen video */}
+          {/* Video component with LOCKED source - never changes during playback */}
           <Video
+            key={stableVideoKey} // Changed from URI-based to session-based key
             ref={setFullscreenVideoRef}
-            source={{
-              uri: fullscreenUri,
-              headers: fullscreenUri.includes("amazonaws.com")
-                ? {
-                    "Cache-Control": "no-cache",
-                  }
-                : undefined,
-            }}
+            source={stableVideoSource} 
             style={ConfidantChatPageStyles.fullscreenVideoPlayer}
             resizeMode="contain"
-            shouldPlay={false} // Don't auto-play, wait for onLoad
+            shouldPlay={false}
             isLooping={false}
-            useNativeControls={false} // We'll create custom controls
-            progressUpdateIntervalMillis={1000} // Update every second
+            useNativeControls={false}
+            progressUpdateIntervalMillis={1000}
             onPlaybackStatusUpdate={(status) => {
               if (status.error) {
-                console.error("Fullscreen video error:", status.error);
+                console.error('[FULLSCREEN] Video error:', status.error);
                 Alert.alert("Video Error", "Could not play video");
                 onClose();
                 return;
               }
 
               if (status.isLoaded) {
-                const currentPosition = Math.floor(
-                  (status.positionMillis || 0) / 1000
-                );
-                const totalDuration = Math.floor(
-                  (status.durationMillis || 0) / 1000
-                );
-
+                const currentPosition = Math.floor((status.positionMillis || 0) / 1000);
+                const totalDuration = Math.floor((status.durationMillis || 0) / 1000);
+              
                 setVideoStatus({
                   position: currentPosition,
                   duration: totalDuration,
                   isPlaying: status.isPlaying,
                   positionMillis: status.positionMillis || 0,
-                  durationMillis: status.durationMillis || 0,
+                  durationMillis: status.durationMillis || 0
                 });
               }
 
@@ -1579,25 +1747,16 @@ const ConfidantChatPage = () => {
               }
             }}
             onLoad={(status) => {
-              console.log("Fullscreen video loaded:", status);
+              console.log('Fullscreen video loaded successfully');
               setIsFullscreenLoaded(true);
-              if (status.durationMillis) {
-                setVideoStatus((prev) => ({
-                  ...prev,
-                  duration: Math.floor(status.durationMillis / 1000),
-                  durationMillis: status.durationMillis,
-                }));
-              }
             }}
             onError={(error) => {
-              console.error("Fullscreen video error:", error);
-              Alert.alert(
-                "Video Error",
-                "Could not load video in fullscreen mode"
-              );
+              console.error('[FULLSCREEN] Video error:', error);
+              Alert.alert("Video Error", "Could not play video");
               onClose();
             }}
           />
+
 
           {/* Loading indicator */}
           {!isFullscreenLoaded && (
@@ -1664,7 +1823,7 @@ const ConfidantChatPage = () => {
 
               {/* Time display */}
               <Text style={ConfidantChatPageStyles.timeDisplay}>
-                {formatTime(videoStatus.position)} /{" "}
+                {formatTime(videoStatus.position)} /
                 {formatTime(videoStatus.duration)}
               </Text>
             </View>
@@ -1699,14 +1858,15 @@ const ConfidantChatPage = () => {
             {/* Video container with fixed dimensions */}
             <TouchableOpacity
               onPress={() => {
-                if (item.uploadStatus === "uploading") {
+                // Allow playback even during upload using local URI
+                if (item.uploadStatus === "failed") {
                   Alert.alert(
-                    "Processing",
-                    "Video is still being processed. Please wait."
+                    "Upload Failed",
+                    "This video failed to upload. Please try recording again."
                   );
                   return;
                 }
-                // Always open fullscreen on tap
+                // Open fullscreen for playback - works with both local and cloud URIs
                 openFullscreenVideo(item);
               }}
               activeOpacity={0.9}
@@ -1716,25 +1876,42 @@ const ConfidantChatPage = () => {
               <Image
                 source={require("./assets/chat_icon.png")} // Update this path to your image
                 style={[
-                  ConfidantChatPageStyles.videoThumbnail,
-                  item.uploadStatus === "uploading" && { opacity: 0.7 },
+                  ConfidantChatPageStyles.videoThumbnail
                 ]}
                 resizeMode="cover"
               />
 
               {/* Upload status overlay */}
-              {item.uploadStatus === "uploading" && (
-                <View style={ConfidantChatPageStyles.uploadingOverlay}>
-                  <ActivityIndicator size="small" color="white" />
-                  <Text style={ConfidantChatPageStyles.uploadingText}>
-                    Processing...
-                  </Text>
-                </View>
-              )}
-
-              {/* Play button overlay - Always visible when not uploading */}
-              {item.uploadStatus !== "uploading" && (
-                <View style={ConfidantChatPageStyles.videoOverlay}>
+               {/* Always show play button overlay */}
+              <View style={ConfidantChatPageStyles.videoOverlay}>
+                {item.uploadStatus === "failed" ? (
+                  // Show retry button for failed uploads
+                  <TouchableOpacity
+                    style={ConfidantChatPageStyles.failedPlayButton}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      Alert.alert(
+                        "Upload Failed",
+                        "Would you like to retry uploading this video?",
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          { 
+                            text: "Retry", 
+                            onPress: () => {
+                              console.log('Retry upload for:', item.id);
+                              if (item.videoUri && item.videoUri.startsWith('file://')) {
+                                processVideoInBackground(item.id, item.videoUri);
+                              }
+                            }
+                          }
+                        ]
+                      );
+                    }}
+                  >
+                    <Ionicons name="refresh" size={30} color="white" />
+                  </TouchableOpacity>
+                ) : (
+                  // Always show play button - works during upload and after
                   <TouchableOpacity
                     style={ConfidantChatPageStyles.playButton}
                     onPress={(e) => {
@@ -1744,6 +1921,20 @@ const ConfidantChatPage = () => {
                   >
                     <Ionicons name="play" size={30} color="white" />
                   </TouchableOpacity>
+                )}
+              </View>
+ {/* WhatsApp-style upload progress indicator in bottom right corner */}
+              {(item.uploadStatus === 'uploading' || item.uploadStatus === 'local' || item.uploadStatus === 'cloud_ready') && (
+                <View style={[
+                  ConfidantChatPageStyles.uploadProgressIndicator,
+                  // Position opposite to message sender
+                  isUserMessage 
+                    ? { bottom: 8, left: 8 }  // User messages: indicator on left
+                    : { bottom: 8, right: 8 } // Other messages: indicator on right
+                ]}>
+                  <View style={ConfidantChatPageStyles.uploadIndicatorBackground}>
+                    <ActivityIndicator size="small" color="white" />
+                  </View>
                 </View>
               )}
             </TouchableOpacity>
@@ -1791,10 +1982,10 @@ const ConfidantChatPage = () => {
                 ],
           ]}
         >
-          <Image
+          {/* <Image
             source={item.profilePic || require("./assets/chat_icon.png")}
             style={ConfidantChatPageStyles.chatAvatar}
-          />
+          /> */}
           {!isUserMessage && (
             <Image
               source={item.profilePic || require("./assets/mic_clean.png")}
@@ -1818,8 +2009,7 @@ const ConfidantChatPage = () => {
                     ConfidantChatPageStyles.audioPlayButton,
                     {
                       backgroundColor: isUserMessage
-                        ? "rgba(255, 255, 255, 0.25)"
-                        : "rgba(74, 108, 247, 0.25)",
+                        ? '#a6abec75' : '#a6afda9d',
                     },
                   ]}
                   onPress={async () => {
@@ -1864,7 +2054,7 @@ const ConfidantChatPage = () => {
                     style={{
                       marginLeft: isThisAudioPlaying ? 0 : 2, // Slight adjustment for play icon centering
                     }}
-                    color={isUserMessage ? "#fff" : "#4A6CF7"}
+                    color={isUserMessage ? "#4A6CF7" : "#4A6CF7"}
                   />
                 </TouchableOpacity>
 
@@ -1875,72 +2065,71 @@ const ConfidantChatPage = () => {
                     style={[
                       ConfidantChatPageStyles.audioProgressContainer,
                       {
-                        // When playing, give space for current time display
-                        marginRight:
-                          isThisAudioPlaying ||
-                          (currentlyPlayingId === item.id &&
-                            currentTime !== "0:00")
-                            ? 5
-                            : 10,
+                       backgroundColor: isUserMessage 
+                            ? 'rgba(54, 50, 50, 0.3)' 
+                            : 'rgba(0, 0, 0, 0.2)',
                       },
                     ]}
                   >
-                    <View
-                      style={[
-                        ConfidantChatPageStyles.audioProgressBackground,
-                        {
-                          backgroundColor: isUserMessage
-                            ? "rgba(255, 255, 255, 0.3)"
-                            : "rgba(0, 0, 0, 0.2)",
-                        },
-                      ]}
-                    >
                       <View
                         style={[
                           ConfidantChatPageStyles.audioProgressFill,
                           {
                             width: `${currentProgress}%`,
-                            backgroundColor: isUserMessage ? "#fff" : "#4A6CF7",
+                            backgroundColor: isUserMessage ?  "#4f5982ff" : "#4A6CF7",
                           },
                         ]}
                       />
-                    </View>
                   </View>
 
                   {/* Time display - shows current time when playing */}
-                  {(isThisAudioPlaying ||
-                    (currentlyPlayingId === item.id &&
-                      currentTime !== "0:00")) && (
-                    <View style={ConfidantChatPageStyles.currentTimeContainer}>
+                  
+
+        {/* Time display container - compact layout */}
+                    <View style={ConfidantChatPageStyles.timeDisplayContainer}>
+                      {/* Current time - only show when playing */}
+                      {(isThisAudioPlaying || (currentlyPlayingId === item.id && currentTime !== "0:00")) && (
+                        <Text
+                          style={[
+                            ConfidantChatPageStyles.audioCurrentTimeDisplay,
+                            isUserMessage
+                              ? ConfidantChatPageStyles.userText
+                              : ConfidantChatPageStyles.otherText,
+                          ]}
+                        >
+                          {currentTime}
+                        </Text>
+                      )}
+      
+                      {/* Separator - only show when current time is visible */}
+                      {(isThisAudioPlaying || (currentlyPlayingId === item.id && currentTime !== "0:00")) && (
+                        <Text
+                          style={[
+                            ConfidantChatPageStyles.timeSeparator,
+                            isUserMessage
+                              ? ConfidantChatPageStyles.userText
+                              : ConfidantChatPageStyles.otherText,
+                          ]}
+                        >
+                          /
+                        </Text>
+                      )}
+
+                      {/* Total duration - always visible */}
                       <Text
                         style={[
-                          ConfidantChatPageStyles.audioCurrentTimeDisplay,
+                          ConfidantChatPageStyles.audioTimeDisplay,
                           isUserMessage
                             ? ConfidantChatPageStyles.userText
                             : ConfidantChatPageStyles.otherText,
                         ]}
                       >
-                        {currentTime} {"/"}
+                        {item.audioDuration || "0:00"}
                       </Text>
                     </View>
-                  )}
-
-                  {/* Total duration - always visible */}
-                  <View style={ConfidantChatPageStyles.audioTimeContainer}>
-                    <Text
-                      style={[
-                        ConfidantChatPageStyles.audioTimeDisplay,
-                        isUserMessage
-                          ? ConfidantChatPageStyles.userText
-                          : ConfidantChatPageStyles.otherText,
-                      ]}
-                    >
-                      {item.audioDuration || "0:00"}
-                    </Text>
                   </View>
                 </View>
               </View>
-            </View>
 
             {/* Message timestamp outside the bubble */}
             <Text
@@ -1976,7 +2165,8 @@ const ConfidantChatPage = () => {
         >
           {!isUserMessage && (
             <Image
-              source={item.profilePic || require("./assets/chat_icon.png")}
+              //source={item.profilePic || require("./assets/chat_icon.png")}
+              source={item.profilePic || require("./assets/video.png")}
               style={ConfidantChatPageStyles.chatAvatar}
             />
           )}
@@ -2013,7 +2203,8 @@ const ConfidantChatPage = () => {
 
           {isUserMessage && (
             <Image
-              source={item.profilePic || require("./assets/chat_icon.png")}
+              //source={item.profilePic || require("./assets/chat_icon.png")}
+               source={item.profilePic || require("./assets/video.png")}
               style={ConfidantChatPageStyles.chatAvatar}
             />
           )}
@@ -2083,7 +2274,11 @@ const ConfidantChatPage = () => {
           data={messages}
           renderItem={renderMessageItem}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={ConfidantChatPageStyles.messageList}
+          contentContainerStyle={[ConfidantChatPageStyles.messageList,{ paddingBottom: 140,
+              flexGrow: 1
+             } // Add padding to make space for half the button
+          ]}
+          style={{ marginBottom: 70 }}
           inverted={false}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
@@ -2095,68 +2290,22 @@ const ConfidantChatPage = () => {
           }
           onContentSizeChange={() => {
             if (messages.length > 0 && flatListRef.current) {
-              flatListRef.current.scrollToEnd({ animated: true });
+              flatListRef.current.scrollToEnd({ animated: true },150);
+            }
+          }}
+          onLayout={() => {
+            // Auto-scroll to bottom when component mounts with proper delay
+            if (messages.length > 0 && flatListRef.current) {
+              // Use longer delay on initial mount
+              setTimeout(() => {
+                flatListRef.current.scrollToEnd({ animated: false });
+              }, 300);
             }
           }}
         />
       </LinearGradient>
-
-      {/* Message input container */}
-      {/* <View style={ConfidantChatPageStyles.inputContainer}>
-        <TextInput
-          style={ConfidantChatPageStyles.textInput}
-          placeholder="Type a message..."
-          value={textMessage}
-          onChangeText={setTextMessage}
-          multiline={true}
-          maxLength={500}
-          onSubmitEditing={Keyboard.dismiss}
-          returnKeyType="done"
-          blurOnSubmit={true}
-          editable={!isSendingText}
-        />
-
-        {textMessage.trim() ? (
-          <TouchableOpacity
-            style={[
-              ConfidantChatPageStyles.sendButton,
-              isSendingText && ConfidantChatPageStyles.disabledButton,
-            ]}
-            onPress={sendTextMessage}
-            disabled={isSendingText || !textMessage.trim()}
-          >
-            {isSendingText ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <Ionicons name="send" size={24} color="#fff" />
-            )}
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            style={[
-              ConfidantChatPageStyles.videoButtonSmall,
-              isUploadingVideo && ConfidantChatPageStyles.disabledButton,
-            ]}
-            onPress={navigateToVideoRecording}
-            disabled={isUploadingVideo}
-          >
-            <Ionicons name="videocam" size={24} color="#fff" />
-          </TouchableOpacity>
-        )}
-      </View> */}
-      {/* Centered video button only */}
-      <View
-        style={{
-          //{ConfidantChatPageStyles.centeredVideoButtonContainer}
-          position: "absolute",
-          bottom: 50, // adjust as needed
-          left: 0,
-          right: 0,
-          alignItems: "center",
-          backgroundColor: "transparent",
-          zIndex: 100,
-        }}
-      >
+{/* Bottom container for video button */}
+        <View style={ConfidantChatPageStyles.bottomButtonContainer}>
         <TouchableOpacity
           style={[
             ConfidantChatPageStyles.largeVideoButton,
@@ -2168,7 +2317,7 @@ const ConfidantChatPage = () => {
           <Ionicons name="videocam" size={36} color="#fff" />
         </TouchableOpacity>
       </View>
-
+     
       {/* Video processing overlay */}
       {isUploadingVideo && (
         <View style={ConfidantChatPageStyles.processingOverlay}>
@@ -2338,10 +2487,12 @@ const ConfidantChatPageStyles = StyleSheet.create({
     marginBottom: 2,
   },
   userText: {
-    color: "#fff",
+    color: "#1C1C1C",
+    fontWeight: 'bold',
   },
   otherText: {
     color: "#333",
+    fontWeight: 'bold',
   },
   messageTime: {
     fontSize: 12,
@@ -2372,12 +2523,25 @@ const ConfidantChatPageStyles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: "#000",
     alignSelf: "flex-end", // Prevent full width expansion
+     // Add subtle border to make video area more defined
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   videoMessageTime: {
     fontSize: 12,
     color: "#999",
     marginTop: 4,
-    marginLeft: 2, // Small left margin to align with video edge
+     alignSelf: 'flex-end', // This will align the time to match the video
+  },
+  userVideoMessageTime: {
+    textAlign: 'right',
+    alignSelf: 'flex-end',
+    marginRight: 0, // No extra margin since video is already aligned right
+  },
+  otherVideoMessageTime: {
+    textAlign: 'left',
+    alignSelf: 'flex-start',
+    marginLeft: 0, // No extra margin since video should align left for others
   },
   videoPlayer: {
     width: 200,
@@ -2393,18 +2557,6 @@ const ConfidantChatPageStyles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  videoInfo: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 8,
-    paddingHorizontal: 4,
-  },
-  videoDuration: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: "#666",
-  },
   uploadingOverlay: {
     position: "absolute",
     top: 0,
@@ -2418,9 +2570,10 @@ const ConfidantChatPageStyles = StyleSheet.create({
   },
   uploadingText: {
     color: "white",
-    fontSize: 12,
-    marginTop: 5,
+    fontSize: 11,
+    marginTop: 4,
     fontWeight: "500",
+    textAlign: 'center',
   },
 
   // Fullscreen video modal styles
@@ -2472,25 +2625,25 @@ const ConfidantChatPageStyles = StyleSheet.create({
     paddingVertical: 12,
     maxWidth: "100%",
     marginBottom: 4,
-    backgroundColor: "#4A6CF7",
-    paddingVertical: 8,
-    maxWidth: "100%",
   },
   audioPlayer: {
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 8,
     paddingHorizontal: 4,
+    minHeight: 60,
   },
 
   // New larger play button style
   audioPlayButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
+    width: 45,
+    height: 45,
+    borderRadius: 22.5,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+    borderWidth: Platform.OS === 'android' ? 1 : 0,
+    borderColor: 'rgba(255,255,255,0.3)',
   },
 
   // New container for progress bar and time
@@ -2498,20 +2651,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-  },
-
-  audioWaveform: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginHorizontal: 10,
-    height: 20,
-  },
-
-  waveformBar: {
-    width: 3,
-    marginHorizontal: 2,
-    borderRadius: 3,
-    backgroundColor: "#B388EB",
+    minHeight: 20,
   },
   audioDuration: {
     fontSize: 15,
@@ -2552,37 +2692,16 @@ const ConfidantChatPageStyles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "rgba(0,0,0,0.3)",
+     borderRadius: 12,
   },
-  playPauseButton: {
-    backgroundColor: "rgba(0,0,0,0.6)",
-    borderRadius: 25,
-    width: 50,
-    height: 50,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  videoOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.4)",
-  },
-  playButton: {
-    backgroundColor: "rgba(0,0,0,0.7)",
-  },
-  playButton: {
-    backgroundColor: "rgba(116, 22, 224, 0.96)",
+   playButton: {
+    backgroundColor: "rgba(74, 108, 247, 0.9)", // Your brand blue with opacity
     borderRadius: 35,
     width: 70,
     height: 70,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#000",
+    shadowColor: "#4A6CF7",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
@@ -2597,7 +2716,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
     bottom: 0,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.4)",
+    backgroundColor: "rgba(130, 116, 116, 0.4)",
   },
   playButton: {
     backgroundColor: "rgba(0,0,0,0.7)",
@@ -2612,6 +2731,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
     shadowRadius: 3.84,
     elevation: 5,
   },
+ 
   // Remove fullscreenIndicator style completely
 
   // New fullscreen control styles
@@ -2661,7 +2781,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
   videoThumbnail: {
     width: "100%", // Fill container
     height: "100%", // Fill container
-    backgroundColor: "#000",
+    backgroundColor: "#f0f0f0", // Light gray background as fallback
     borderRadius: 12,
   },
   centeredVideoButtonContainer: {
@@ -2679,40 +2799,74 @@ const ConfidantChatPageStyles = StyleSheet.create({
     borderRadius: 35,
     justifyContent: "center",
     alignItems: "center",
+    position: "absolute",
+    top: -25, // Move button up by half its height so half is outside container
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  bottomButtonContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 70, // Container height
+    backgroundColor: 'rgba(223, 229, 234, 0.95)', // Slightly transparent white
+    borderTopWidth: 1,
+    borderTopColor: '#1c1a1aff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+   disabledButton: {
+    opacity: 0.6,
   },
   audioProgressContainer: {
     flex: 1,
     justifyContent: "center",
-    marginRight: 10,
+    marginRight: 4,
+     height: 20,
   },
   audioProgressBackground: {
-    height: 3,
-    borderRadius: 1.5,
+    height: 5,
+    borderRadius: 3,
     overflow: "hidden",
   },
   audioProgressFill: {
     height: "100%",
-    borderRadius: 1.5,
+    borderRadius: 3,
+     minWidth: 1,
     // Color will be set dynamically based on message type
   },
-  audioTimeContainer: {
-    minWidth: 40,
-    justifyContent: "center",
-    alignItems: "flex-end",
+  // Add these new styles:
+  timeDisplayContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    minWidth: 40, // Minimum width for time display
   },
-  currentTimeContainer: {
-    minWidth: 35,
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: 10,
+  timeSeparator: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginHorizontal: 2, // Small space around separator
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   audioTimeDisplay: {
     fontSize: 14,
     fontWeight: "500",
+    textAlignVertical: 'center',
   },
   audioCurrentTimeDisplay: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "500",
+     textAlignVertical: 'center',
   },
 
   audioMessageWrapper: {
@@ -2725,6 +2879,7 @@ const ConfidantChatPageStyles = StyleSheet.create({
   },
   userMessageTime: {
     textAlign: "center",
+    paddingRight: 20,
     color: "#333",
     fontSize: 12,
     fontWeight: "bold",
@@ -2736,6 +2891,48 @@ const ConfidantChatPageStyles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "bold",
     paddingRight: 10,
+  },
+   uploadingPlayButton: {
+    backgroundColor: "rgba(0, 0, 0, 0.8)", // Dark background for loading
+    borderRadius: 35,
+    width: 70,
+    height: 70,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  
+  // Failed state for play button
+  failedPlayButton: {
+    backgroundColor: "rgba(255, 107, 107, 0.9)", // Red background for error
+    borderRadius: 35,
+    width: 70,
+    height: 70,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#FF6B6B",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  uploadProgressIndicator: {
+    position: 'absolute',
+    zIndex: 10,
+    // Position will be set dynamically in the component
+  },
+  uploadIndicatorBackground: {
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderRadius: 12,
+    padding: 4,
+    minWidth: 24,
+    minHeight: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
 

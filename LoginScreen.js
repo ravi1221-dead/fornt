@@ -17,6 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Icon from "react-native-vector-icons/MaterialIcons";
 import { useFonts, Knewave_400Regular } from "@expo-google-fonts/knewave";
 import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
+import { FredokaOne_400Regular } from "@expo-google-fonts/fredoka-one";
 import axios from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
@@ -119,6 +120,7 @@ const LoginScreen = ({ navigation }) => {
   let [fontsLoaded] = useFonts({
     Knewave_400Regular,
     KolkerBrush_400Regular,
+    FredokaOne_400Regular,
   });
   useEffect(() => {
     if (fontsLoaded) {
@@ -378,7 +380,7 @@ const LoginScreen = ({ navigation }) => {
             >
               {/* Header */}
               <View style={styles.header}>
-                <Text style={styles.title}>Say It Here!</Text>
+                <Text style={styles.title}>SAY IT HERE!</Text>
                 <View style={styles.illustrationContainer}>
                   <Image
                     source={require("./assets/image_clean.png")}
@@ -386,6 +388,15 @@ const LoginScreen = ({ navigation }) => {
                     resizeMode="contain"
                   />
                 </View>
+              </View>
+              
+              {/* Microphone Icon Section */}
+              <View style={styles.microphoneContainer}>
+                  <Image
+                    source={require("./assets/adaptive-icon.png")}
+                    style={styles.microphoneIcon}
+                    resizeMode="contain"
+                  />
               </View>
 
               {/* Login Form */}
@@ -505,13 +516,15 @@ const styles = StyleSheet.create({
     paddingBottom: 0,
   },
   title: {
-    fontSize: 70,
+    //fontSize: 70,
+    fontSize: 50,
     fontWeight: "bold",
-    fontFamily: "KolkerBrush_400Regular",
-    paddingLeft: 30,
+    fontFamily: "fredoka",
+    //paddingLeft: 30,
     paddingTop: 10,
     //color: "#041E42",
     color: "#2F3E46",
+    textAlign: "center"
   },
   illustrationContainer: {
     //backgroundColor: "#fbe7e7",
@@ -528,7 +541,8 @@ const styles = StyleSheet.create({
   },
   formContainer: {
     paddingHorizontal: 40,
-    paddingTop: 60,
+    // paddingTop: 60,
+    paddingTop: 40,
     paddingBottom: 20,
   },
   inputContainer: {
@@ -621,6 +635,30 @@ const styles = StyleSheet.create({
     //color: "#d8366f",
     fontWeight: "bold",
   },
+  // New styles for microphone icon
+  microphoneContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    //marginVertical: 25,
+    marginBottom: 20,
+  },
+  microphoneIcon: {
+    //alignItems: "center",
+    //justifyContent: "center",
+    backgroundColor: "transparent",
+    width: 180,   // slightly bigger than 100 for clarity
+  height: 180,
+  marginVertical: 10, // adds breathing space top & bottom
+    //zIndex: 1,
+    //position: "absolute",
+    //paddingBottom: 100,
+    // width: 100,
+    // height: 100,
+    // backgroundColor: 'transparent',
+    //tintColor: "#4D6A61", // This will tint the icon to match your color scheme
+  },
+
+
 });
 
 export default LoginScreen;

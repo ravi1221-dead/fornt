@@ -141,6 +141,7 @@ const HomePage = () => {
   const [isWarning, setIsWarning] = useState(false);
   const recordingPulseAnim = useRef(new Animated.Value(1)).current;
   const timerInterval = useRef(null);
+  const [recordingState, setRecordingState] = useState('idle'); // 'idle', 'countdown', 'recording'
 
   // Countdown state (separate from recording timer)
   const [countdown, setCountdown] = useState(null); // null = no countdown
@@ -915,9 +916,11 @@ const HomePage = () => {
     if (isRecording) {
       Logger.debug(COMPONENT, "Currently recording, will stop");
       await stopListening();
+      setRecordingState('idle');
     } else {
       Logger.debug(COMPONENT, "Not recording, will start countdown first");
-
+ // Set state to countdown
+    setRecordingState('countdown');
       // Start countdown animation
       startCountdownPulseAnimation();
 
@@ -931,6 +934,9 @@ const HomePage = () => {
           clearInterval(interval);
           setCountdown(null);
           countdownPulseAnim.setValue(1); // Reset countdown animation
+          
+        // Set state to recording before starting
+        setRecordingState('recording');
 
           // Start recording
           (async () => {
@@ -938,6 +944,8 @@ const HomePage = () => {
               await startListening();
             } catch (err) {
               console.error("Error starting recording:", err);
+              // Reset to idle state on error
+            setRecordingState('idle');
             }
           })();
         } else {
@@ -1052,16 +1060,30 @@ const HomePage = () => {
         </Animated.View>
 
         {/* Tap prompts - positioned below the mic */}
-        <View style={HomeStyles.promptContainer}>
+        {/* <View style={HomeStyles.promptContainer}>
           {!isRecording && countdown === null && (
-            <Text style={HomeStyles.tapToRecordText}>Tap on mic to start</Text>
+            <Text style={HomeStyles.tapToRecordText}>Tap on mic to start {"\n"}Start Sharing Anonymously</Text>
           )}
           {isRecording && (
             <Text style={HomeStyles.tapToStopText}>
               Tap the Mic again to stop
             </Text>
           )}
-        </View>
+        </View> */}
+        {/* Tap prompts - positioned below the mic */}
+<View style={HomeStyles.promptContainer}>
+  {recordingState === 'idle' && (
+    <Text style={HomeStyles.tapToRecordText}>
+      Tap on Mic to  {"\n"} Start Sharing Anonymously
+    </Text>
+  )}
+
+  {recordingState === 'recording' && (
+    <Text style={HomeStyles.tapToStopText}>
+      Tap the Mic again to stop
+    </Text>
+  )}
+</View>
       </View>
 
       {/* Countdown Timer - Only visible during countdown */}
@@ -1270,11 +1292,12 @@ const HomeStyles = StyleSheet.create({
     paddingBottom: 270,
   },
   tapToStopText: {
-    fontSize: 20,
-    color: "#eb5454ff",
+    fontSize: 30,
+    //color: "#eb5454ff",
+    color: "#333",
     fontFamily: "fredoka",
     textAlign: "center",
-    fontWeight: "600",
+    fontWeight: "500",
     paddingBottom: 270,
   },
   timerSection: {

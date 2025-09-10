@@ -118,6 +118,9 @@ const ChatPage = () => {
   const [audioProgress, setAudioProgress] = useState({});
   const [audioCurrentTime, setAudioCurrentTime] = useState({});
   const [audioPausedPositions, setAudioPausedPositions] = useState({});
+  // ADD THESE NEW STATE VARIABLES FOR THE CONFIRMATION MODAL
+  const [showConfirmationModal, setShowConfirmationModal] = useState(false);
+  const [recordingResult, setRecordingResult] = useState(null);
 
   // Refs
   const videoRefs = useRef({});
@@ -151,6 +154,8 @@ const ChatPage = () => {
 
       // Add message to the list
       setMessages((prevMessages) => [...prevMessages, newMessage]);
+       // Clear input
+      setTextMessage("");
 
       // Send to backend
       await createMessageInBackend(newMessage);
@@ -250,6 +255,23 @@ const ChatPage = () => {
       }
     };
   }, [isListening, recordingStartTime]);
+  // Updated scroll-to-bottom function
+  const scrollToBottom = (animated = true) => {
+    if (flatListRef.current && messages.length > 0) {
+      try {
+        // Use scrollToIndex to be more precise
+        flatListRef.current.scrollToIndex({
+          index: messages.length - 1,
+          animated: animated,
+          viewPosition: 0.1, // Position the last message slightly above bottom
+        });
+      } catch (error) {
+        // Fallback to scrollToEnd if scrollToIndex fails
+        console.log('Fallback to scrollToEnd');
+        flatListRef.current.scrollToEnd({ animated });
+      }
+    }
+  };
 
   // WebSocket connection and real-time message handling
   useEffect(() => {
@@ -316,11 +338,9 @@ const ChatPage = () => {
                     const updatedMessages = [...prevMessages, newMessage];
 
                     // Auto-scroll to bottom for new messages
-                    setTimeout(() => {
-                      if (flatListRef.current) {
-                        flatListRef.current.scrollToEnd({ animated: true });
-                      }
-                    }, 100);
+                     setTimeout(() => {
+                    scrollToBottom(true);
+                  }, 150);
 
                     return updatedMessages;
                   } else {
@@ -472,12 +492,19 @@ const ChatPage = () => {
         const transformedMessages = backendMessages.map((msg) => {
           let profilePic = null;
 
-          if (msg.messageType === "audio") {
-            profilePic = require("./assets/mic_clean.png");
-          } else if (msg.messageType === "video") {
+          // if (msg.messageType === "audio") {
+          //   profilePic = require("./assets/mic_clean.png");
+          // } else if (msg.messageType === "video") {
+          //   profilePic = require("./assets/video.png");
+          // } else {
+          //   profilePic = null; // No icon for text or other types
+          // }
+           if (msg.messageType === "video") {
             profilePic = require("./assets/video.png");
+          } else if (msg.messageType === "audio") {
+            profilePic = require("./assets/mic_clean.png");
           } else {
-            profilePic = null; // No icon for text or other types
+            profilePic = require("./assets/chat_icon.png");
           }
 
           return {
@@ -733,6 +760,7 @@ const ChatPage = () => {
       return false;
     }
   };
+
 
   const getSignedUrl = async (audioUri) => {
     console.log("Getting signed URL for audio:", audioUri);
@@ -1329,6 +1357,7 @@ const ChatPage = () => {
       setRecording(null);
     }
   };
+  
 
   // Function to format recording duration
   const formatDuration = (startTime) => {
@@ -1709,6 +1738,11 @@ const ChatPage = () => {
     if (isListening) {
       console.log("🛑 [AUDIO] Currently listening, will stop");
       const result = await stopListening();
+      if (result && result.path) {
+      console.log("🎤 Recording complete, showing confirmation modal");
+      setRecordingResult(result);         // 👈 save result
+      setShowConfirmationModal(true);     // 👈 show modal
+    }
       return result; // Return the recording result
     } else {
       console.log("▶️ [AUDIO] Not listening, will start");
@@ -1783,6 +1817,94 @@ const ChatPage = () => {
         });
     }
   };
+  // ADD THESE NEW HANDLER FUNCTIONS FOR THE MODAL
+ // Replace your existing handleSendRecording function with this corrected version
+const handleSendRecording = async () => {
+  if (!recordingResult || !recordingResult.path) {
+    console.warn("No recording result to send");
+    setShowConfirmationModal(false);
+    setRecordingResult(null);
+    return;
+  }
+
+  try {
+    setIsUploadingAudio(true);
+    console.log("📤 [SEND_RECORDING] Uploading audio to S3");
+
+    // Upload to S3
+    const s3Url = await uploadAudioToS3(recordingResult.path);
+    
+    // Create message
+    const timestamp = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const newMessageId = `audio-msg-${Date.now()}`;
+    const newMessage = {
+      id: newMessageId,
+      sender: "me",
+      type: "audio",
+      audioUri: s3Url,
+      audioDuration: recordingResult.duration || "0:00",
+      timestamp: timestamp,
+      userId: userId,
+    };
+
+    // Add message to chat
+    setMessages((prev) => [...prev, newMessage]);
+    
+    // Send to backend
+    await createMessageInBackend(newMessage);
+
+    // Clean up local file
+    try {
+      await FileSystem.deleteAsync(recordingResult.path, { idempotent: true });
+      console.log("✅ [SEND_RECORDING] Local file cleaned up");
+    } catch (cleanupError) {
+      console.warn("⚠️ [SEND_RECORDING] Could not clean up local file:", cleanupError);
+    }
+
+    // Scroll to bottom
+    if (flatListRef.current) {
+      setTimeout(() => {
+        flatListRef.current.scrollToEnd({ animated: true });
+      }, 100);
+    }
+
+    console.log("✅ [SEND_RECORDING] Recording sent successfully");
+
+  } catch (error) {
+    console.error("❌ [SEND_RECORDING] Upload/send failed:", error);
+    Alert.alert(
+      "Upload Error", 
+      "Failed to send recording. Please try again."
+    );
+  } finally {
+    // Always cleanup modal state
+    setIsUploadingAudio(false);
+    setRecordingResult(null);
+    setShowConfirmationModal(false);
+  }
+};
+// Add this function to your ChatPage component
+const handleCancelRecording = async () => {
+  console.log("Cancel button pressed in confirmation modal");
+
+  if (recordingResult && recordingResult.path) {
+    try {
+      // Delete the recording file
+      await FileSystem.deleteAsync(recordingResult.path, { idempotent: true });
+      console.log("Recording cancelled and deleted");
+    } catch (error) {
+      console.error("Error deleting cancelled recording:", error);
+    }
+  }
+
+  // Close modal and reset
+  setShowConfirmationModal(false);
+  setRecordingResult(null);
+  setAudioUri(null);
+};
 
   const getVideoSignedUrl = async (videoUri) => {
     console.log("Getting signed URL for video:", videoUri);
@@ -2091,7 +2213,7 @@ const ChatPage = () => {
 
               {/* Time display */}
               <Text style={ChatPageStyles.timeDisplay}>
-                {formatTime(videoStatus.position)} /{" "}
+                {formatTime(videoStatus.position)} /
                 {formatTime(videoStatus.duration)}
               </Text>
             </View>
@@ -2138,9 +2260,15 @@ const ChatPage = () => {
               : ChatPageStyles.otherMessageContainer,
           ]}
         >
-          {!isUserMessage && (
+          {/* {!isUserMessage && (
             <Image
               source={item.profilePic || require("./assets/chat_icon.png")}
+              style={ChatPageStyles.chatAvatar}
+            />
+          )} */}
+          {!isUserMessage && (
+            <Image
+              source={item.profilePic || require("./assets/video.png")}
               style={ChatPageStyles.chatAvatar}
             />
           )}
@@ -2235,9 +2363,15 @@ const ChatPage = () => {
               : [ChatPageStyles.otherMessageContainer, { maxWidth: "75%" }],
           ]}
         >
-          {!isUserMessage && (
+          {/* {!isUserMessage && (
             <Image
               source={item.profilePic || require("./assets/chat_icon.png")}
+              style={ChatPageStyles.chatAvatar}
+            />
+          )} */}
+          {!isUserMessage && (
+            <Image
+              source={item.profilePic || require("./assets/mic_clean.png")}
               style={ChatPageStyles.chatAvatar}
             />
           )}
@@ -2306,79 +2440,73 @@ const ChatPage = () => {
                   />
                 </TouchableOpacity>
 
-                {/* Progress bar and time container */}
-                <View style={ChatPageStyles.progressAndTimeContainer}>
-                  {/* Progress bar - extends fully when not playing, adjusts when playing */}
-                  <View
-                    style={[
-                      ChatPageStyles.audioProgressContainer,
-                      {
-                        // When playing, give space for current time display
-                        marginRight:
-                          isThisAudioPlaying ||
-                          (currentlyPlayingId === item.id &&
-                            currentTime !== "0:00")
-                            ? 5
-                            : 10,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
+               {/* Fixed Progress bar and time container */}
+                  <View style={ChatPageStyles.progressAndTimeContainer}>
+                    {/* Progress bar with proper spacing */}
+                    <View style={ChatPageStyles.audioProgressContainer}>
+                      <View style={[
                         ChatPageStyles.audioProgressBackground,
                         {
-                          backgroundColor: isUserMessage
-                            ? "rgba(54, 50, 50, 0.3)"
-                            : "rgba(0, 0, 0, 0.2)",
-                        },
-                      ]}
-                    >
-                      <View
-                        style={[
-                          ChatPageStyles.audioProgressFill,
-                          {
-                            width: `${currentProgress}%`,
-                            backgroundColor: isUserMessage
-                              ? "#4f5982ff"
-                              : "#4A6CF7",
-                          },
-                        ]}
-                      />
+                          backgroundColor: isUserMessage 
+                            ? 'rgba(54, 50, 50, 0.3)' 
+                            : 'rgba(0, 0, 0, 0.2)',
+                        }
+                      ]}>
+                        <View 
+                          style={[
+                            ChatPageStyles.audioProgressFill,
+                            { 
+                              width: `${currentProgress}%`,
+                              backgroundColor: isUserMessage ? "#4f5982ff" : "#4A6CF7",
+                            }
+                          ]} 
+                        />
+                      </View>
                     </View>
-                  </View>
 
-                  {/* Time display - shows current time when playing */}
-                  {(isThisAudioPlaying ||
-                    (currentlyPlayingId === item.id &&
-                      currentTime !== "0:00")) && (
-                    <View style={ChatPageStyles.currentTimeContainer}>
+                    {/* Time display container - compact layout */}
+                    <View style={ChatPageStyles.timeDisplayContainer}>
+                      {/* Current time - only show when playing */}
+                      {(isThisAudioPlaying || (currentlyPlayingId === item.id && currentTime !== "0:00")) && (
+                        <Text
+                          style={[
+                            ChatPageStyles.audioCurrentTimeDisplay,
+                            isUserMessage
+                              ? ChatPageStyles.userText
+                              : ChatPageStyles.otherText,
+                          ]}                
+                        >
+                          {currentTime}
+                        </Text>
+                      )}
+      
+                      {/* Separator - only show when current time is visible */}
+                      {(isThisAudioPlaying || (currentlyPlayingId === item.id && currentTime !== "0:00")) && (
+                        <Text
+                          style={[
+                            ChatPageStyles.timeSeparator,
+                            isUserMessage
+                              ? ChatPageStyles.userText
+                              : ChatPageStyles.otherText,
+                          ]}
+                        >
+                          /
+                        </Text>
+                      )}
+
+                      {/* Total duration - always visible */}
                       <Text
                         style={[
-                          ChatPageStyles.audioCurrentTimeDisplay,
+                          ChatPageStyles.audioTimeDisplay,
                           isUserMessage
                             ? ChatPageStyles.userText
                             : ChatPageStyles.otherText,
                         ]}
                       >
-                        {currentTime} {"/"}
+                        {item.audioDuration || "0:00"}
                       </Text>
                     </View>
-                  )}
-
-                  {/* Total duration - always visible */}
-                  <View style={ChatPageStyles.audioTimeContainer}>
-                    <Text
-                      style={[
-                        ChatPageStyles.audioTimeDisplay,
-                        isUserMessage
-                          ? ChatPageStyles.userText
-                          : ChatPageStyles.otherText,
-                      ]}
-                    >
-                      {item.audioDuration || "0:00"}
-                    </Text>
-                  </View>
-                </View>
+                  </View> 
               </View>
             </View>
 
@@ -2531,9 +2659,17 @@ const ChatPage = () => {
           data={messages}
           renderItem={renderMessageItem}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={ChatPageStyles.messageList}
+          contentContainerStyle={[ChatPageStyles.messageList,{ paddingBottom: 140, 
+              flexGrow: 1,
+            }
+             // Add bottom padding for mic container
+          ]}
+          style={{ marginBottom: 70 }}
           inverted={false}
           showsVerticalScrollIndicator={false}
+          maintainVisibleContentPosition={{
+            minIndexForVisible: 0,
+          }}
           ListEmptyComponent={
             <View style={ChatPageStyles.emptyChatContainer}>
               <Text style={ChatPageStyles.emptyChatText}>
@@ -2543,116 +2679,180 @@ const ChatPage = () => {
           }
           onContentSizeChange={() => {
             if (messages.length > 0 && flatListRef.current) {
+              setTimeout(() => {
               flatListRef.current.scrollToEnd({ animated: true });
+               }, 150);
             }
+          }}
+           onLayout={() => {
+            // Auto-scroll to bottom when component mounts
+            if (messages.length > 0 && flatListRef.current) {
+              setTimeout(() => {
+                flatListRef.current.scrollToEnd({ animated: false });
+              }, 300);
+          }
           }}
         />
       </LinearGradient>
+{/* New bottom container for mic button */}
+      <View style={ChatPageStyles.bottomContainer}>
+        <View style={ChatPageStyles.micContainer}>
+          <TouchableOpacity
+            style={[
+              ChatPageStyles.micButtonAnimated,
+              isListening && ChatPageStyles.micButtonPulse,
+              (isUploadingAudio || isPreparingRecording || isStoppingRecording) &&
+                ChatPageStyles.disabledButton,
+            ]}
+            onPress={async () => {
+              console.log("🎙️ [MIC_BUTTON] Mic button pressed");
 
-      {/* Mic-only input container */}
-      <View style={ChatPageStyles.inputContainer}>
-        <TouchableOpacity
-          style={[
-            ChatPageStyles.micButtonAnimated,
-            isListening && ChatPageStyles.micButtonPulse,
-            (isUploadingAudio || isPreparingRecording || isStoppingRecording) &&
-              ChatPageStyles.disabledButton,
-          ]}
-          onPress={async () => {
-            console.log("🎙️ [MIC_BUTTON] Mic button pressed");
-
-            if (!hasPermission) {
-              Alert.alert(
-                "Permission Required",
-                "Microphone permission is required to record audio."
-              );
-              return;
-            }
-
-            try {
-              if (isListening) {
-                console.log("🛑 [MIC_BUTTON] Stopping recording");
-                const result = await handleRecordingToggle();
-
-                if (result && result.path) {
-                  console.log(
-                    "📤 [MIC_BUTTON] Recording completed, uploading to S3"
-                  );
-                  setIsUploadingAudio(true);
-
-                  try {
-                    const s3Url = await uploadAudioToS3(result.path);
-                    const timestamp = new Date().toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    });
-                    const newMessageId = `audio-msg-${Date.now()}`;
-                    const newMessage = {
-                      id: newMessageId,
-                      sender: "me",
-                      type: "audio",
-                      audioUri: s3Url,
-                      audioDuration: result.duration || "0:00",
-                      timestamp,
-                      userId,
-                    };
-
-                    setMessages((prev) => [...prev, newMessage]);
-                    await createMessageInBackend(newMessage);
-
-                    if (flatListRef.current) {
-                      setTimeout(() => {
-                        flatListRef.current.scrollToEnd({ animated: true });
-                      }, 100);
-                    }
-
-                    try {
-                      await FileSystem.deleteAsync(result.path);
-                    } catch (err) {
-                      console.warn("⚠️ Could not clean up local file:", err);
-                    }
-                  } catch (uploadError) {
-                    console.error("❌ Upload failed:", uploadError);
-                    Alert.alert(
-                      "Upload Error",
-                      "Failed to upload audio. Please try again."
-                    );
-                  } finally {
-                    setIsUploadingAudio(false);
-                  }
-                }
-              } else {
-                console.log("▶️ [MIC_BUTTON] Starting recording");
-                await handleRecordingToggle();
+              if (!hasPermission) {
+                Alert.alert(
+                  "Permission Required",
+                  "Microphone permission is required to record audio."
+                );
+                return;
               }
-            } catch (error) {
-              console.error("❌ Mic error:", error);
-              Alert.alert(
-                "Recording Error",
-                "Failed to record audio. Please try again."
-              );
-              setIsListening(false);
-              setIsUploadingAudio(false);
+
+              try {
+                if (isListening) {
+                  // console.log("🛑 [MIC_BUTTON] Stopping recording");
+                  // const result = await handleRecordingToggle();
+
+                  // if (result && result.path) {
+                  //   console.log(
+                  //     "📤 [MIC_BUTTON] Recording completed, uploading to S3"
+                  //   );
+                  //   setIsUploadingAudio(true);
+
+                  //   try {
+                  //     const s3Url = await uploadAudioToS3(result.path);
+                  //     const timestamp = new Date().toLocaleTimeString([], {
+                  //       hour: "2-digit",
+                  //       minute: "2-digit",
+                  //     });
+                  //     const newMessageId = `audio-msg-${Date.now()}`;
+                  //     const newMessage = {
+                  //       id: newMessageId,
+                  //       sender: "me",
+                  //       type: "audio",
+                  //       audioUri: s3Url,
+                  //       audioDuration: result.duration || "0:00",
+                  //       timestamp,
+                  //       userId,
+                  //     };
+  
+                  //     setMessages((prev) => [...prev, newMessage]);
+                  //     await createMessageInBackend(newMessage);
+
+                  //     if (flatListRef.current) {
+                  //       setTimeout(() => {
+                  //         flatListRef.current.scrollToEnd({ animated: true });
+                  //       }, 100);
+                  //     }
+
+                  //     try {
+                  //       await FileSystem.deleteAsync(result.path);
+                  //     } catch (err) {
+                  //       console.warn("⚠️ Could not clean up local file:", err);
+                  //     }
+                  //   } catch (uploadError) {
+                  //     console.error("❌ Upload failed:", uploadError);
+                  //     Alert.alert(
+                  //       "Upload Error",
+                  //       "Failed to upload audio. Please try again."
+                  //     );
+                  //   } finally {
+                  //     setIsUploadingAudio(false);
+                  //   }
+                  // }
+                  console.log("🛑 [MIC_BUTTON] Stopping recording");
+  await handleRecordingToggle();  // ✅ this alone will show the modal
+
+                } else {
+                  console.log("▶️ [MIC_BUTTON] Starting recording");
+                  await handleRecordingToggle();
+                }
+              } catch (error) {
+                console.error("❌ Mic error:", error);
+                Alert.alert(
+                  "Recording Error",
+                  "Failed to record audio. Please try again."
+                );
+                setIsListening(false);
+                setIsUploadingAudio(false);
+              }
+            }}
+            disabled={
+              isUploadingAudio ||
+              isPreparingRecording ||
+              isStoppingRecording ||
+              !hasPermission
             }
-          }}
-          disabled={
-            isUploadingAudio ||
-            isPreparingRecording ||
-            isStoppingRecording ||
-            !hasPermission
-          }
-        >
-          {isPreparingRecording || isStoppingRecording || isUploadingAudio ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Ionicons
-              name={isListening ? "stop" : "mic"}
-              size={36}
-              color="#fff"
-            />
-          )}
-        </TouchableOpacity>
+          >
+            {isPreparingRecording || isStoppingRecording || isUploadingAudio ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Ionicons
+                name={isListening ? "stop" : "mic"}
+                size={36}
+                color="#fff"
+              />
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
+
+     
+       {/* ADD THE CONFIRMATION MODAL HERE - BEFORE YOUR EXISTING MODALS */}
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={showConfirmationModal}
+        onRequestClose={() => setShowConfirmationModal(false)}
+      >
+        <View style={ChatPageStyles.modalOverlay}>
+          <View style={ChatPageStyles.modalContainer}>
+            <LinearGradient
+              colors={["#f0f8ff", "#e6f3ff"]}
+              style={ChatPageStyles.modalContent}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Text style={ChatPageStyles.modalTitle}>Recording Complete!</Text>
+              <Text style={ChatPageStyles.modalMessage}>
+                Do you want to send this recording or cancel it?
+              </Text>
+
+              <View style={ChatPageStyles.modalButtonContainer}>
+                <TouchableOpacity
+                  style={[ChatPageStyles.modalButton, ChatPageStyles.cancelButton]}
+                  onPress={handleCancelRecording}
+                  activeOpacity={0.8}
+                >
+                  <Text style={ChatPageStyles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[ChatPageStyles.modalButton, ChatPageStyles.sendButton]}
+                  onPress={handleSendRecording}
+                  activeOpacity={0.8}
+                >
+                  <LinearGradient
+                    colors={["#4CAF50", "#45a049"]}
+                    style={ChatPageStyles.sendButtonGradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <Text style={ChatPageStyles.sendButtonText}>Send</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
+            </LinearGradient>
+          </View>
+        </View>
+      </Modal>
 
       {/* Fullscreen Video Modal */}
       <FullscreenVideoModal
@@ -2701,62 +2901,63 @@ const ChatPage = () => {
                 }
 
                 try {
-                  const result = await handleRecordingToggle();
+                  // const result = await handleRecordingToggle();
 
-                  if (result && result.path) {
-                    console.log("📤 [OVERLAY] Recording completed, uploading");
-                    setIsUploadingAudio(true);
+                  // if (result && result.path) {
+                  //   console.log("📤 [OVERLAY] Recording completed, uploading");
+                  //   setIsUploadingAudio(true);
 
-                    try {
-                      const s3Url = await uploadAudioToS3(result.path);
+                  //   try {
+                  //     const s3Url = await uploadAudioToS3(result.path);
 
-                      const timestamp = new Date().toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      });
-                      const newMessageId = `audio-msg-${Date.now()}`;
-                      const newMessage = {
-                        id: newMessageId,
-                        sender: "me",
-                        type: "audio",
-                        audioUri: s3Url,
-                        audioDuration: result.duration || "0:00",
-                        timestamp: timestamp,
-                        userId: userId,
-                      };
+                  //     const timestamp = new Date().toLocaleTimeString([], {
+                  //       hour: "2-digit",
+                  //       minute: "2-digit",
+                  //     });
+                  //     const newMessageId = `audio-msg-${Date.now()}`;
+                  //     const newMessage = {
+                  //       id: newMessageId,
+                  //       sender: "me",
+                  //       type: "audio",
+                  //       audioUri: s3Url,
+                  //       audioDuration: result.duration || "0:00",
+                  //       timestamp: timestamp,
+                  //       userId: userId,
+                  //     };
 
-                      setMessages((prevMessages) => [
-                        ...prevMessages,
-                        newMessage,
-                      ]);
-                      await createMessageInBackend(newMessage);
+                  //     setMessages((prevMessages) => [
+                  //       ...prevMessages,
+                  //       newMessage,
+                  //     ]);
+                  //     await createMessageInBackend(newMessage);
 
-                      // Clean up
-                      try {
-                        await FileSystem.deleteAsync(result.path);
-                      } catch (cleanupError) {
-                        console.warn(
-                          "Could not clean up local file:",
-                          cleanupError
-                        );
-                      }
+                  //     // Clean up
+                  //     try {
+                  //       await FileSystem.deleteAsync(result.path);
+                  //     } catch (cleanupError) {
+                  //       console.warn(
+                  //         "Could not clean up local file:",
+                  //         cleanupError
+                  //       );
+                  //     }
 
-                      // Scroll to bottom
-                      if (flatListRef.current) {
-                        setTimeout(() => {
-                          flatListRef.current.scrollToEnd({ animated: true });
-                        }, 100);
-                      }
-                    } catch (uploadError) {
-                      console.error("Error uploading audio:", uploadError);
-                      Alert.alert(
-                        "Upload Error",
-                        "Failed to upload audio. Please try again."
-                      );
-                    } finally {
-                      setIsUploadingAudio(false);
-                    }
-                  }
+                  //     // Scroll to bottom
+                  //     if (flatListRef.current) {
+                  //       setTimeout(() => {
+                  //         flatListRef.current.scrollToEnd({ animated: true });
+                  //       }, 100);
+                  //     }
+                  //   } catch (uploadError) {
+                  //     console.error("Error uploading audio:", uploadError);
+                  //     Alert.alert(
+                  //       "Upload Error",
+                  //       "Failed to upload audio. Please try again."
+                  //     );
+                  //   } finally {
+                  //     setIsUploadingAudio(false);
+                  //   }
+                  // }
+                  await handleRecordingToggle();  // ✅ modal will handle confirmation
                 } catch (error) {
                   console.error("Error stopping recording:", error);
                   Alert.alert(
@@ -2861,13 +3062,6 @@ const ChatPageStyles = StyleSheet.create({
     fontSize: 14,
     marginLeft: 5,
   },
-  chatContainer: {
-    flex: 1,
-  },
-  messageList: {
-    paddingVertical: 15,
-    paddingHorizontal: 10,
-  },
   emptyChatContainer: {
     flex: 1,
     justifyContent: "center",
@@ -2899,15 +3093,15 @@ const ChatPageStyles = StyleSheet.create({
     borderRadius: 15,
     marginRight: 5,
   },
-  videoIconAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#e0e0e0",
-    justifyContent: "center",
-    alignItems: "center",
-    marginHorizontal: 5,
-  },
+  // videoIconAvatar: {
+  //   width: 30,
+  //   height: 30,
+  //   borderRadius: 15,
+  //   backgroundColor: "#e0e0e0",
+  //   justifyContent: "center",
+  //   alignItems: "center",
+  //   marginHorizontal: 5,
+  // },
   messageBubble: {
     borderRadius: 18,
     paddingHorizontal: 12,
@@ -2940,6 +3134,8 @@ const ChatPageStyles = StyleSheet.create({
   },
   otherText: {
     color: "#333",
+     fontWeight: 'bold',
+    fontSize: 13,
   },
   messageTime: {
     fontSize: 12,
@@ -2950,6 +3146,7 @@ const ChatPageStyles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 8,
     paddingHorizontal: 4,
+    minHeight: 40,
   },
 
   // New larger play button style
@@ -2957,30 +3154,24 @@ const ChatPageStyles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+    borderWidth: Platform.OS === 'android' ? 1 : 0,
+    borderColor: 'rgba(255,255,255,0.3)',
   },
   // New container for progress bar and time
   progressAndTimeContainer: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
+     minHeight: 20,
   },
 
   audioDuration: {
     fontSize: 14,
     marginLeft: 5,
   },
-  // inputContainer: {
-  //   flexDirection: "row",
-  //   alignItems: "center",
-  //   paddingHorizontal: 10,
-  //   paddingVertical: 8,
-  //   backgroundColor: "#fff",
-  //   borderTopWidth: 1,
-  //   borderTopColor: "#e0e0e0",
-  // },
   textInput: {
     flex: 1,
     borderWidth: 1,
@@ -3323,74 +3514,54 @@ const ChatPageStyles = StyleSheet.create({
     backgroundColor: "#000",
     borderRadius: 12,
   },
-  micButtonAnimated: {
-    backgroundColor: "#0084FF",
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  micButtonPulse: {
-    shadowColor: "#0084FF",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 10,
-    elevation: 10,
-    transform: [{ scale: 1.1 }],
-  },
-  inputContainer: {
-    position: "absolute",
-    bottom: 30, // controls how high above the bottom the mic is
-    left: 0,
-    right: 0,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "transparent", // removes white bar
-    padding: 0,
-    zIndex: 100,
-  },
   videoDuration: {
     fontSize: 13,
     color: "#D9F4E3", // Back to original color
     fontWeight: "bold",
     marginBottom: 2,
-    backgroundColor: "transparent",
-  },
+    backgroundColor: 'transparent', 
+  }, 
   audioProgressContainer: {
     flex: 1,
     justifyContent: "center",
-    marginRight: 10,
+    marginRight: 4,
+    height: 20,
   },
   audioProgressBackground: {
-    height: 3,
-    borderRadius: 1.5,
+    height: 6,
+    borderRadius: 5,
     overflow: "hidden",
   },
   audioProgressFill: {
     height: "100%",
     borderRadius: 1.5,
+     minWidth: 1,
     // Color will be set dynamically based on message type
   },
-  audioTimeContainer: {
-    minWidth: 40,
-    justifyContent: "center",
-    alignItems: "flex-end",
-  },
-  currentTimeContainer: {
-    minWidth: 35,
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: 10,
-  },
   audioTimeDisplay: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "500",
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+  },
+  timeDisplayContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    minWidth: 40, // Minimum width for time display
+  },
+  timeSeparator: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginHorizontal: 2, // Small space around separator
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   audioCurrentTimeDisplay: {
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 13,
+    fontWeight: "500",
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   audioMessageWrapper: {
     flex: 1,
@@ -3414,6 +3585,145 @@ const ChatPageStyles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "bold",
   },
+   micButtonAnimated: {
+    backgroundColor: "#0084FF",
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#0084FF",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+
+  micButtonPulse: {
+    shadowColor: "#0084FF",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 20,
+    elevation: 15,
+    transform: [{ scale: 1.1 }],
+  },
+  bottomContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 70, // Container height
+    backgroundColor: 'rgba(223, 229, 234, 0.95)', // Slightly transparent white
+    borderTopWidth: 1,
+    borderTopColor: '#1c1a1aff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 5,
+    zIndex: 1000
+  },
+  micContainer: {
+    position: 'absolute',
+    top: -30, // Half of mic button height (80/2) to position it half outside
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inputContainer: {
+    // Remove all absolute positioning styles
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    backgroundColor: "black",
+  },
+  chatContainer: {
+    flex: 1,
+    marginBottom: 0, // Remove any bottom margin
+  },
+  messageList: {
+    paddingVertical: 15,
+    paddingHorizontal: 10,
+    paddingBottom: 120, // Space for the bottom container + mic button
+    flexGrow: 1,
+  },
+    // ADD THESE NEW MODAL STYLES
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalContainer: {
+    width: "85%",
+    borderRadius: 20,
+    overflow: "hidden",
+    elevation: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+  },
+  modalContent: {
+    padding: 30,
+    alignItems: "center",
+  },
+  modalTitle: {
+    fontSize: 24,
+    //fontFamily: "fredoka",
+    fontWeight: "bold",
+    color: "#2c3e50",
+    marginBottom: 15,
+    textAlign: "center",
+  },
+  modalMessage: {
+    fontSize: 16,
+    color: "#34495e",
+    textAlign: "center",
+    marginBottom: 30,
+    lineHeight: 22,
+  },
+  modalButtonContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    width: "100%",
+    gap: 15,
+  },
+  modalButton: {
+    flex: 1,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  cancelButton: {
+    backgroundColor: "#95a5a6",
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+  },
+  cancelButtonText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  sendButton: {
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  sendButtonGradient: {
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+  },
+  sendButtonText: {
+    color: "#fff",
+    fontSize: 16,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+
+
 });
 
 export default ChatPage;

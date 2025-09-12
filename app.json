@@ -68,9 +68,9 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "fe9d39b4-740f-4676-af8e-c57584fe112b"
+        // "projectId": "340fa5b6-2344-44f1-96e0-19736b1155a2"
+        "projectId": "68ddd16d-a9cb-47e7-b1d6-654ea0b09036"
       }
-    },
-    "owner": "narusaranya"
+    }
   }
 }

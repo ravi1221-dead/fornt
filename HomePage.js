@@ -12,8 +12,8 @@ import {
 } from "react-native";
 import { useFonts, Knewave_400Regular } from "@expo-google-fonts/knewave";
 import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
-import { LuckiestGuy_400Regular } from "@expo-google-fonts/luckiest-guy";
 import { FredokaOne_400Regular } from "@expo-google-fonts/fredoka-one";
+import {Anton_400Regular} from "@expo-google-fonts/anton"
 import { Bangers_400Regular } from "@expo-google-fonts/bangers";
 //import * as SplashScreen from "expo-splash-screen";
 import { FontAwesome5, Ionicons } from "@expo/vector-icons";
@@ -24,7 +24,7 @@ import * as FileSystem from "expo-file-system";
 import { theme, globalStyles } from "./GlobalStyles";
 import * as Device from "expo-device";
 
-//SplashScreen.preventAutoHideAsync();
+// SplashScreen.preventAutoHideAsync();
 
 // Logger utility for consistent and informative logging
 const Logger = {
@@ -114,14 +114,24 @@ const HomePage = () => {
   const userId = route.params?.userId;
   Logger.debug(COMPONENT, "Route params received", { userId });
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Knewave: Knewave_400Regular,
     KolkerBrush: KolkerBrush_400Regular,
-    lucky: LuckiestGuy_400Regular,
     fredoka: FredokaOne_400Regular,
     bangers: Bangers_400Regular,
+    anton: Anton_400Regular
   });
   Logger.debug(COMPONENT, "Fonts loading status", { fontsLoaded });
+
+  // useEffect(() => {
+  //   if (fontError) {
+  //    Logger.error(COMPONENT, "Font loading error", fontError);
+  //   }
+  //   if (fontsLoaded) {
+  //     Logger.info(COMPONENT, "All fonts loaded successfully");
+  //     SplashScreen.hideAsync();
+  //   }
+  // }, [fontsLoaded, fontError]);
 
   const [isRecording, setIsRecording] = useState(false);
   const [recording, setRecording] = useState(null);
@@ -135,19 +145,24 @@ const HomePage = () => {
   const [showConfirmationModal, setShowConfirmationModal] = useState(false);
   const [recordingResult, setRecordingResult] = useState(null);
 
+  // Audio Preview States
+  const [previewSound, setPreviewSound] = useState(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackPosition, setPlaybackPosition] = useState(0);
+  const [playbackDuration, setPlaybackDuration] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+
   // Recording countdown timer state (separate from recording timer)
   const [timeLeft, setTimeLeft] = useState(299); // 4:59 in seconds
   const [timerMessage, setTimerMessage] = useState("");
   const [isWarning, setIsWarning] = useState(false);
-  const recordingPulseAnim = useRef(new Animated.Value(1)).current;
   const timerInterval = useRef(null);
-  const [recordingState, setRecordingState] = useState('idle'); // 'idle', 'countdown', 'recording'
 
   // Countdown state (separate from recording timer)
   const [countdown, setCountdown] = useState(null); // null = no countdown
-  const countdownPulseAnim = useRef(new Animated.Value(1)).current;
 
-  // Simplified animation refs - only need scale for pop in/out
+  // FIXED: Separate animation refs for mic only (removed synchronized animations)
   const micScale = useRef(new Animated.Value(1)).current;
 
   // Cross-platform recording options
@@ -177,28 +192,13 @@ const HomePage = () => {
     options: RECORDING_OPTIONS[Platform.OS],
   });
 
-  // Synchronized animation for both mic and timer
-  const startSynchronizedPulseAnimation = () => {
+  // FIXED: Independent mic animation (no synchronization with timer)
+  const startMicPulseAnimation = () => {
     Logger.animation(
-      "startSynchronizedPulseAnimation",
-      "Starting synchronized pulse animation for mic and timer"
+      "startMicPulseAnimation",
+      "Starting independent mic pulse animation"
     );
-
-    const pulseAnimation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(recordingPulseAnim, {
-          toValue: 1.1,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-        Animated.timing(recordingPulseAnim, {
-          toValue: 1,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-
+    
     const micAnimation = Animated.loop(
       Animated.sequence([
         Animated.timing(micScale, {
@@ -213,43 +213,17 @@ const HomePage = () => {
         }),
       ])
     );
-
-    pulseAnimation.start();
+    
     micAnimation.start();
-  };
-
-  // Countdown pulse animation (separate from recording timer)
-  const startCountdownPulseAnimation = () => {
-    Logger.animation(
-      "startCountdownPulseAnimation",
-      "Starting countdown pulse animation"
-    );
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(countdownPulseAnim, {
-          toValue: 1.2,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-        Animated.timing(countdownPulseAnim, {
-          toValue: 1,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
   };
 
   // Recording timer management (separate from countdown)
   useEffect(() => {
-    Logger.timer("Recording timer management", {
-      isRecording,
-      timeLeft: timeLeft,
-    });
+    Logger.timer("Recording timer management", { isRecording, timeLeft: timeLeft });
 
     if (isRecording) {
-      // Start synchronized animation for both mic and timer
-      startSynchronizedPulseAnimation();
+      // FIXED: Start only mic animation (removed timer animation)
+      startMicPulseAnimation();
 
       // Reset recording timer state
       setTimeLeft(299); // 4:59
@@ -261,23 +235,20 @@ const HomePage = () => {
       timerInterval.current = setInterval(() => {
         setTimeLeft((prevTime) => {
           if (prevTime <= 0) {
-            Logger.timer("Recording timer reached zero", {
-              action: "clearing interval",
-            });
+            Logger.timer("Recording timer reached zero", { action: "clearing interval" });
             clearInterval(timerInterval.current);
             return 0;
           }
           return prevTime - 1;
         });
       }, 1000);
-      Logger.timer("Recording timer countdown started", {
-        interval: "1 second",
-      });
+      Logger.timer("Recording timer countdown started", { interval: "1 second" });
     } else {
       // Clean up recording timer
       Logger.timer("Cleaning up recording timer", { isRecording });
       clearInterval(timerInterval.current);
-      recordingPulseAnim.setValue(1);
+      // FIXED: Reset only mic animation (no timer animation)
+      micScale.setValue(1);
     }
 
     return () => {
@@ -342,10 +313,7 @@ const HomePage = () => {
       }
     };
 
-    // Only request permissions if fonts are loaded
-    if (fontsLoaded) {
-      requestPermissions();
-    }
+    requestPermissions();
 
     // Clean up any existing recordings when component mounts
     return () => {
@@ -385,6 +353,13 @@ const HomePage = () => {
 
     setupRecordingsDirectory();
   }, []);
+
+  // Clean up audio preview when modal closes
+  useEffect(() => {
+    if (!showConfirmationModal) {
+      cleanupAudioPreview();
+    }
+  }, [showConfirmationModal]);
 
   // Function to safely check recording status
   const isRecordingActive = async (rec) => {
@@ -439,11 +414,294 @@ const HomePage = () => {
     }
   };
 
+  // Audio Preview Functions
+  const cleanupAudioPreview = async () => {
+    try {
+      Logger.audio("Cleanup audio preview", "Starting cleanup");
+    
+      if (previewSound) {
+        Logger.audio("Stopping and unloading preview sound", { previewSound: true });
+      
+        // Stop playback first if playing
+        const status = await previewSound.getStatusAsync().catch(() => null);
+        if (status && status.isPlaying) {
+          await previewSound.stopAsync().catch((err) => 
+            Logger.warn(COMPONENT, "Error stopping during cleanup", err)
+          );
+        }
+      
+        // Then unload
+        await previewSound.unloadAsync().catch((err) => 
+          Logger.warn(COMPONENT, "Error unloading during cleanup", err)
+        );
+        setPreviewSound(null);
+      }
+  
+      // Reset all preview states
+      setIsPlaying(false);
+      setPlaybackPosition(0);
+      setPlaybackDuration(0);
+      setIsLoading(false);
+      setIsDragging(false);
+  
+      Logger.audio("Audio preview cleanup complete", { success: true });
+    } catch (error) {
+      Logger.error(COMPONENT, "Error cleaning up audio preview", error);
+      // Force reset states even if cleanup fails
+      setPreviewSound(null);
+      setIsPlaying(false);
+      setPlaybackPosition(0);
+      setPlaybackDuration(0);
+      setIsLoading(false);
+      setIsDragging(false);
+    }
+  };
+
+const loadAudioForPreview = async (audioPath) => {
+    try {
+      Logger.audio("Loading audio for preview", { audioPath });
+      setIsLoading(true);
+
+      // Clean up any existing sound first
+      await cleanupAudioPreview();
+
+      // Create new sound object with enhanced configuration
+      const { sound } = await Audio.Sound.createAsync(
+        { uri: audioPath },
+        { 
+          shouldPlay: false,
+          progressUpdateIntervalMillis: 100,
+          positionMillis: 0,
+          volume: 1.0,
+          rate: 1.0,
+          shouldCorrectPitch: true,
+          // Add these properties for better mobile compatibility
+          isLooping: false, // Explicitly disable looping
+        }
+      );
+
+      // Get initial status and verify the sound is properly loaded
+      const initialStatus = await sound.getStatusAsync();
+      if (!initialStatus.isLoaded) {
+        throw new Error("Audio file failed to load properly");
+      }
+
+      Logger.audio("Audio loaded successfully", { 
+        duration: initialStatus.durationMillis,
+        isLoaded: initialStatus.isLoaded 
+      });
+
+      setPreviewSound(sound);
+      setPlaybackDuration(initialStatus.durationMillis || 0);
+      setPlaybackPosition(0);
+      setIsPlaying(false);
+
+      // Enhanced status update callback with better completion detection
+      sound.setOnPlaybackStatusUpdate((status) => {
+        if (status.isLoaded) {
+          // Only update position if we're not manually seeking
+          if (!isDragging) {
+            setPlaybackPosition(status.positionMillis || 0);
+          }
+        
+          setIsPlaying(status.isPlaying || false);
+        
+          // IMPROVED: Multiple completion checks for better mobile compatibility
+          const currentPosition = status.positionMillis || 0;
+          const duration = status.durationMillis || 0;
+          const isNearEnd = duration > 0 && currentPosition >= (duration - 100); // Within 100ms of end
+          const hasFinished = status.didJustFinish;
+          
+          // Check for completion using multiple conditions
+          if (hasFinished || isNearEnd) {
+            Logger.audio("Playback completion detected", { 
+              didJustFinish: hasFinished,
+              isNearEnd: isNearEnd,
+              position: currentPosition,
+              duration: duration
+            });
+            
+            // Stop playback immediately to prevent looping
+            handleAudioCompletion(sound);
+          }
+        } else if (status.error) {
+          Logger.error(COMPONENT, "Audio playback error", status.error);
+          setIsPlaying(false);
+        }
+      });
+
+      setIsLoading(false);
+      Logger.audio("Audio preview setup complete", { success: true });
+
+    } catch (error) {
+      Logger.error(COMPONENT, "Error loading audio for preview", error);
+      setIsLoading(false);
+    
+      // Cleanup on error
+      await cleanupAudioPreview();
+    
+      // Show user-friendly error
+      alert("Unable to load audio preview. The recording may be corrupted.");
+    }
+  };
+
+  useEffect(() => {
+    if (!showConfirmationModal && !recordingResult) {
+      // Only cleanup when modal is closed AND no recording result exists
+      cleanupAudioPreview();
+    }
+  }, [showConfirmationModal, recordingResult]);
+
+  const handleAudioCompletion = async (sound) => {
+    try {
+      Logger.audio("Handling audio completion", { action: "stopping_and_resetting" });
+      
+      // Immediately stop playback to prevent any looping
+      await sound.stopAsync();
+      
+      // Reset position to beginning
+      await sound.setPositionAsync(0);
+      
+      // Update UI states
+      setIsPlaying(false);
+      setPlaybackPosition(0);
+      
+      Logger.audio("Audio completion handled", { success: true });
+    } catch (error) {
+      Logger.error(COMPONENT, "Error handling audio completion", error);
+      // Force UI reset even if audio operations fail
+      setIsPlaying(false);
+      setPlaybackPosition(0);
+    }
+  };
+
+  // Enhanced audio preview functions
+  const seekToPosition = async (percentage) => {
+    try {
+      if (!previewSound || !playbackDuration) return;
+    
+      const newPosition = Math.max(0, Math.min(playbackDuration, (percentage / 100) * playbackDuration));
+      Logger.audio("Seeking to position", { percentage, newPosition, duration: playbackDuration });
+  
+      await previewSound.setPositionAsync(newPosition);
+      setPlaybackPosition(newPosition);
+    } catch (error) {
+      Logger.error(COMPONENT, "Error seeking audio position", error);
+    }
+  };
+
+  const handleProgressBarPress = (event) => {
+    if (!playbackDuration || isDragging) return;
+
+    const { locationX } = event.nativeEvent;
+    const progressBarWidth = width * 0.6; // Adjust based on your progress bar width
+    const percentage = (locationX / progressBarWidth) * 100;
+
+    seekToPosition(Math.max(0, Math.min(100, percentage)));
+  };
+
+  const togglePlayback = async () => {
+    try {
+      if (!previewSound) {
+        Logger.warn(COMPONENT, "No preview sound available");
+        return;
+      }
+
+      const status = await previewSound.getStatusAsync();
+      Logger.audio("Toggle playback - Current status", { 
+        isPlaying: status.isPlaying,
+        position: status.positionMillis,
+        duration: status.durationMillis,
+        didJustFinish: status.didJustFinish 
+      });
+
+      // IMPROVED: Better completion detection for mobile
+      const currentPosition = status.positionMillis || 0;
+      const duration = status.durationMillis || 0;
+      const isAtEnd = duration > 0 && currentPosition >= (duration - 50); // Within 50ms of end
+
+      // If audio finished or is at the end, reset to beginning
+      if (status.didJustFinish || isAtEnd) {
+        Logger.audio("Audio at end, resetting to beginning", { 
+          didJustFinish: status.didJustFinish,
+          isAtEnd: isAtEnd,
+          position: currentPosition,
+          duration: duration
+        });
+        
+        await previewSound.stopAsync();
+        await previewSound.setPositionAsync(0);
+        setPlaybackPosition(0);
+        setIsPlaying(false);
+      
+        // Wait a moment for the position to be set
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+
+      const updatedStatus = await previewSound.getStatusAsync();
+    
+      if (updatedStatus.isPlaying) {
+        // Pause playback
+        Logger.audio("Pausing playback", { action: "pause" });
+        await previewSound.pauseAsync();
+        setIsPlaying(false);
+      } else {
+        // Start/resume playback with explicit loop prevention
+        Logger.audio("Starting/resuming playback", { action: "play" });
+        
+        // Ensure we're not at the end before playing
+        const currentPos = updatedStatus.positionMillis || 0;
+        const dur = updatedStatus.durationMillis || 0;
+        
+        if (dur > 0 && currentPos >= (dur - 50)) {
+          // Reset to beginning if we're too close to the end
+          await previewSound.setPositionAsync(0);
+          setPlaybackPosition(0);
+        }
+        
+        await previewSound.playAsync();
+        setIsPlaying(true);
+      }
+    } catch (error) {
+      Logger.error(COMPONENT, "Error toggling playback", error);
+      // Reset states on error
+      setIsPlaying(false);
+      setPlaybackPosition(0);
+    }
+  }
+
+  const stopPlayback = async () => {
+    try {
+      if (!previewSound) return;
+
+      Logger.audio("Stopping playback", { action: "stop" });
+      await previewSound.stopAsync();
+      await previewSound.setPositionAsync(0); // Ensure position is reset
+      setPlaybackPosition(0);
+      setIsPlaying(false);
+      Logger.audio("Playback stopped and reset", { success: true });
+    } catch (error) {
+      Logger.error(COMPONENT, "Error stopping playback", error);
+      // Ensure states are reset even if stop fails
+      setIsPlaying(false);
+      setPlaybackPosition(0);
+    }
+  };
+
+
+  // Format playback time for display
+  const formatPlaybackTime = (milliseconds) => {
+    const seconds = Math.floor(milliseconds / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
   // Function to delete recording file
   const deleteRecording = async (filePath) => {
     try {
       Logger.debug(COMPONENT, "Deleting recording file", { filePath });
-
+      
       if (!filePath) {
         Logger.warn(COMPONENT, "No file path provided for deletion");
         return;
@@ -453,30 +711,24 @@ const HomePage = () => {
       const fileInfo = await FileSystem.getInfoAsync(filePath);
       if (fileInfo.exists) {
         await FileSystem.deleteAsync(filePath);
-        Logger.info(COMPONENT, "Recording file deleted successfully", {
-          filePath,
-        });
-
+        Logger.info(COMPONENT, "Recording file deleted successfully", { filePath });
+        
         // Also delete metadata file if it exists
         const timestamp = filePath.match(/recording_(\d+)_/)?.[1];
         if (timestamp) {
-          const metadataPath =
-            FileSystem.documentDirectory +
-            "recordings/" +
+          const metadataPath = 
+            FileSystem.documentDirectory + 
+            "recordings/" + 
             `metadata_${timestamp}.json`;
-
+          
           const metadataInfo = await FileSystem.getInfoAsync(metadataPath);
           if (metadataInfo.exists) {
             await FileSystem.deleteAsync(metadataPath);
-            Logger.info(COMPONENT, "Metadata file deleted successfully", {
-              metadataPath,
-            });
+            Logger.info(COMPONENT, "Metadata file deleted successfully", { metadataPath });
           }
         }
       } else {
-        Logger.warn(COMPONENT, "File does not exist, cannot delete", {
-          filePath,
-        });
+        Logger.warn(COMPONENT, "File does not exist, cannot delete", { filePath });
       }
     } catch (error) {
       Logger.error(COMPONENT, "Error deleting recording file", error);
@@ -836,9 +1088,12 @@ const HomePage = () => {
 
       // Show confirmation modal if we have a valid result
       if (result) {
-        Logger.info(COMPONENT, "Showing confirmation modal");
+        Logger.info(COMPONENT, "Showing confirmation modal with audio preview");
         setRecordingResult(result);
         setShowConfirmationModal(true);
+        
+        // Load audio for preview when modal opens
+        await loadAudioForPreview(result.path);
       } else {
         Logger.warn(COMPONENT, "No valid recording result, not showing modal");
       }
@@ -850,7 +1105,7 @@ const HomePage = () => {
 
   const resetMicAnimations = () => {
     Logger.animation("resetMicAnimations", "Function called");
-
+    
     // Reset mic scale
     Logger.animation("Mic scale", "Resetting to 1");
     Animated.timing(micScale, {
@@ -861,37 +1116,46 @@ const HomePage = () => {
   };
 
   // Handle Send button in confirmation modal
-  const handleSendRecording = () => {
+  const handleSendRecording = async () => {
     Logger.info(COMPONENT, "Send button pressed in confirmation modal");
-
+  
     if (recordingResult) {
       Logger.navigation("Navigate", "ChatBox", {
         path: recordingResult.path,
         duration: recordingResult.duration,
       });
-
+      
       navigateToConfidantChat(
-        recordingResult.path,
-        recordingResult.duration,
+        recordingResult.path, 
+        recordingResult.duration, 
         recordingResult.metadata
       );
+    
+      // Clean up audio preview AFTER navigation
+      await cleanupAudioPreview();
+    
+      // Close modal and reset
+      setShowConfirmationModal(false);
+      setRecordingResult(null);
+      setAudioUri(null);
+    
+      // Note: We don't delete the file here as it's being used in the next screen
     }
-
-    // Close modal and reset
-    setShowConfirmationModal(false);
-    setRecordingResult(null);
   };
 
   // Handle Cancel button in confirmation modal
   const handleCancelRecording = async () => {
     Logger.info(COMPONENT, "Cancel button pressed in confirmation modal");
-
+    
+    // Clean up audio preview first
+    await cleanupAudioPreview();
+    
     if (recordingResult) {
       // Delete the recording file
       await deleteRecording(recordingResult.path);
       Logger.info(COMPONENT, "Recording cancelled and deleted");
     }
-
+    
     // Close modal and reset
     setShowConfirmationModal(false);
     setRecordingResult(null);
@@ -916,38 +1180,24 @@ const HomePage = () => {
     if (isRecording) {
       Logger.debug(COMPONENT, "Currently recording, will stop");
       await stopListening();
-      setRecordingState('idle');
     } else {
       Logger.debug(COMPONENT, "Not recording, will start countdown first");
- // Set state to countdown
-    setRecordingState('countdown');
-      // Start countdown animation
-      startCountdownPulseAnimation();
 
-      let countdownTime = 3; // seconds
+      let countdownTime = 3;
       setCountdown(countdownTime);
 
       const interval = setInterval(() => {
         countdownTime -= 1;
 
         if (countdownTime <= 0) {
+          // Clear interval and reset countdown UI
           clearInterval(interval);
           setCountdown(null);
-          countdownPulseAnim.setValue(1); // Reset countdown animation
-          
-        // Set state to recording before starting
-        setRecordingState('recording');
 
-          // Start recording
-          (async () => {
-            try {
-              await startListening();
-            } catch (err) {
-              console.error("Error starting recording:", err);
-              // Reset to idle state on error
-            setRecordingState('idle');
-            }
-          })();
+          // Start recording immediately without magical transition
+          startListening().catch((err) => {
+            console.error("Error starting recording:", err);
+          });
         } else {
           setCountdown(countdownTime);
         }
@@ -982,6 +1232,12 @@ const HomePage = () => {
     return () => {
       console.log("Component unmounting, cleaning up resources");
       isMounted.current = false;
+      
+      // Clean up audio preview
+      cleanupAudioPreview().catch((err) =>
+        console.log("Audio preview cleanup error (ignorable):", err)
+      );
+      
       // Safely clean up recording
       console.log("Final recording cleanup");
       cleanupRecording().catch((err) =>
@@ -1007,14 +1263,13 @@ const HomePage = () => {
       // Clear timer as well
       console.log("Clearing timer interval on unmount");
       clearInterval(timerInterval.current);
-      recordingPulseAnim.setValue(1);
-      countdownPulseAnim.setValue(1);
       console.log("All cleanup complete");
     };
   }, []);
 
   // Return null while fonts are loading
   if (!fontsLoaded) {
+    console.log("Fonts loaded, hiding SplashScreen");
     return null;
   }
   // Format time for recording timer display
@@ -1028,20 +1283,24 @@ const HomePage = () => {
 
   return (
     <LinearGradient
-      colors={["#c4d4f1ff", "#ffff", "#ffff", "#ccccebff"]}
+      colors={["#c4d4f1ff", '#ffff', '#ffff', "#ccccebff"]}
       style={HomeStyles.container}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
       <Text style={HomeStyles.speakNow}>Say It Here</Text>
-
+      
       <View style={HomeStyles.mainContent}>
-        {/* Mic Container with PNG Image - stays centered */}
+        {/* Mic Container with ONLY mic animation */}
         <Animated.View
           style={[
             HomeStyles.micContainer,
             {
-              transform: [{ scale: micScale }],
+              transform: [
+                { translateX: -75 }, 
+                { translateY: -94 },
+                { scale: micScale } // Keep only the scale animation
+            ]
             },
           ]}
         >
@@ -1049,10 +1308,12 @@ const HomePage = () => {
             onPress={handleMicPress}
             activeOpacity={0.7}
             style={HomeStyles.micTouchableArea}
-            disabled={isPreparingRecording || isStoppingRecording}
+            disabled={
+              isPreparingRecording || isStoppingRecording
+            }
           >
             <Image
-              source={require("./assets/homepage.png")}
+              source={require('./assets/homepage.png')}
               style={HomeStyles.micImage}
               resizeMode="contain"
             />
@@ -1060,41 +1321,24 @@ const HomePage = () => {
         </Animated.View>
 
         {/* Tap prompts - positioned below the mic */}
-        {/* <View style={HomeStyles.promptContainer}>
-          {!isRecording && countdown === null && (
-            <Text style={HomeStyles.tapToRecordText}>Tap on mic to start {"\n"}Start Sharing Anonymously</Text>
+        <View style={HomeStyles.promptContainer}>
+          {!isRecording && countdown === null && !isPreparingRecording && (
+            <Text style={HomeStyles.tapToRecordText}>
+              Tap on Mic to{"\n"}Start Sharing Anonymously
+            </Text>
           )}
           {isRecording && (
             <Text style={HomeStyles.tapToStopText}>
-              Tap the Mic again to stop
-            </Text>
+              Tap the Mic again to Stop
+              </Text>
           )}
-        </View> */}
-        {/* Tap prompts - positioned below the mic */}
-<View style={HomeStyles.promptContainer}>
-  {recordingState === 'idle' && (
-    <Text style={HomeStyles.tapToRecordText}>
-      Tap on Mic to  {"\n"} Start Sharing Anonymously
-    </Text>
-  )}
-
-  {recordingState === 'recording' && (
-    <Text style={HomeStyles.tapToStopText}>
-      Tap the Mic again to stop
-    </Text>
-  )}
-</View>
+        </View>
       </View>
 
       {/* Countdown Timer - Only visible during countdown */}
       {countdown !== null && (
         <View style={HomeStyles.timerSection}>
-          <Animated.View
-            style={[
-              HomeStyles.timerContainer,
-              { transform: [{ scale: countdownPulseAnim }] },
-            ]}
-          >
+          <View style={HomeStyles.timerContainer}>
             <LinearGradient
               colors={["#FF6B6B", "#4ECDC4"]}
               style={HomeStyles.timerGradient}
@@ -1105,19 +1349,14 @@ const HomePage = () => {
                 Recording starts in {countdown}...
               </Text>
             </LinearGradient>
-          </Animated.View>
+          </View>
         </View>
       )}
 
       {/* Recording Timer - Only visible during recording */}
       {isRecording && (
-        <View style={HomeStyles.timerSection}>
-          <Animated.View
-            style={[
-              HomeStyles.timerContainer,
-              { transform: [{ scale: recordingPulseAnim }] },
-            ]}
-          >
+        <View style={[HomeStyles.timerSection, { bottom: height * 0.23 }]}>
+          <View style={HomeStyles.timerContainer}>
             <LinearGradient
               colors={
                 isWarning ? ["#FDCB82", "#F7A1C4"] : ["#e6c5ccff", "#cceeecff"]
@@ -1135,7 +1374,7 @@ const HomePage = () => {
                 {formatRecordingTime()}
               </Text>
             </LinearGradient>
-          </Animated.View>
+          </View>
 
           {timerMessage.length > 0 && (
             <View style={HomeStyles.messageContainer}>
@@ -1152,7 +1391,7 @@ const HomePage = () => {
         </View>
       )}
 
-      {/* Confirmation Modal */}
+      {/* Confirmation Modal with Audio Preview */}
       <Modal
         animationType="fade"
         transparent={true}
@@ -1168,10 +1407,82 @@ const HomePage = () => {
               end={{ x: 1, y: 1 }}
             >
               <Text style={HomeStyles.modalTitle}>Recording Complete!</Text>
-              <Text style={HomeStyles.modalMessage}>
-                Do you want to send this recording or cancel it?
-              </Text>
+        
+              {/* Audio Preview Section */}
+              {recordingResult && (
+                <View style={HomeStyles.audioPreviewSection}>
+                  {/* <Text style={HomeStyles.previewLabel}>Review Your Recording</Text> */}
 
+                  {/* Main Audio Controls Row */}
+                  <View style={HomeStyles.audioControlsRow}>
+                    {/* Play/Pause Button */}
+                    <TouchableOpacity
+                      style={[HomeStyles.primaryAudioButton, isPlaying && HomeStyles.primaryAudioButtonPlaying]}
+                      onPress={togglePlayback}
+                      disabled={isLoading}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons 
+                        name={isLoading ? "hourglass-outline" : (isPlaying ? "pause" : "play")} 
+                        size={28} 
+                        color="#fff" 
+                      />
+                    </TouchableOpacity>
+
+                    {/* Progress Section */}
+                    <View style={HomeStyles.progressSection}>
+                      {/* Time Display Row - Above Progress Bar */}
+                      <View style={HomeStyles.timeRow}>
+                        <Text style={HomeStyles.currentTimeText}>
+                          {formatPlaybackTime(playbackPosition)}
+                        </Text>
+                        <Text style={HomeStyles.totalTimeText}>
+                          {formatPlaybackTime(playbackDuration)}
+                        </Text>
+                      </View>
+
+                      {/* Progress Bar */}
+                      <View style={HomeStyles.progressBarContainer}>
+                        <TouchableOpacity
+                          style={HomeStyles.progressBarTouchArea}
+                          onPress={handleProgressBarPress}
+                          activeOpacity={1}
+                        >
+                          <View style={HomeStyles.progressBarTrack}>
+                            {/* Progress Fill */}
+                            <View 
+                              style={[
+                                HomeStyles.progressBarFill, 
+                                { 
+                                  width: playbackDuration > 0 
+                                    ? `${(playbackPosition / playbackDuration) * 100}%` 
+                                    : '0%' 
+                                }
+                              ]} 
+                            />
+                  
+                            {/* Progress Thumb */}
+                            <View 
+                              style={[
+                                HomeStyles.progressThumb,
+                                {
+                                  left: playbackDuration > 0 
+                                    ? `${(playbackPosition / playbackDuration) * 100}%` 
+                                    : '0%',
+                                  transform: [{ translateX: -8 }]
+                                }
+                              ]}
+                            >
+                              <View style={HomeStyles.thumbInner} />
+                            </View>
+                          </View>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+              )}
+        
               <View style={HomeStyles.modalButtonContainer}>
                 <TouchableOpacity
                   style={[HomeStyles.modalButton, HomeStyles.cancelButton]}
@@ -1180,7 +1491,7 @@ const HomePage = () => {
                 >
                   <Text style={HomeStyles.cancelButtonText}>Cancel</Text>
                 </TouchableOpacity>
-
+          
                 <TouchableOpacity
                   style={[HomeStyles.modalButton, HomeStyles.sendButton]}
                   onPress={handleSendRecording}
@@ -1206,6 +1517,7 @@ const HomePage = () => {
           style={HomeStyles.devButton}
           onPress={async () => {
             await cleanupRecording();
+            await cleanupAudioPreview();
             await Audio._cleanupForUnloadedRecorders?.();
             alert("Audio system reset");
           }}
@@ -1240,6 +1552,7 @@ const HomePage = () => {
   );
 };
 
+// Updated styles with new audio preview layout
 const HomeStyles = StyleSheet.create({
   container: {
     flex: 1,
@@ -1248,63 +1561,93 @@ const HomeStyles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    position: "relative",
+    paddingHorizontal: '5%',
+    position: 'relative',
   },
   micContainer: {
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "transparent",
     zIndex: 1,
-    position: "absolute",
-    paddingBottom: 100,
+    position: 'absolute', // Add this to prevent layout shifts
+    top: '55%', // Center vertically
+    left: '55%', // Center horizontally
+    transform: [{ translateX: -75 }, { translateY: -94 }],
   },
   micTouchableArea: {
-    padding: 5, // Add some padding for better touch area
+    padding: 10,
   },
   micImage: {
-    width: 120,
-    height: 150,
+    width: width * 0.3,
+    height: width * 0.375,
+    maxWidth: 150,
+    maxHeight: 188,
   },
-  speakNow: {
-    fontSize: 50,
-    fontFamily: "fredoka",
-    letterSpacing: 2,
-    fontWeight: "bold", // Made bold as requested
-    color: "#191a1bff",
-    textAlign: "center",
-    marginTop: 150,
-    textShadowColor: "#373e40ff",
-    textShadowOffset: { width: 2, height: 1 },
-    textShadowRadius: 3,
-  },
+speakNow: {
+  fontSize: Math.min(width * 0.170, 100),
+  fontFamily: Platform.select({
+    ios: "anton",
+    android: "anton", 
+    default: "anton"
+  }), // Impact-style font for maximum impact
+  letterSpacing: 2, // Tight spacing for condensed impact look
+  fontWeight: Platform.select({
+    ios: "900",
+    android: "900",
+    default: "900"
+  }),
+  color: "#191a1bff",
+  textAlign: "center",
+  marginTop: height * 0.0,
+  textShadowColor: "#373e40ff",
+  textShadowOffset: { width: 2, height: 1 },
+  textShadowRadius: 3,
+  includeFontPadding: false,
+  textAlignVertical: 'center',
+  position: 'absolute',
+  top: height * 0.18,
+  width: '100%',
+  textTransform: 'uppercase', // All caps for impact
+},
   promptContainer: {
-    position: "absolute",
-    bottom: -100, // Position below the mic
+    position: 'absolute', // Change to absolute positioning
+    bottom: '25%', // Position from bottom instead of using marginTop
     alignItems: "center",
     width: "100%",
+    paddingHorizontal: 20, // Add horizontal padding
   },
   tapToRecordText: {
-    fontSize: 30,
+    //fontSize: Math.min(width * 0.075, 30),
+    // fontSize: 30,
+    fontSize: 25,
     color: "#333",
     fontFamily: "fredoka",
     textAlign: "center",
     fontWeight: "500",
     paddingBottom: 270,
+    
   },
   tapToStopText: {
-    fontSize: 30,
+    // fontSize: Math.min(width * 0.05, 20),
+    //fontSize: Math.min(width * 0.075, 30),
+    // fontSize: 30,
+    fontSize: 25,
     //color: "#eb5454ff",
     color: "#333",
     fontFamily: "fredoka",
     textAlign: "center",
     fontWeight: "500",
+    // paddingHorizontal: 30,
+    // paddingBottom: 10
     paddingBottom: 270,
+    
   },
   timerSection: {
     alignItems: "center",
     position: "absolute",
-    bottom: 190,
+    bottom: height * 0.35, // Move higher to avoid overlap
     width: "100%",
+    zIndex: 2, // Ensure it's above other elements
   },
   timerContainer: {
     borderRadius: 15,
@@ -1317,11 +1660,11 @@ const HomeStyles = StyleSheet.create({
   },
   timerGradient: {
     paddingVertical: 10,
-    paddingHorizontal: 70,
+    paddingHorizontal: width * 0.175,
     borderRadius: 20,
   },
   timerText: {
-    fontSize: 36,
+    fontSize: Math.min(width * 0.09, 36),
     fontWeight: "bold",
     color: "#332f55ff",
     textShadowColor: "rgba(239, 228, 228, 0.89)",
@@ -1329,11 +1672,10 @@ const HomeStyles = StyleSheet.create({
     textShadowRadius: 1,
   },
   countdownText: {
-    fontSize: 18,
+    fontSize: Math.min(width * 0.045, 18),
     fontWeight: "600",
     color: "#fff",
     textAlign: "center",
-    paddingBottom: 0,
   },
   warningText: {
     color: "#FFF",
@@ -1347,7 +1689,7 @@ const HomeStyles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.8)",
   },
   messageText: {
-    fontSize: 18,
+    fontSize: Math.min(width * 0.045, 18),
     fontWeight: "600",
     color: "#4A6FA5",
     textAlign: "center",
@@ -1378,25 +1720,152 @@ const HomeStyles = StyleSheet.create({
     alignItems: "center",
   },
   modalTitle: {
-    fontSize: 24,
+    fontSize: Math.min(width * 0.06, 24),
     fontFamily: "fredoka",
     fontWeight: "bold",
     color: "#2c3e50",
     marginBottom: 15,
     textAlign: "center",
   },
-  modalMessage: {
-    fontSize: 16,
+  previewLabel: {
+    fontSize: Math.min(width * 0.04, 16),
     color: "#34495e",
     textAlign: "center",
-    marginBottom: 30,
-    lineHeight: 22,
+    marginBottom: 35,
+    fontWeight: "500",
   },
+  // NEW Audio Preview Styles - Updated Layout
+  // audioPreviewSection: {
+  //   width: "100%",
+  //   marginBottom: 20,
+  //   padding: 16,
+  //   backgroundColor: "rgba(246, 184, 184, 0.37)",
+  //   borderRadius: 16,
+  //   alignItems: "center",
+  //   shadowColor: "#000",
+  //   shadowOffset: { width: 0, height: 4 },
+  //   shadowOpacity: 0.1,
+  //   shadowRadius: 8,
+  //   elevation: 5,
+  // },
+  
+  audioControlsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
+    gap: 16,
+    paddingBottom: 0
+  },
+  
+  primaryAudioButton: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#3498db",
+    justifyContent: "center",
+    alignItems: "center",
+    elevation: 8,
+    shadowColor: "#3498db",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.5,
+    shadowRadius: 8,
+
+  },
+  
+  primaryAudioButtonPlaying: {
+    backgroundColor: "#e74c3c",
+    shadowColor: "#e74c3c",
+  },
+
+  progressSection: {
+    flex: 1,
+    justifyContent: "center",
+  },
+
+  timeRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    width: "100%",
+    marginBottom: 8,
+    paddingHorizontal: 4,
+  },
+  
+  currentTimeText: {
+    fontSize: 14,
+    color: "#2c3e50",
+    fontWeight: "600",
+    fontFamily: "monospace",
+    textAlign: "left",
+    paddingTop: 30
+  },
+  
+  totalTimeText: {
+    fontSize: 14,
+    color: "#7f8c8d",
+    fontWeight: "500",
+    fontFamily: "monospace",
+    textAlign: "right",
+    paddingTop: 30
+  },
+  
+  progressBarContainer: {
+    width: "100%",
+    alignItems: "center",
+    paddingBottom:  20
+  },
+  
+  progressBarTouchArea: {
+    width: "100%",
+    paddingVertical: 12,
+  },
+  
+  progressBarTrack: {
+    width: "100%",
+    height: 6,
+    backgroundColor: "#9ca2a3ff",
+    borderRadius: 3,
+    position: "relative",
+    overflow: "visible",
+  },
+  
+  progressBarFill: {
+    height: "100%",
+    backgroundColor: "#3498db",
+    borderRadius: 3,
+    position: "absolute",
+    top: 0,
+    left: 0,
+  },
+  
+  progressThumb: {
+    position: "absolute",
+    top: -6,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: "#3498db",
+    justifyContent: "center",
+    alignItems: "center",
+    elevation: 6,
+    shadowColor: "#3498db",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.4,
+    shadowRadius: 6,
+  },
+  
+  thumbInner: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#fff",
+  },
+
   modalButtonContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
     width: "100%",
-    gap: 15,
+    gap: 25,
   },
   modalButton: {
     flex: 1,
@@ -1406,11 +1875,11 @@ const HomeStyles = StyleSheet.create({
   cancelButton: {
     backgroundColor: "#95a5a6",
     paddingVertical: 12,
-    paddingHorizontal: 20,
+    paddingHorizontal: 0,
   },
   cancelButtonText: {
     color: "#fff",
-    fontSize: 16,
+    fontSize: Math.min(width * 0.04, 16),
     fontWeight: "600",
     textAlign: "center",
   },
@@ -1420,12 +1889,12 @@ const HomeStyles = StyleSheet.create({
   },
   sendButtonGradient: {
     paddingVertical: 12,
-    paddingHorizontal: 20,
+    paddingHorizontal: 10,
     borderRadius: 12,
   },
   sendButtonText: {
     color: "#fff",
-    fontSize: 16,
+    fontSize: Math.min(width * 0.04, 16),
     fontWeight: "600",
     textAlign: "center",
   },
@@ -1455,7 +1924,7 @@ const HomeStyles = StyleSheet.create({
     right: 20,
     width: 50,
     height: 50,
-    backgroundColor: "transparent",
+    backgroundColor: "transparent"
   },
 });
 

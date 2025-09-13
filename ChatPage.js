@@ -12,6 +12,7 @@ import {
   TextInput,
   Keyboard,
   Platform,
+  Dimensions,
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { Ionicons, FontAwesome5 } from "@expo/vector-icons";
@@ -75,6 +76,7 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+const { width, height } = Dimensions.get("window");
 
 const ChatPage = () => {
   const navigation = useNavigation();
@@ -119,6 +121,20 @@ const ChatPage = () => {
   const [audioProgress, setAudioProgress] = useState({});
   const [audioCurrentTime, setAudioCurrentTime] = useState({});
   const [audioPausedPositions, setAudioPausedPositions] = useState({});
+  // Audio Preview Modal States (add these to your existing useState declarations)
+const [showAudioConfirmationModal, setShowAudioConfirmationModal] = useState(false);
+const [recordingResult, setRecordingResult] = useState(null);
+
+// Audio Preview States (add these to your existing useState declarations)
+const [previewSound, setPreviewSound] = useState(null);
+const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
+const [previewPlaybackPosition, setPreviewPlaybackPosition] = useState(0);
+const [previewPlaybackDuration, setPreviewPlaybackDuration] = useState(0);
+const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+const [isPreviewDragging, setIsPreviewDragging] = useState(false);
+
+
+
   
 
   // Refs
@@ -253,6 +269,55 @@ const ChatPage = () => {
      }
     };
   }, [isListening, recordingStartTime]);
+  // Clean up audio preview when modal closes
+useEffect(() => {
+  if (!showAudioConfirmationModal) {
+    cleanupAudioPreview();
+  }
+}, [showAudioConfirmationModal]);
+
+// Audio Preview Functions
+const cleanupAudioPreview = async () => {
+  try {
+    console.log("[PREVIEW] Cleanup audio preview - Starting cleanup");
+  
+    if (previewSound) {
+      console.log("[PREVIEW] Stopping and unloading preview sound");
+    
+      // Stop playback first if playing
+      const status = await previewSound.getStatusAsync().catch(() => null);
+      if (status && status.isPlaying) {
+        await previewSound.stopAsync().catch((err) => 
+          console.warn("[PREVIEW] Error stopping during cleanup", err)
+        );
+      }
+    
+      // Then unload
+      await previewSound.unloadAsync().catch((err) => 
+        console.warn("[PREVIEW] Error unloading during cleanup", err)
+      );
+      setPreviewSound(null);
+    }
+
+    // Reset all preview states
+    setIsPreviewPlaying(false);
+    setPreviewPlaybackPosition(0);
+    setPreviewPlaybackDuration(0);
+    setIsPreviewLoading(false);
+    setIsPreviewDragging(false);
+
+    console.log("[PREVIEW] Audio preview cleanup complete");
+  } catch (error) {
+    console.error("[PREVIEW] Error cleaning up audio preview", error);
+    // Force reset states even if cleanup fails
+    setPreviewSound(null);
+    setIsPreviewPlaying(false);
+    setPreviewPlaybackPosition(0);
+    setPreviewPlaybackDuration(0);
+    setIsPreviewLoading(false);
+    setIsPreviewDragging(false);
+  }
+};
 
   // Updated scroll-to-bottom function
   const scrollToBottom = (animated = true) => {
@@ -1251,6 +1316,315 @@ const ChatPage = () => {
       setRecording(null);
     }
   };
+  const loadAudioForPreview = async (audioPath) => {
+  try {
+    console.log("[PREVIEW] Loading audio for preview", { audioPath });
+    setIsPreviewLoading(true);
+
+    // Clean up any existing sound first
+    await cleanupAudioPreview();
+
+    // Create new sound object with enhanced configuration
+    const { sound } = await Audio.Sound.createAsync(
+      { uri: audioPath },
+      { 
+        shouldPlay: false,
+        progressUpdateIntervalMillis: 100,
+        positionMillis: 0,
+        volume: 1.0,
+        rate: 1.0,
+        shouldCorrectPitch: true,
+        isLooping: false,
+      }
+    );
+
+    // Get initial status and verify the sound is properly loaded
+    const initialStatus = await sound.getStatusAsync();
+    if (!initialStatus.isLoaded) {
+      throw new Error("Audio file failed to load properly");
+    }
+
+    console.log("[PREVIEW] Audio loaded successfully", { 
+      duration: initialStatus.durationMillis,
+      isLoaded: initialStatus.isLoaded 
+    });
+
+    setPreviewSound(sound);
+    setPreviewPlaybackDuration(initialStatus.durationMillis || 0);
+    setPreviewPlaybackPosition(0);
+    setIsPreviewPlaying(false);
+
+    // Enhanced status update callback with better completion detection
+    sound.setOnPlaybackStatusUpdate((status) => {
+      if (status.isLoaded) {
+        // Only update position if we're not manually seeking
+        if (!isPreviewDragging) {
+          setPreviewPlaybackPosition(status.positionMillis || 0);
+        }
+      
+        setIsPreviewPlaying(status.isPlaying || false);
+      
+        // Multiple completion checks for better mobile compatibility
+        const currentPosition = status.positionMillis || 0;
+        const duration = status.durationMillis || 0;
+        const isNearEnd = duration > 0 && currentPosition >= (duration - 100);
+        const hasFinished = status.didJustFinish;
+        
+        // Check for completion using multiple conditions
+        if (hasFinished || isNearEnd) {
+          console.log("[PREVIEW] Playback completion detected", { 
+            didJustFinish: hasFinished,
+            isNearEnd: isNearEnd,
+            position: currentPosition,
+            duration: duration
+          });
+          
+          // Stop playback immediately to prevent looping
+          handleAudioPreviewCompletion(sound);
+        }
+      } else if (status.error) {
+        console.error("[PREVIEW] Audio playback error", status.error);
+        setIsPreviewPlaying(false);
+      }
+    });
+
+    setIsPreviewLoading(false);
+    console.log("[PREVIEW] Audio preview setup complete");
+
+  } catch (error) {
+    console.error("[PREVIEW] Error loading audio for preview", error);
+    setIsPreviewLoading(false);
+  
+    // Cleanup on error
+    await cleanupAudioPreview();
+  
+    // Show user-friendly error
+    Alert.alert("Error", "Unable to load audio preview. The recording may be corrupted.");
+  }
+};
+
+const handleAudioPreviewCompletion = async (sound) => {
+  try {
+    console.log("[PREVIEW] Handling audio completion");
+    
+    // Immediately stop playback to prevent any looping
+    await sound.stopAsync();
+    
+    // Reset position to beginning
+    await sound.setPositionAsync(0);
+    
+    // Update UI states
+    setIsPreviewPlaying(false);
+    setPreviewPlaybackPosition(0);
+    
+    console.log("[PREVIEW] Audio completion handled");
+  } catch (error) {
+    console.error("[PREVIEW] Error handling audio completion", error);
+    // Force UI reset even if audio operations fail
+    setIsPreviewPlaying(false);
+    setPreviewPlaybackPosition(0);
+  }
+};
+
+// Enhanced audio preview functions
+const seekToPreviewPosition = async (percentage) => {
+  try {
+    if (!previewSound || !previewPlaybackDuration) return;
+  
+    const newPosition = Math.max(0, Math.min(previewPlaybackDuration, (percentage / 100) * previewPlaybackDuration));
+    console.log("[PREVIEW] Seeking to position", { percentage, newPosition, duration: previewPlaybackDuration });
+
+    await previewSound.setPositionAsync(newPosition);
+    setPreviewPlaybackPosition(newPosition);
+  } catch (error) {
+    console.error("[PREVIEW] Error seeking audio position", error);
+  }
+};
+
+const handlePreviewProgressBarPress = (event) => {
+  if (!previewPlaybackDuration || isPreviewDragging) return;
+
+  const { locationX } = event.nativeEvent;
+  const progressBarWidth = width * 0.6; // Adjust based on your progress bar width
+  const percentage = (locationX / progressBarWidth) * 100;
+
+  seekToPreviewPosition(Math.max(0, Math.min(100, percentage)));
+};
+
+const togglePreviewPlayback = async () => {
+  try {
+    if (!previewSound) {
+      console.warn("[PREVIEW] No preview sound available");
+      return;
+    }
+
+    const status = await previewSound.getStatusAsync();
+    console.log("[PREVIEW] Toggle playback - Current status", { 
+      isPlaying: status.isPlaying,
+      position: status.positionMillis,
+      duration: status.durationMillis,
+      didJustFinish: status.didJustFinish 
+    });
+
+    // Better completion detection for mobile
+    const currentPosition = status.positionMillis || 0;
+    const duration = status.durationMillis || 0;
+    const isAtEnd = duration > 0 && currentPosition >= (duration - 50);
+
+    // If audio finished or is at the end, reset to beginning
+    if (status.didJustFinish || isAtEnd) {
+      console.log("[PREVIEW] Audio at end, resetting to beginning");
+      
+      await previewSound.stopAsync();
+      await previewSound.setPositionAsync(0);
+      setPreviewPlaybackPosition(0);
+      setIsPreviewPlaying(false);
+    
+      // Wait a moment for the position to be set
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+
+    const updatedStatus = await previewSound.getStatusAsync();
+  
+    if (updatedStatus.isPlaying) {
+      // Pause playback
+      console.log("[PREVIEW] Pausing playback");
+      await previewSound.pauseAsync();
+      setIsPreviewPlaying(false);
+    } else {
+      // Start/resume playback with explicit loop prevention
+      console.log("[PREVIEW] Starting/resuming playback");
+      
+      // Ensure we're not at the end before playing
+      const currentPos = updatedStatus.positionMillis || 0;
+      const dur = updatedStatus.durationMillis || 0;
+      
+      if (dur > 0 && currentPos >= (dur - 50)) {
+        // Reset to beginning if we're too close to the end
+        await previewSound.setPositionAsync(0);
+        setPreviewPlaybackPosition(0);
+      }
+      
+      await previewSound.playAsync();
+      setIsPreviewPlaying(true);
+    }
+  } catch (error) {
+    console.error("[PREVIEW] Error toggling playback", error);
+    // Reset states on error
+    setIsPreviewPlaying(false);
+    setPreviewPlaybackPosition(0);
+  }
+};
+
+const stopPreviewPlayback = async () => {
+  try {
+    if (!previewSound) return;
+
+    console.log("[PREVIEW] Stopping playback");
+    await previewSound.stopAsync();
+    await previewSound.setPositionAsync(0);
+    setPreviewPlaybackPosition(0);
+    setIsPreviewPlaying(false);
+    console.log("[PREVIEW] Playback stopped and reset");
+  } catch (error) {
+    console.error("[PREVIEW] Error stopping playback", error);
+    // Ensure states are reset even if stop fails
+    setIsPreviewPlaying(false);
+    setPreviewPlaybackPosition(0);
+  }
+};
+
+// Format playback time for display
+const formatPreviewPlaybackTime = (milliseconds) => {
+  const seconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+};
+// Handle Send button in confirmation modal
+const handleSendRecording = async () => {
+  console.log("[PREVIEW] Send button pressed in confirmation modal");
+
+  if (recordingResult) {
+    console.log("[PREVIEW] Processing recording result for sending");
+    
+    // Clean up audio preview FIRST
+    await cleanupAudioPreview();
+    
+    // Close modal
+    setShowAudioConfirmationModal(false);
+    
+    // Show uploading state
+    setIsUploadingAudio(true);
+    
+    try {
+      // Upload to S3
+      const s3Url = await uploadAudioToS3(recordingResult.path);
+      
+      // Create message
+      const timestamp = new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      const newMessageId = `audio-msg-${Date.now()}`;
+      const newMessage = {
+        id: newMessageId,
+        sender: "me",
+        type: "audio",
+        audioUri: s3Url,
+        audioDuration: recordingResult.duration || "0:00",
+        timestamp: timestamp,
+        userId: userId,
+      };
+// Add to messages and send to backend
+      setMessages((prevMessages) => [...prevMessages, newMessage]);
+      await createMessageInBackend(newMessage);
+
+      // Scroll to bottom
+      if (flatListRef.current) {
+        setTimeout(() => {
+          flatListRef.current.scrollToEnd({ animated: true });
+        }, 100);
+      }
+
+      // Clean up local file
+      try {
+        await FileSystem.deleteAsync(recordingResult.path);
+      } catch (cleanupError) {
+        console.warn("[PREVIEW] Could not clean up local file:", cleanupError);
+      }
+      
+    } catch (error) {
+      console.error("[PREVIEW] Error uploading audio:", error);
+      Alert.alert("Upload Error", "Failed to upload audio. Please try again.");
+    } finally {
+      setIsUploadingAudio(false);
+      setRecordingResult(null);
+    }
+  }
+};
+// Handle Cancel button in confirmation modal
+const handleCancelRecording = async () => {
+  console.log("[PREVIEW] Cancel button pressed in confirmation modal");
+  
+  // Clean up audio preview first
+  await cleanupAudioPreview();
+  
+  if (recordingResult) {
+    // Delete the recording file
+    try {
+      await FileSystem.deleteAsync(recordingResult.path);
+      console.log("[PREVIEW] Recording cancelled and deleted");
+    } catch (error) {
+      console.error("[PREVIEW] Error deleting cancelled recording:", error);
+    }
+  }
+  
+  // Close modal and reset
+  setShowAudioConfirmationModal(false);
+  setRecordingResult(null);
+};
+
 
   // Function to format recording duration
   const formatDuration = (startTime) => {
@@ -1597,7 +1971,7 @@ const ChatPage = () => {
     }
   };
 
-  // Main toggle function for recording
+  //Main toggle function for recording
   const handleRecordingToggle = async () => {
     console.log("🔄 [AUDIO] Recording toggle pressed");
     // Prevent rapid toggle and overlapping operations
@@ -1665,28 +2039,68 @@ const ChatPage = () => {
   }, []);
 
 
-  const debugVideoMessage = (message) => {
-    console.log('[VIDEO_DEBUG] Message data:', {
-      id: message.id,
-      type: message.type,
-      videoUri: message.videoUri,
-      videoDuration: message.videoDuration,
-      sender: message.sender,
-      timestamp: message.timestamp
-    });
+  // const debugVideoMessage = (message) => {
+  //   console.log('[VIDEO_DEBUG] Message data:', {
+  //     id: message.id,
+  //     type: message.type,
+  //     videoUri: message.videoUri,
+  //     videoDuration: message.videoDuration,
+  //     sender: message.sender,
+  //     timestamp: message.timestamp
+  //   });
 
-    // Check if video URI is accessible
-    if (message.videoUri && message.videoUri.startsWith('file://')) {
-      FileSystem.getInfoAsync(message.videoUri)
-        .then(info => {
-          console.log('[VIDEO_DEBUG] File info:', info);
-        })
-        .catch(error => {
-          console.error('[VIDEO_DEBUG] File access error:', error);
-        });
+  //   // Check if video URI is accessible
+  //   if (message.videoUri && message.videoUri.startsWith('file://')) {
+  //     FileSystem.getInfoAsync(message.videoUri)
+  //       .then(info => {
+  //         console.log('[VIDEO_DEBUG] File info:', info);
+  //       })
+  //       .catch(error => {
+  //         console.error('[VIDEO_DEBUG] File access error:', error);
+  //       });
+  //   }
+  // };
+
+  const handleRecordingToggleWithPreview = async () => {
+  console.log("🎙️ [MIC_BUTTON] Mic button pressed with preview");
+
+  if (!hasPermission) {
+    Alert.alert(
+      "Permission Required",
+      "Microphone permission is required to record audio."
+    );
+    return;
+  }
+
+  try {
+    if (isListening) {
+      console.log("🛑 [MIC_BUTTON] Stopping recording");
+      const result = await handleRecordingToggle();
+
+      if (result && result.path) {
+        console.log("📋 [MIC_BUTTON] Recording completed, showing preview modal");
+        
+        // Show confirmation modal with preview
+        setRecordingResult(result);
+        setShowAudioConfirmationModal(true);
+        
+        // Load audio for preview when modal opens
+        await loadAudioForPreview(result.path);
+      }
+    } else {
+      console.log("▶️ [MIC_BUTTON] Starting recording");
+      await handleRecordingToggle();
     }
-  };
-
+  } catch (error) {
+    console.error("❌ Mic error:", error);
+    Alert.alert(
+      "Recording Error",
+      "Failed to record audio. Please try again."
+    );
+    setIsListening(false);
+    setIsUploadingAudio(false);
+  }
+};
   const getVideoSignedUrl = async (videoUri) => {
     console.log("Getting signed URL for video:", videoUri);
 
@@ -2432,83 +2846,84 @@ const ChatPage = () => {
               (isUploadingAudio || isPreparingRecording || isStoppingRecording) &&
                 ChatPageStyles.disabledButton,
             ]}
-            onPress={async () => {
-              console.log("🎙️ [MIC_BUTTON] Mic button pressed");
+            // onPress={async () => {
+            //   console.log("🎙️ [MIC_BUTTON] Mic button pressed");
 
-              if (!hasPermission) {
-                Alert.alert(
-                  "Permission Required",
-                  "Microphone permission is required to record audio."
-                );
-                return;
-              }
+            //   if (!hasPermission) {
+            //     Alert.alert(
+            //       "Permission Required",
+            //       "Microphone permission is required to record audio."
+            //     );
+            //     return;
+            //   }
 
-              try {
-                if (isListening) {
-                  console.log("🛑 [MIC_BUTTON] Stopping recording");
-                  const result = await handleRecordingToggle();
+            //   try {
+            //     if (isListening) {
+            //       console.log("🛑 [MIC_BUTTON] Stopping recording");
+            //       const result = await handleRecordingToggle();
 
-                  if (result && result.path) {
-                    console.log(
-                      "📤 [MIC_BUTTON] Recording completed, uploading to S3"
-                    );
-                    setIsUploadingAudio(true);
+            //       if (result && result.path) {
+            //         console.log(
+            //           "📤 [MIC_BUTTON] Recording completed, uploading to S3"
+            //         );
+            //         setIsUploadingAudio(true);
 
-                    try {
-                      const s3Url = await uploadAudioToS3(result.path);
-                      const timestamp = new Date().toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      });
-                      const newMessageId = `audio-msg-${Date.now()}`;
-                      const newMessage = {
-                        id: newMessageId,
-                        sender: "me",
-                        type: "audio",
-                        audioUri: s3Url,
-                        audioDuration: result.duration || "0:00",
-                        timestamp,
-                        userId,
-                      };
+            //         try {
+            //           const s3Url = await uploadAudioToS3(result.path);
+            //           const timestamp = new Date().toLocaleTimeString([], {
+            //             hour: "2-digit",
+            //             minute: "2-digit",
+            //           });
+            //           const newMessageId = `audio-msg-${Date.now()}`;
+            //           const newMessage = {
+            //             id: newMessageId,
+            //             sender: "me",
+            //             type: "audio",
+            //             audioUri: s3Url,
+            //             audioDuration: result.duration || "0:00",
+            //             timestamp,
+            //             userId,
+            //           };
   
-                      setMessages((prev) => [...prev, newMessage]);
-                      await createMessageInBackend(newMessage);
+            //           setMessages((prev) => [...prev, newMessage]);
+            //           await createMessageInBackend(newMessage);
 
-                      if (flatListRef.current) {
-                        setTimeout(() => {
-                          flatListRef.current.scrollToEnd({ animated: true });
-                        }, 100);
-                      }
+            //           if (flatListRef.current) {
+            //             setTimeout(() => {
+            //               flatListRef.current.scrollToEnd({ animated: true });
+            //             }, 100);
+            //           }
 
-                      try {
-                        await FileSystem.deleteAsync(result.path);
-                      } catch (err) {
-                        console.warn("⚠️ Could not clean up local file:", err);
-                      }
-                    } catch (uploadError) {
-                      console.error("❌ Upload failed:", uploadError);
-                      Alert.alert(
-                        "Upload Error",
-                        "Failed to upload audio. Please try again."
-                      );
-                    } finally {
-                      setIsUploadingAudio(false);
-                    }
-                  }
-                } else {
-                  console.log("▶️ [MIC_BUTTON] Starting recording");
-                  await handleRecordingToggle();
-                }
-              } catch (error) {
-                console.error("❌ Mic error:", error);
-                Alert.alert(
-                  "Recording Error",
-                  "Failed to record audio. Please try again."
-                );
-                setIsListening(false);
-                setIsUploadingAudio(false);
-              }
-            }}
+            //           try {
+            //             await FileSystem.deleteAsync(result.path);
+            //           } catch (err) {
+            //             console.warn("⚠️ Could not clean up local file:", err);
+            //           }
+            //         } catch (uploadError) {
+            //           console.error("❌ Upload failed:", uploadError);
+            //           Alert.alert(
+            //             "Upload Error",
+            //             "Failed to upload audio. Please try again."
+            //           );
+            //         } finally {
+            //           setIsUploadingAudio(false);
+            //         }
+            //       }
+            //     } else {
+            //       console.log("▶️ [MIC_BUTTON] Starting recording");
+            //       await handleRecordingToggle();
+            //     }
+            //   } catch (error) {
+            //     console.error("❌ Mic error:", error);
+            //     Alert.alert(
+            //       "Recording Error",
+            //       "Failed to record audio. Please try again."
+            //     );
+            //     setIsListening(false);
+            //     setIsUploadingAudio(false);
+            //   }
+            // }}
+            onPress={handleRecordingToggleWithPreview}
             disabled={
               isUploadingAudio ||
               isPreparingRecording ||
@@ -2528,6 +2943,125 @@ const ChatPage = () => {
           </TouchableOpacity>
         </View>
       </View>
+
+{/* Audio Confirmation Modal with Preview */}
+<Modal
+  animationType="fade"
+  transparent={true}
+  visible={showAudioConfirmationModal}
+  onRequestClose={() => setShowAudioConfirmationModal(false)}
+>
+  <View style={ChatPageStyles.modalOverlay}>
+    <View style={ChatPageStyles.modalContainer}>
+      <LinearGradient
+        colors={["#f0f8ff", "#e6f3ff"]}
+        style={ChatPageStyles.modalContent}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <Text style={ChatPageStyles.modalTitle}>Recording Complete!</Text>
+  
+        {/* Audio Preview Section */}
+        {recordingResult && (
+          <View style={ChatPageStyles.audioPreviewSection}>
+            {/* Main Audio Controls Row */}
+            <View style={ChatPageStyles.audioControlsRow}>
+              {/* Play/Pause Button */}
+              <TouchableOpacity
+                style={[ChatPageStyles.primaryAudioButton, isPreviewPlaying && ChatPageStyles.primaryAudioButtonPlaying]}
+                onPress={togglePreviewPlayback}
+                disabled={isPreviewLoading}
+                activeOpacity={0.7}
+              >
+                <Ionicons 
+                  name={isPreviewLoading ? "hourglass-outline" : (isPreviewPlaying ? "pause" : "play")} 
+                  size={28} 
+                  color="#fff" 
+                />
+              </TouchableOpacity>
+
+              {/* Progress Section */}
+              <View style={ChatPageStyles.progressSection}>
+                {/* Time Display Row - Above Progress Bar */}
+                <View style={ChatPageStyles.timeRow}>
+                  <Text style={ChatPageStyles.currentTimeText}>
+                    {formatPreviewPlaybackTime(previewPlaybackPosition)}
+                  </Text>
+                  <Text style={ChatPageStyles.totalTimeText}>
+                    {formatPreviewPlaybackTime(previewPlaybackDuration)}
+                  </Text>
+                </View>
+
+                {/* Progress Bar */}
+                <View style={ChatPageStyles.progressBarContainer}>
+                  <TouchableOpacity
+                    style={ChatPageStyles.progressBarTouchArea}
+                    onPress={handlePreviewProgressBarPress}
+                    activeOpacity={1}
+                  >
+                    <View style={ChatPageStyles.progressBarTrack}>
+                      {/* Progress Fill */}
+                      <View 
+                        style={[
+                          ChatPageStyles.progressBarFill, 
+                          { 
+                            width: previewPlaybackDuration > 0 
+                              ? `${(previewPlaybackPosition / previewPlaybackDuration) * 100}%` 
+                              : '0%' 
+                          }
+                        ]} 
+                      />
+            
+                      {/* Progress Thumb */}
+                      <View 
+                        style={[
+                          ChatPageStyles.progressThumb,
+                          {
+                            left: previewPlaybackDuration > 0 
+                              ? `${(previewPlaybackPosition / previewPlaybackDuration) * 100}%` 
+                              : '0%',
+                            transform: [{ translateX: -8 }]
+                          }
+                        ]}
+                      >
+                        <View style={ChatPageStyles.thumbInner} />
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </View>
+        )}
+  
+        <View style={ChatPageStyles.modalButtonContainer}>
+          <TouchableOpacity
+            style={[ChatPageStyles.modalButton, ChatPageStyles.cancelButton]}
+            onPress={handleCancelRecording}
+            activeOpacity={0.8}
+          >
+            <Text style={ChatPageStyles.cancelButtonText}>Cancel</Text>
+          </TouchableOpacity>
+    
+          <TouchableOpacity
+            style={[ChatPageStyles.modalButton, ChatPageStyles.sendButton]}
+            onPress={handleSendRecording}
+            activeOpacity={0.8}
+          >
+            <LinearGradient
+              colors={["#4CAF50", "#45a049"]}
+              style={ChatPageStyles.sendButtonGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Text style={ChatPageStyles.sendButtonText}>Send</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </LinearGradient>
+    </View>
+  </View>
+</Modal>
 
       {/* Rest of your modals and overlays remain the same */}
       <FullscreenVideoModal
@@ -2564,65 +3098,91 @@ const ChatPage = () => {
                 ChatPageStyles.stopRecordingButton,
                 (isStoppingRecording || isPreparingRecording) && ChatPageStyles.disabledButton
               ]}
-              onPress={async () => {
-                console.log("🛑 [OVERLAY] Stop recording button pressed");
+              // onPress={async () => {
+              //   console.log("🛑 [OVERLAY] Stop recording button pressed");
         
-                if (isStoppingRecording || isPreparingRecording) {
-                  console.log("⚠️ [OVERLAY] Recording operation in progress, ignoring");
-                  return;
-                }
+              //   if (isStoppingRecording || isPreparingRecording) {
+              //     console.log("⚠️ [OVERLAY] Recording operation in progress, ignoring");
+              //     return;
+              //   }
 
-                try {
-                  const result = await handleRecordingToggle();
+              //   try {
+              //     const result = await handleRecordingToggle();
           
-                  if (result && result.path) {
-                    console.log("📤 [OVERLAY] Recording completed, uploading");
-                    setIsUploadingAudio(true);
+              //     if (result && result.path) {
+              //       console.log("📤 [OVERLAY] Recording completed, uploading");
+              //       setIsUploadingAudio(true);
             
-                    try {
-                      const s3Url = await uploadAudioToS3(result.path);
+              //       try {
+              //         const s3Url = await uploadAudioToS3(result.path);
               
-                      const timestamp = new Date().toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      });
-                      const newMessageId = `audio-msg-${Date.now()}`;
-                      const newMessage = {
-                        id: newMessageId,
-                        sender: "me",
-                        type: "audio",
-                        audioUri: s3Url,
-                        audioDuration: result.duration || "0:00",
-                        timestamp: timestamp,
-                        userId: userId,
-                      };
+              //         const timestamp = new Date().toLocaleTimeString([], {
+              //           hour: "2-digit",
+              //           minute: "2-digit",
+              //         });
+              //         const newMessageId = `audio-msg-${Date.now()}`;
+              //         const newMessage = {
+              //           id: newMessageId,
+              //           sender: "me",
+              //           type: "audio",
+              //           audioUri: s3Url,
+              //           audioDuration: result.duration || "0:00",
+              //           timestamp: timestamp,
+              //           userId: userId,
+              //         };
 
-                      setMessages((prevMessages) => [...prevMessages, newMessage]);
-                      await createMessageInBackend(newMessage);
+              //         setMessages((prevMessages) => [...prevMessages, newMessage]);
+              //         await createMessageInBackend(newMessage);
 
-                      try {
-                        await FileSystem.deleteAsync(result.path);
-                      } catch (cleanupError) {
-                        console.warn("Could not clean up local file:", cleanupError);
-                      }
+              //         try {
+              //           await FileSystem.deleteAsync(result.path);
+              //         } catch (cleanupError) {
+              //           console.warn("Could not clean up local file:", cleanupError);
+              //         }
 
-                      if (flatListRef.current) {
-                        setTimeout(() => {
-                          flatListRef.current.scrollToEnd({ animated: true });
-                        }, 100);
-                      }
-                    } catch (uploadError) {
-                      console.error("Error uploading audio:", uploadError);
-                      Alert.alert("Upload Error", "Failed to upload audio. Please try again.");
-                    } finally {
-                      setIsUploadingAudio(false);
-                    }
-                  }
-                } catch (error) {
-                  console.error("Error stopping recording:", error);
-                  Alert.alert("Recording Error", "Failed to stop recording. Please try again.");
-                }
-              }}
+              //         if (flatListRef.current) {
+              //           setTimeout(() => {
+              //             flatListRef.current.scrollToEnd({ animated: true });
+              //           }, 100);
+              //         }
+              //       } catch (uploadError) {
+              //         console.error("Error uploading audio:", uploadError);
+              //         Alert.alert("Upload Error", "Failed to upload audio. Please try again.");
+              //       } finally {
+              //         setIsUploadingAudio(false);
+              //       }
+              //     }
+              //   } catch (error) {
+              //     console.error("Error stopping recording:", error);
+              //     Alert.alert("Recording Error", "Failed to stop recording. Please try again.");
+              //   }
+              // }}
+              onPress={async () => {
+  console.log("🛑 [OVERLAY] Stop recording button pressed");
+  
+  if (isStoppingRecording || isPreparingRecording) {
+    console.log("⚠️ [OVERLAY] Recording operation in progress, ignoring");
+    return;
+  }
+
+  try {
+    const result = await handleRecordingToggle();
+    
+    if (result && result.path) {
+      console.log("📋 [OVERLAY] Recording completed, showing preview modal");
+      
+      // Show confirmation modal with preview
+      setRecordingResult(result);
+      setShowAudioConfirmationModal(true);
+      
+      // Load audio for preview when modal opens
+      await loadAudioForPreview(result.path);
+    }
+  } catch (error) {
+    console.error("Error stopping recording:", error);
+    Alert.alert("Recording Error", "Failed to stop recording. Please try again.");
+  }
+}}
               disabled={isStoppingRecording || isPreparingRecording}
             >
               {isStoppingRecording ? (
@@ -3295,6 +3855,199 @@ const ChatPageStyles = StyleSheet.create ({
     paddingBottom: 120, // Space for the bottom container + mic button
     flexGrow: 1,
   },
+  // Modal Styles (add these to your existing ChatPageStyles)
+modalOverlay: {
+  flex: 1,
+  backgroundColor: "rgba(0, 0, 0, 0.5)",
+  justifyContent: "center",
+  alignItems: "center",
+},
+modalContainer: {
+  width: width * 0.85,
+  borderRadius: 20,
+  overflow: "hidden",
+  elevation: 20,
+  shadowColor: "#000",
+  shadowOffset: { width: 0, height: 10 },
+  shadowOpacity: 0.3,
+  shadowRadius: 10,
+},
+modalContent: {
+  padding: 30,
+  alignItems: "center",
+},
+modalTitle: {
+  fontSize: Math.min(width * 0.06, 24),
+  fontFamily: "fredoka",
+  fontWeight: "bold",
+  color: "#2c3e50",
+  marginBottom: 15,
+  textAlign: "center",
+},
+
+// Audio Preview Styles
+audioPreviewSection: {
+  width: "100%",
+  marginBottom: 20,
+  padding: 16,
+  backgroundColor: "rgba(246, 184, 184, 0.37)",
+  borderRadius: 16,
+  alignItems: "center",
+  shadowColor: "#000",
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.1,
+  shadowRadius: 8,
+  elevation: 5,
+},
+
+audioControlsRow: {
+  flexDirection: "row",
+  alignItems: "center",
+  width: "100%",
+  gap: 16,
+  paddingBottom: 0
+},
+
+primaryAudioButton: {
+  width: 50,
+  height: 50,
+  borderRadius: 25,
+  backgroundColor: "#3498db",
+  justifyContent: "center",
+  alignItems: "center",
+  elevation: 8,
+  shadowColor: "#3498db",
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.5,
+  shadowRadius: 8,
+},
+
+primaryAudioButtonPlaying: {
+  backgroundColor: "#e74c3c",
+  shadowColor: "#e74c3c",
+},
+
+progressSection: {
+  flex: 1,
+  justifyContent: "center",
+},
+
+timeRow: {
+  flexDirection: "row",
+  justifyContent: "space-between",
+  alignItems: "center",
+  width: "100%",
+  marginBottom: 8,
+  paddingHorizontal: 4,
+},
+
+currentTimeText: {
+  fontSize: 14,
+  color: "#2c3e50",
+  fontWeight: "600",
+  fontFamily: "monospace",
+  textAlign: "left",
+  paddingTop: 30
+},
+
+totalTimeText: {
+  fontSize: 14,
+  color: "#7f8c8d",
+  fontWeight: "500",
+  fontFamily: "monospace",
+  textAlign: "right",
+  paddingTop: 30
+},
+
+progressBarContainer: {
+  width: "100%",
+  alignItems: "center",
+  paddingBottom: 20
+},
+
+progressBarTouchArea: {
+  width: "100%",
+  paddingVertical: 12,
+},
+
+progressBarTrack: {
+  width: "100%",
+  height: 6,
+  backgroundColor: "#9ca2a3ff",
+  borderRadius: 3,
+  position: "relative",
+  overflow: "visible",
+},
+
+progressBarFill: {
+  height: "100%",
+  backgroundColor: "#3498db",
+  borderRadius: 3,
+  position: "absolute",
+  top: 0,
+  left: 0,
+},
+
+progressThumb: {
+  position: "absolute",
+  top: -6,
+  width: 16,
+  height: 16,
+  borderRadius: 8,
+  backgroundColor: "#3498db",
+  justifyContent: "center",
+  alignItems: "center",
+  elevation: 6,
+  shadowColor: "#3498db",
+  shadowOffset: { width: 0, height: 3 },
+  shadowOpacity: 0.4,
+  shadowRadius: 6,
+},
+
+thumbInner: {
+  width: 8,
+  height: 8,
+  borderRadius: 4,
+  backgroundColor: "#fff",
+},
+
+modalButtonContainer: {
+  flexDirection: "row",
+  justifyContent: "space-between",
+  width: "100%",
+  gap: 25,
+},
+modalButton: {
+  flex: 1,
+  borderRadius: 12,
+  overflow: "hidden",
+},
+cancelButton: {
+  backgroundColor: "#95a5a6",
+  paddingVertical: 12,
+  paddingHorizontal: 0,
+},
+cancelButtonText: {
+  color: "#fff",
+  fontSize: Math.min(width * 0.04, 16),
+  fontWeight: "600",
+  textAlign: "center",
+},
+sendButton: {
+  borderRadius: 12,
+  overflow: "hidden",
+},
+sendButtonGradient: {
+  paddingVertical: 12,
+  paddingHorizontal: 10,
+  borderRadius: 12,
+},
+sendButtonText: {
+  color: "#fff",
+  fontSize: Math.min(width * 0.04, 16),
+  fontWeight: "600",
+  textAlign: "center",
+},
 
 })
 

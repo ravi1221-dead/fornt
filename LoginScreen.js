@@ -542,8 +542,7 @@ const styles = StyleSheet.create({
   formContainer: {
     paddingHorizontal: 40,
     // paddingTop: 60,
-    // paddingTop: 40,
-paddingTop: 10,
+    paddingTop: 40,
     paddingBottom: 20,
   },
   inputContainer: {

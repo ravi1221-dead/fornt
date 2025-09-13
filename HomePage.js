@@ -1296,11 +1296,12 @@ const loadAudioForPreview = async (audioPath) => {
           style={[
             HomeStyles.micContainer,
             {
-              transform: [
-                { translateX: -75 }, 
-                { translateY: -94 },
-                { scale: micScale } // Keep only the scale animation
-            ]
+            //  transform: [
+            //     { translateX: -75 }, 
+            //     { translateY: -94 },
+            //     { scale: micScale } // Keep only the scale animation 
+            // ]
+              transform: [{ scale: micScale }],
             },
           ]}
         >
@@ -1561,18 +1562,22 @@ const HomeStyles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: '5%',
-    position: 'relative',
+    //paddingHorizontal: '5%',
+    //position: 'relative',
+     paddingTop: 40,
+
   },
   micContainer: {
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "transparent",
     zIndex: 1,
-    position: 'absolute', // Add this to prevent layout shifts
-    top: '55%', // Center vertically
-    left: '55%', // Center horizontally
-    transform: [{ translateX: -75 }, { translateY: -94 }],
+    position: 'relative',
+    //position: 'absolute', // Add this to prevent layout shifts
+    // top: '55%', // Center vertically
+    // left: '55%', // Center horizontally
+    //transform: [{ translateX: -75 }, { translateY: -94 }],
+    //paddingBottom: 20,
   },
   micTouchableArea: {
     padding: 10,
@@ -1610,37 +1615,50 @@ speakNow: {
   textTransform: 'uppercase', // All caps for impact
 },
   promptContainer: {
-    position: 'absolute', // Change to absolute positioning
-    bottom: '25%', // Position from bottom instead of using marginTop
-    alignItems: "center",
-    width: "100%",
-    paddingHorizontal: 20, // Add horizontal padding
+    // position: 'absolute', // Change to absolute positioning
+    // bottom: '25%', // Position from bottom instead of using marginTop
+    // alignItems: "center",
+    // width: "100%",
+    // paddingHorizontal: 20, // Add horizontal padding
+    marginTop: 30, // small spacing below mic
+  alignItems: "center",
+  width: "100%",
+  paddingHorizontal: 20,
   },
   tapToRecordText: {
     //fontSize: Math.min(width * 0.075, 30),
     // fontSize: 30,
     fontSize: 25,
-    color: "#333",
-    fontFamily: "fredoka",
-    textAlign: "center",
-    fontWeight: "500",
-    paddingBottom: 270,
+  color: "#333",
+  fontFamily: "fredoka",
+  textAlign: "center",
+  fontWeight: "500",
+    // fontSize: 25,
+    // color: "#333",
+    // fontFamily: "fredoka",
+    // textAlign: "center",
+    // fontWeight: "500",
+    // paddingBottom: 270,
     
   },
   tapToStopText: {
     // fontSize: Math.min(width * 0.05, 20),
     //fontSize: Math.min(width * 0.075, 30),
     // fontSize: 30,
-    fontSize: 25,
-    //color: "#eb5454ff",
-    color: "#333",
-    fontFamily: "fredoka",
-    textAlign: "center",
-    fontWeight: "500",
+    // fontSize: 25,
+    // //color: "#eb5454ff",
+    // color: "#333",
+    // fontFamily: "fredoka",
+    // textAlign: "center",
+    // fontWeight: "500",
     // paddingHorizontal: 30,
     // paddingBottom: 10
-    paddingBottom: 270,
-    
+    // paddingBottom: 270,
+    fontSize: 25,
+  color: "#333",
+  fontFamily: "fredoka",
+  textAlign: "center",
+  fontWeight: "500",
   },
   timerSection: {
     alignItems: "center",

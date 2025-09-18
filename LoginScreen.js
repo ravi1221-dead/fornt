@@ -542,7 +542,8 @@ const styles = StyleSheet.create({
   formContainer: {
     paddingHorizontal: 40,
     // paddingTop: 60,
-    paddingTop: 40,
+    // paddingTop: 40,
+    paddingTop: 5,
     paddingBottom: 20,
   },
   inputContainer: {
@@ -648,7 +649,8 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
     width: 240,   // slightly bigger than 100 for clarity
   height: 240,
-  marginVertical: 20, // adds breathing space top & bottom
+  //marginVertical: 20, // adds breathing space top & bottom
+  marginVertical: 5,
     //zIndex: 1,
     //position: "absolute",
     //paddingBottom: 100,

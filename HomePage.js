@@ -23,6 +23,9 @@ import { Audio } from "expo-av";
 import * as FileSystem from "expo-file-system";
 import { theme, globalStyles } from "./GlobalStyles";
 import * as Device from "expo-device";
+import { RFValue } from "react-native-responsive-fontsize";
+// import { AutoSizeText, ResizeTextMode } from "react-native-auto-size-text";
+
 
 // SplashScreen.preventAutoHideAsync();
 
@@ -1289,21 +1292,20 @@ const loadAudioForPreview = async (audioPath) => {
       end={{ x: 1, y: 1 }}
     >
       <Text style={HomeStyles.speakNow}>Say It Here</Text>
-      
-      <View style={HomeStyles.mainContent}>
+       <View style={HomeStyles.mainContent}> 
         {/* Mic Container with ONLY mic animation */}
-        <Animated.View
-          style={[
-            HomeStyles.micContainer,
-            {
+         <Animated.View 
+           style={[
+             HomeStyles.micContainer,
+             { 
             //  transform: [
             //     { translateX: -75 }, 
             //     { translateY: -94 },
             //     { scale: micScale } // Keep only the scale animation 
             // ]
-              transform: [{ scale: micScale }],
-            },
-          ]}
+            transform: [{ scale: micScale }],
+             },
+           ]}
         >
           <TouchableOpacity
             onPress={handleMicPress}
@@ -1327,6 +1329,7 @@ const loadAudioForPreview = async (audioPath) => {
             <Text style={HomeStyles.tapToRecordText}>
               Tap on Mic to{"\n"}Start Sharing Anonymously
             </Text>
+
           )}
           {isRecording && (
             <Text style={HomeStyles.tapToStopText}>
@@ -1334,10 +1337,11 @@ const loadAudioForPreview = async (audioPath) => {
               </Text>
           )}
         </View>
-      </View>
+      </View> 
+      
 
       {/* Countdown Timer - Only visible during countdown */}
-      {countdown !== null && (
+       {countdown !== null && (
         <View style={HomeStyles.timerSection}>
           <View style={HomeStyles.timerContainer}>
             <LinearGradient
@@ -1352,10 +1356,12 @@ const loadAudioForPreview = async (audioPath) => {
             </LinearGradient>
           </View>
         </View>
-      )}
+      )} 
+       
+
 
       {/* Recording Timer - Only visible during recording */}
-      {isRecording && (
+       {isRecording && (
         <View style={[HomeStyles.timerSection, { bottom: height * 0.23 }]}>
           <View style={HomeStyles.timerContainer}>
             <LinearGradient
@@ -1391,7 +1397,6 @@ const loadAudioForPreview = async (audioPath) => {
           )}
         </View>
       )}
-
       {/* Confirmation Modal with Audio Preview */}
       <Modal
         animationType="fade"
@@ -1528,7 +1533,7 @@ const loadAudioForPreview = async (audioPath) => {
       )}
 
       {/* Navbar */}
-      <View style={HomeStyles.navbar}>
+       <View style={HomeStyles.navbar}>
         <TouchableOpacity style={HomeStyles.navButton} activeOpacity={0.7}>
           <FontAwesome5 name="home" size={48} color="#696969" />
         </TouchableOpacity>
@@ -1578,6 +1583,7 @@ const HomeStyles = StyleSheet.create({
     // left: '55%', // Center horizontally
     //transform: [{ translateX: -75 }, { translateY: -94 }],
     //paddingBottom: 20,
+    marginTop: 40, // adjust this value as needed
   },
   micTouchableArea: {
     padding: 10,
@@ -1588,78 +1594,47 @@ const HomeStyles = StyleSheet.create({
     maxWidth: 150,
     maxHeight: 188,
   },
+
 speakNow: {
-  fontSize: Math.min(width * 0.170, 100),
-  fontFamily: Platform.select({
-    ios: "anton",
-    android: "anton", 
-    default: "anton"
-  }), // Impact-style font for maximum impact
-  letterSpacing: 2, // Tight spacing for condensed impact look
-  fontWeight: Platform.select({
-    ios: "900",
-    android: "900",
-    default: "900"
-  }),
+  fontSize: RFValue(42),   // base responsive size
+  fontFamily: "fredoka",
+  fontWeight: "900",
+  letterSpacing: 2,
   color: "#191a1bff",
   textAlign: "center",
-  marginTop: height * 0.0,
   textShadowColor: "#373e40ff",
   textShadowOffset: { width: 2, height: 1 },
   textShadowRadius: 3,
-  includeFontPadding: false,
-  textAlignVertical: 'center',
-  position: 'absolute',
+  position: "absolute",
   top: height * 0.18,
-  width: '100%',
-  textTransform: 'uppercase', // All caps for impact
+  left: 0,
+  right: 0,
+  textTransform: "uppercase",
 },
+
   promptContainer: {
-    // position: 'absolute', // Change to absolute positioning
-    // bottom: '25%', // Position from bottom instead of using marginTop
-    // alignItems: "center",
-    // width: "100%",
-    // paddingHorizontal: 20, // Add horizontal padding
-    marginTop: 30, // small spacing below mic
+  marginTop: 30, // small spacing below mic
   alignItems: "center",
   width: "100%",
   paddingHorizontal: 20,
   },
-  tapToRecordText: {
-    //fontSize: Math.min(width * 0.075, 30),
-    // fontSize: 30,
-    fontSize: 25,
+  
+tapToRecordText: {
+  fontSize: RFValue(20),  // base size
   color: "#333",
   fontFamily: "fredoka",
   textAlign: "center",
   fontWeight: "500",
-    // fontSize: 25,
-    // color: "#333",
-    // fontFamily: "fredoka",
-    // textAlign: "center",
-    // fontWeight: "500",
-    // paddingBottom: 270,
-    
-  },
-  tapToStopText: {
-    // fontSize: Math.min(width * 0.05, 20),
-    //fontSize: Math.min(width * 0.075, 30),
-    // fontSize: 30,
-    // fontSize: 25,
-    // //color: "#eb5454ff",
-    // color: "#333",
-    // fontFamily: "fredoka",
-    // textAlign: "center",
-    // fontWeight: "500",
-    // paddingHorizontal: 30,
-    // paddingBottom: 10
-    // paddingBottom: 270,
-    fontSize: 25,
+},
+
+tapToStopText: {
+  fontSize: RFValue(20),
   color: "#333",
   fontFamily: "fredoka",
   textAlign: "center",
   fontWeight: "500",
-  },
+},
+
   timerSection: {
     alignItems: "center",
     position: "absolute",

@@ -2846,83 +2846,6 @@ const handleCancelRecording = async () => {
               (isUploadingAudio || isPreparingRecording || isStoppingRecording) &&
                 ChatPageStyles.disabledButton,
             ]}
-            // onPress={async () => {
-            //   console.log("🎙️ [MIC_BUTTON] Mic button pressed");
-
-            //   if (!hasPermission) {
-            //     Alert.alert(
-            //       "Permission Required",
-            //       "Microphone permission is required to record audio."
-            //     );
-            //     return;
-            //   }
-
-            //   try {
-            //     if (isListening) {
-            //       console.log("🛑 [MIC_BUTTON] Stopping recording");
-            //       const result = await handleRecordingToggle();
-
-            //       if (result && result.path) {
-            //         console.log(
-            //           "📤 [MIC_BUTTON] Recording completed, uploading to S3"
-            //         );
-            //         setIsUploadingAudio(true);
-
-            //         try {
-            //           const s3Url = await uploadAudioToS3(result.path);
-            //           const timestamp = new Date().toLocaleTimeString([], {
-            //             hour: "2-digit",
-            //             minute: "2-digit",
-            //           });
-            //           const newMessageId = `audio-msg-${Date.now()}`;
-            //           const newMessage = {
-            //             id: newMessageId,
-            //             sender: "me",
-            //             type: "audio",
-            //             audioUri: s3Url,
-            //             audioDuration: result.duration || "0:00",
-            //             timestamp,
-            //             userId,
-            //           };
-  
-            //           setMessages((prev) => [...prev, newMessage]);
-            //           await createMessageInBackend(newMessage);
-
-            //           if (flatListRef.current) {
-            //             setTimeout(() => {
-            //               flatListRef.current.scrollToEnd({ animated: true });
-            //             }, 100);
-            //           }
-
-            //           try {
-            //             await FileSystem.deleteAsync(result.path);
-            //           } catch (err) {
-            //             console.warn("⚠️ Could not clean up local file:", err);
-            //           }
-            //         } catch (uploadError) {
-            //           console.error("❌ Upload failed:", uploadError);
-            //           Alert.alert(
-            //             "Upload Error",
-            //             "Failed to upload audio. Please try again."
-            //           );
-            //         } finally {
-            //           setIsUploadingAudio(false);
-            //         }
-            //       }
-            //     } else {
-            //       console.log("▶️ [MIC_BUTTON] Starting recording");
-            //       await handleRecordingToggle();
-            //     }
-            //   } catch (error) {
-            //     console.error("❌ Mic error:", error);
-            //     Alert.alert(
-            //       "Recording Error",
-            //       "Failed to record audio. Please try again."
-            //     );
-            //     setIsListening(false);
-            //     setIsUploadingAudio(false);
-            //   }
-            // }}
             onPress={handleRecordingToggleWithPreview}
             disabled={
               isUploadingAudio ||
@@ -3098,65 +3021,7 @@ const handleCancelRecording = async () => {
                 ChatPageStyles.stopRecordingButton,
                 (isStoppingRecording || isPreparingRecording) && ChatPageStyles.disabledButton
               ]}
-              // onPress={async () => {
-              //   console.log("🛑 [OVERLAY] Stop recording button pressed");
-        
-              //   if (isStoppingRecording || isPreparingRecording) {
-              //     console.log("⚠️ [OVERLAY] Recording operation in progress, ignoring");
-              //     return;
-              //   }
-
-              //   try {
-              //     const result = await handleRecordingToggle();
-          
-              //     if (result && result.path) {
-              //       console.log("📤 [OVERLAY] Recording completed, uploading");
-              //       setIsUploadingAudio(true);
-            
-              //       try {
-              //         const s3Url = await uploadAudioToS3(result.path);
               
-              //         const timestamp = new Date().toLocaleTimeString([], {
-              //           hour: "2-digit",
-              //           minute: "2-digit",
-              //         });
-              //         const newMessageId = `audio-msg-${Date.now()}`;
-              //         const newMessage = {
-              //           id: newMessageId,
-              //           sender: "me",
-              //           type: "audio",
-              //           audioUri: s3Url,
-              //           audioDuration: result.duration || "0:00",
-              //           timestamp: timestamp,
-              //           userId: userId,
-              //         };
-
-              //         setMessages((prevMessages) => [...prevMessages, newMessage]);
-              //         await createMessageInBackend(newMessage);
-
-              //         try {
-              //           await FileSystem.deleteAsync(result.path);
-              //         } catch (cleanupError) {
-              //           console.warn("Could not clean up local file:", cleanupError);
-              //         }
-
-              //         if (flatListRef.current) {
-              //           setTimeout(() => {
-              //             flatListRef.current.scrollToEnd({ animated: true });
-              //           }, 100);
-              //         }
-              //       } catch (uploadError) {
-              //         console.error("Error uploading audio:", uploadError);
-              //         Alert.alert("Upload Error", "Failed to upload audio. Please try again.");
-              //       } finally {
-              //         setIsUploadingAudio(false);
-              //       }
-              //     }
-              //   } catch (error) {
-              //     console.error("Error stopping recording:", error);
-              //     Alert.alert("Recording Error", "Failed to stop recording. Please try again.");
-              //   }
-              // }}
               onPress={async () => {
   console.log("🛑 [OVERLAY] Stop recording button pressed");
   
@@ -3890,14 +3755,18 @@ audioPreviewSection: {
   width: "100%",
   marginBottom: 20,
   padding: 16,
-  backgroundColor: "rgba(246, 184, 184, 0.37)",
-  borderRadius: 16,
+  //backgroundColor: "rgba(246, 184, 184, 0.37)",
+  //backgroundColor:"fff",
+  //borderRadius: 16,
   alignItems: "center",
-  shadowColor: "#000",
+  //shadowColor: "#000",
   shadowOffset: { width: 0, height: 4 },
   shadowOpacity: 0.1,
   shadowRadius: 8,
   elevation: 5,
+  backgroundColor: "transparent", // 👈 removes pink background
+  borderRadius: 0,                 // 👈 removes rounded border look
+  shadowColor: "transparent",      // 👈 removes shadow border effect
 },
 
 audioControlsRow: {

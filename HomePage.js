@@ -9,6 +9,8 @@ import {
   Platform,
   Image,
   Modal,
+  AppState,
+  BackHandler,
 } from "react-native";
 import { useFonts, Knewave_400Regular } from "@expo-google-fonts/knewave";
 import { KolkerBrush_400Regular } from "@expo-google-fonts/kolker-brush";
@@ -167,6 +169,8 @@ const HomePage = () => {
 
   // FIXED: Separate animation refs for mic only (removed synchronized animations)
   const micScale = useRef(new Animated.Value(1)).current;
+  // 🔹 Timer reference (MUST be on top)
+  const countdownTimerRef = useRef(null);
 
   // Cross-platform recording options
   const RECORDING_OPTIONS = {
@@ -219,6 +223,65 @@ const HomePage = () => {
     
     micAnimation.start();
   };
+  
+// Cancel countdown + stop recording
+const cancelCountdownAndStop = async () => {
+  if (countdown !== null) {
+    setCountdown(null);
+    if (countdownTimerRef.current) {
+      clearInterval(countdownTimerRef.current);
+      countdownTimerRef.current = null;
+    }
+  }
+  if (isRecording) {
+    const result = await stopRecording();
+    if (result) {
+      setRecordingResult(result);
+      await loadAudioForPreview(result.path);
+    }
+    setIsRecording(false);
+  }
+  setShowConfirmationModal(true);
+};
+
+// Guarded navigation
+const guardedNavigate = async (routeName) => {
+  if ((isRecording || countdown !== null) && !showConfirmationModal) {
+    await cancelCountdownAndStop();
+    return;
+  }
+  navigation.navigate(routeName);
+};
+
+// Back button guard
+useEffect(() => {
+  const onBackPress = async () => {
+    if ((isRecording || countdown !== null) && !showConfirmationModal) {
+      await cancelCountdownAndStop();
+      return true;
+    }
+    return false;
+  };
+
+  BackHandler.addEventListener("hardwareBackPress", onBackPress);
+  return () =>
+    BackHandler.removeEventListener("hardwareBackPress", onBackPress);
+}, [isRecording, countdown, showConfirmationModal]);
+
+// App background guard
+useEffect(() => {
+  const subscription = AppState.addEventListener("change", async (nextState) => {
+    if (
+      (nextState === "background" || nextState === "inactive") &&
+      (isRecording || countdown !== null) &&
+      !showConfirmationModal
+    ) {
+      await cancelCountdownAndStop();
+    }
+  });
+
+  return () => subscription.remove();
+}, [isRecording, countdown, showConfirmationModal]); 
 
   // Recording timer management (separate from countdown)
   useEffect(() => {
@@ -383,6 +446,9 @@ const HomePage = () => {
       return false;
     }
   };
+ 
+
+
 
   // Safe cleanup recording function
   const cleanupRecording = async () => {
@@ -1164,49 +1230,50 @@ const loadAudioForPreview = async (audioPath) => {
     setRecordingResult(null);
     setAudioUri(null);
   };
-
   const handleMicPress = async () => {
-    Logger.info(COMPONENT, "Mic button pressed");
+  Logger.info(COMPONENT, "Mic button pressed");
 
-    // Prevent rapid toggle and overlapping operations
-    if (isPreparingRecording || isStoppingRecording || countdown !== null) {
-      Logger.warn(COMPONENT, "Recording operation in progress", {
-        isPreparingRecording,
-        isStoppingRecording,
-        countdown,
-      });
-      return;
-    }
+  // Prevent rapid toggle and overlapping operations
+  if (isPreparingRecording || isStoppingRecording || countdown !== null) {
+    Logger.warn(COMPONENT, "Recording operation in progress", {
+      isPreparingRecording,
+      isStoppingRecording,
+      countdown,
+    });
+    return;
+  }
 
-    Logger.debug(COMPONENT, "Mic pressed, current state", { isRecording });
+  Logger.debug(COMPONENT, "Mic pressed, current state", { isRecording });
 
-    if (isRecording) {
-      Logger.debug(COMPONENT, "Currently recording, will stop");
-      await stopListening();
-    } else {
-      Logger.debug(COMPONENT, "Not recording, will start countdown first");
+  if (isRecording) {
+    Logger.debug(COMPONENT, "Currently recording, will stop");
+    await stopListening();
+  } else {
+    Logger.debug(COMPONENT, "Not recording, will start countdown first");
 
-      let countdownTime = 3;
-      setCountdown(countdownTime);
+    let countdownTime = 3;
+    setCountdown(countdownTime);
 
-      const interval = setInterval(() => {
-        countdownTime -= 1;
+    // 🔹 Save interval in countdownTimerRef so we can clear it later
+    countdownTimerRef.current = setInterval(() => {
+      countdownTime -= 1;
 
-        if (countdownTime <= 0) {
-          // Clear interval and reset countdown UI
-          clearInterval(interval);
-          setCountdown(null);
+      if (countdownTime <= 0) {
+        clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+        setCountdown(null);
 
-          // Start recording immediately without magical transition
-          startListening().catch((err) => {
-            console.error("Error starting recording:", err);
-          });
-        } else {
-          setCountdown(countdownTime);
-        }
-      }, 1000);
-    }
-  };
+        // Start recording when countdown finishes
+        startListening().catch((err) => {
+          console.error("Error starting recording:", err);
+        });
+      } else {
+        setCountdown(countdownTime);
+      }
+    }, 1000);
+  }
+};
+
 
   const navigateToConfidantChat = (audioUri, duration, metadata) => {
     console.log("Navigating to ChatBox with:", {
@@ -1533,27 +1600,29 @@ const loadAudioForPreview = async (audioPath) => {
       )}
 
       {/* Navbar */}
-       <View style={HomeStyles.navbar}>
-        <TouchableOpacity style={HomeStyles.navButton} activeOpacity={0.7}>
-          <FontAwesome5 name="home" size={48} color="#696969" />
-        </TouchableOpacity>
+       
+      <View style={HomeStyles.navbar}>
+  <TouchableOpacity style={HomeStyles.navButton} activeOpacity={0.7}>
+    <FontAwesome5 name="home" size={48} color="#696969" />
+  </TouchableOpacity>
 
-        <TouchableOpacity
-          style={HomeStyles.chatButton}
-          activeOpacity={0.7}
-          onPress={() => navigation.navigate("ChatBox")}
-        >
-          <Ionicons name="chatbubbles" size={38} color="#ADD8E6" />
-        </TouchableOpacity>
+  <TouchableOpacity
+    style={HomeStyles.chatButton}
+    activeOpacity={0.7}
+    onPress={() => guardedNavigate("ChatBox")}
+  >
+    <Ionicons name="chatbubbles" size={38} color="#ADD8E6" />
+  </TouchableOpacity>
 
-        <TouchableOpacity
-          style={HomeStyles.navButton}
-          activeOpacity={0.7}
-          onPress={() => navigation.navigate("Settings")}
-        >
-          <Ionicons name="settings" size={48} color="#696969" />
-        </TouchableOpacity>
-      </View>
+  <TouchableOpacity
+    style={HomeStyles.navButton}
+    activeOpacity={0.7}
+    onPress={() => guardedNavigate("Settings")}
+  >
+    <Ionicons name="settings" size={48} color="#696969" />
+  </TouchableOpacity>
+</View>
+
     </LinearGradient>
   );
 };

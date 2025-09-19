@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useCallback } from "react";
+import React, { useRef, useState, useEffect} from "react";
 import {
   View,
   Text,
@@ -1358,8 +1358,8 @@ const loadAudioForPreview = async (audioPath) => {
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
-      <Text style={HomeStyles.speakNow}>Say It Here</Text>
-       <View style={HomeStyles.mainContent}> 
+      <Text style={HomeStyles.speakNow}>SAY  IT  HERE</Text>
+      <View style={HomeStyles.mainContent}> 
         {/* Mic Container with ONLY mic animation */}
          <Animated.View 
            style={[
@@ -1664,45 +1664,39 @@ const HomeStyles = StyleSheet.create({
     maxHeight: 188,
   },
 
-speakNow: {
-  fontSize: RFValue(42),   // base responsive size
-  fontFamily: "fredoka",
-  fontWeight: "900",
-  letterSpacing: 2,
-  color: "#191a1bff",
-  textAlign: "center",
-  textShadowColor: "#373e40ff",
-  textShadowOffset: { width: 2, height: 1 },
-  textShadowRadius: 3,
-  position: "absolute",
-  top: height * 0.18,
-  left: 0,
-  right: 0,
-  textTransform: "uppercase",
-},
-
+  speakNow: {
+    fontSize: RFValue(40),  // base size
+    color: "#333",
+    fontFamily: "fredoka",
+    textAlign: "center",
+    fontWeight: "500",
+    position: "absolute",
+    top: height * 0.18,
+    left: 0,
+    right: 0,
+  },
   promptContainer: {
-  marginTop: 30, // small spacing below mic
-  alignItems: "center",
-  width: "100%",
-  paddingHorizontal: 20,
+    marginTop: 30, // small spacing below mic
+    alignItems: "center",
+    width: "100%",
+    paddingHorizontal: 20,
   },
   
-tapToRecordText: {
-  fontSize: RFValue(20),  // base size
-  color: "#333",
-  fontFamily: "fredoka",
-  textAlign: "center",
-  fontWeight: "500",
-},
+  tapToRecordText: {
+    fontSize: RFValue(20),  // base size
+    color: "#333",
+    fontFamily: "fredoka",
+    textAlign: "center",
+    fontWeight: "500",
+  },
 
-tapToStopText: {
-  fontSize: RFValue(20),
-  color: "#333",
-  fontFamily: "fredoka",
-  textAlign: "center",
-  fontWeight: "500",
-},
+  tapToStopText: {
+    fontSize: RFValue(20),
+    color: "#333",
+    fontFamily: "fredoka",
+    textAlign: "center",
+    fontWeight: "500",
+  },
 
   timerSection: {
     alignItems: "center",

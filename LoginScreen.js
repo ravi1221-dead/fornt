@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, fontsLoaded } from "react";
 import {
   View,
   Text,
@@ -25,6 +25,7 @@ import Constants from "expo-constants";
 import * as SplashScreen from "expo-splash-screen";
 import { webSocketManager } from "./WebSocketManager";
 import { TokenManager } from "./TokenManager";
+import { RFValue } from "react-native-responsive-fontsize";
 
 // Prevent splash screen from auto-hiding
 SplashScreen.preventAutoHideAsync();
@@ -91,7 +92,6 @@ const Logger = {
 
 // Define your API base URL based on platform
 const BASE_URL = "https://sayit-here.com/";
-//'http://3.108.227.59:8081'; // Your EC2 public IP and port
 
 Logger.info(
   "CONFIG",
@@ -117,20 +117,39 @@ const LoginScreen = ({ navigation }) => {
     };
   }, []);
 
-  let [fontsLoaded] = useFonts({
+  // Load fonts with proper error handling
+  let [fontsLoaded, fontError] = useFonts({
     Knewave_400Regular,
     KolkerBrush_400Regular,
     FredokaOne_400Regular,
   });
+
+  // Handle font loading completion
   useEffect(() => {
-    if (fontsLoaded) {
-      SplashScreen.hideAsync();
+    async function hideSplashScreen() {
+      if (fontsLoaded || fontError) {
+        Logger.info(COMPONENT, "Fonts loaded, hiding splash screen", {
+          fontsLoaded,
+          fontError: !!fontError
+        });
+        await SplashScreen.hideAsync();
+      }
     }
-  }, [fontsLoaded]);
-  if (!fontsLoaded) {
+    
+    hideSplashScreen();
+  }, [fontsLoaded, fontError]);
+
+  // Don't render the component until fonts are loaded
+  if (!fontsLoaded && !fontError) {
     Logger.debug(COMPONENT, "Fonts not loaded yet, returning null");
-    return null;
+    return null; // Keep showing splash screen
   }
+
+  // If there's a font error, log it but continue with fallback fonts
+  if (fontError) {
+    Logger.error(COMPONENT, "Font loading error", fontError);
+  }
+
   // Dismiss keyboard function
   const dismissKeyboard = () => {
     Keyboard.dismiss();
@@ -177,6 +196,7 @@ const LoginScreen = ({ navigation }) => {
           "Content-Type": "application/json",
         },
       });
+      
       // ADD THESE DEBUG LINES:
       console.log(
         "🔍 FULL SERVER RESPONSE:",
@@ -218,6 +238,7 @@ const LoginScreen = ({ navigation }) => {
         await AsyncStorage.setItem("userData", JSON.stringify(userData));
         await TokenManager.setToken(token); // Store token separately for easy access
         Logger.debug(COMPONENT, "User data and token saved successfully");
+        
         // ADD THE TESTING CODE HERE:
         console.log("🔍 TESTING: Just stored data, now reading it back...");
         const testData = await AsyncStorage.getItem("userData");
@@ -256,7 +277,6 @@ const LoginScreen = ({ navigation }) => {
             COMPONENT,
             "Navigating to ConfidantChatBox (confidant user)"
           );
-          //navigation.navigate("ConfidantChatBox");
           // ✅ CORRECT - Use reset to prevent back navigation
           navigation.reset({
             index: 0,
@@ -267,16 +287,12 @@ const LoginScreen = ({ navigation }) => {
           Logger.info(COMPONENT, "Navigating to Home (opinion seeker)", {
             userId: id,
           });
-          //   navigation.navigate("Home", { userId: id });
-          // }
           // ✅ CORRECT - Use reset to prevent back navigation
           navigation.reset({
             index: 0,
             routes: [{ name: "Home", params: { userId: id } }],
           });
         }
-        // const redirectPath = response.data.redirectTo;
-        // navigateAfterLogin(redirectPath, id);
       } else {
         Logger.error(
           COMPONENT,
@@ -380,7 +396,7 @@ const LoginScreen = ({ navigation }) => {
             >
               {/* Header */}
               <View style={styles.header}>
-                <Text style={styles.title}>SAY IT HERE!</Text>
+                <Text style={styles.title}>SAY  IT  HERE!</Text>
                 <View style={styles.illustrationContainer}>
                   <Image
                     source={require("./assets/image_clean.png")}
@@ -502,7 +518,7 @@ const LoginScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8F8F8", // or choose another soft color
+    backgroundColor: "#F8F8F8",
   },
   keyboardAvoidingView: {
     flex: 1,
@@ -512,44 +528,37 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   header: {
-    paddingTop: 20,
+    paddingTop: 25,
     paddingBottom: 0,
   },
   title: {
-    //fontSize: 70,
-    fontSize: 50,
-    fontWeight: "bold",
-    fontFamily: "fredoka",
-    //paddingLeft: 30,
-    paddingTop: 10,
-    //color: "#041E42",
-    color: "#2F3E46",
-    textAlign: "center"
+    fontSize: RFValue(40),
+    color: "#333",
+    // Use the exact font name from the loaded fonts
+    fontFamily: "FredokaOne_400Regular",// Fallback to system font
+    textAlign: "center",
+    fontWeight: "500",
   },
   illustrationContainer: {
-    //backgroundColor: "#fbe7e7",
-    backgroundColor: "#E6ECE9",
+    backgroundColor: "transparent",
     borderRadius: 20,
     marginHorizontal: 60,
-    marginVertical: 15,
+    marginVertical: 10,
     padding: 15,
     alignItems: "center",
   },
   illustration: {
     width: 350,
-    height: 100,
+    height: 140,
   },
   formContainer: {
     paddingHorizontal: 40,
-    // paddingTop: 60,
-    // paddingTop: 40,
-    paddingTop: 5,
-    paddingBottom: 20,
+    paddingTop: 0,
+    paddingBottom: 0
   },
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    //backgroundColor: "#D3D3D3",
     backgroundColor: "#E6ECE9",
     borderRadius: 8,
     marginBottom: 15,
@@ -566,7 +575,6 @@ const styles = StyleSheet.create({
     color: "#2F3E46",
   },
   errorText: {
-    //color: "red",
     color: "#D9534F",
     marginBottom: 10,
     marginLeft: 20,
@@ -578,7 +586,6 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
   },
   loginButton: {
-    //backgroundColor: "#00BFFF",
     backgroundColor: "#4D6A61",
     borderRadius: 8,
     height: 40,
@@ -589,7 +596,6 @@ const styles = StyleSheet.create({
     marginBottom: 35,
   },
   loginButtonText: {
-    //color: "#F8F8FF",
     color: "#FFFFFF",
     fontSize: 26,
     fontWeight: "bold",
@@ -598,6 +604,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    marginBottom: 0,
+    paddingBottom: 10
   },
   orText: {
     fontSize: 18,
@@ -623,44 +631,28 @@ const styles = StyleSheet.create({
   signupContainer: {
     flexDirection: "row",
     justifyContent: "center",
-    marginTop: 15,
   },
   noAccountText: {
     fontSize: 16,
-    //color: "#333",
     color: "#444",
   },
   signupText: {
-    fontSize: 16,
+    fontSize: 18,
     color: "#4D6A61",
-    //color: "#d8366f",
     fontWeight: "bold",
   },
-  // New styles for microphone icon
   microphoneContainer: {
     alignItems: "center",
     justifyContent: "center",
-    //marginVertical: 25,
-    marginBottom: 20,
+    marginBottom: 0,
+    paddingBottom: 10,
   },
   microphoneIcon: {
-    //alignItems: "center",
-    //justifyContent: "center",
     backgroundColor: "transparent",
-    width: 240,   // slightly bigger than 100 for clarity
-  height: 240,
-  //marginVertical: 20, // adds breathing space top & bottom
-  marginVertical: 5,
-    //zIndex: 1,
-    //position: "absolute",
-    //paddingBottom: 100,
-    // width: 100,
-    // height: 100,
-    // backgroundColor: 'transparent',
-    //tintColor: "#4D6A61", // This will tint the icon to match your color scheme
+    width: 140,
+    height: 140,
+    marginVertical: 10,
   },
-
-
 });
 
 export default LoginScreen;

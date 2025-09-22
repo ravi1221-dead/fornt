@@ -13,8 +13,9 @@ import {
   Keyboard,
   Platform,
   Dimensions,
+  BackHandler,
 } from "react-native";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useNavigation, useRoute} from "@react-navigation/native";
 import { Ionicons, FontAwesome5 } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Audio } from "expo-av";
@@ -132,11 +133,7 @@ const [previewPlaybackPosition, setPreviewPlaybackPosition] = useState(0);
 const [previewPlaybackDuration, setPreviewPlaybackDuration] = useState(0);
 const [isPreviewLoading, setIsPreviewLoading] = useState(false);
 const [isPreviewDragging, setIsPreviewDragging] = useState(false);
-
-
-
-  
-
+ 
   // Refs
   const videoRefs = useRef({});
   const timerRef = useRef(null);
@@ -275,6 +272,56 @@ useEffect(() => {
     cleanupAudioPreview();
   }
 }, [showAudioConfirmationModal]);
+
+// Cancel active recording and show preview
+const cancelAndStopRecording = async () => {
+  console.log("🛑 [GUARD] Cancel and stop recording triggered");
+
+  // Immediately hide overlay
+  setIsListening(false);
+
+  if (isRecording) {
+    const result = await stopRecording(); // <- use your existing stopRecording
+    if (result) {
+      setRecordingResult(result);
+      await loadAudioForPreview(result.path);
+    }
+    setIsRecording(false);
+  }
+
+  setShowAudioConfirmationModal(true); // open preview modal
+};
+
+// Handle hardware back button (Android)
+useEffect(() => {
+  const backHandler = BackHandler.addEventListener("hardwareBackPress", () => {
+    if (isListening && !showAudioConfirmationModal) {
+      cancelAndStopRecording(); // ✅ direct call, no toggle
+      return true; // block default back action
+    }
+    return false; // allow normal back navigation
+  });
+
+  return () => backHandler.remove();
+}, [isListening, isRecording, showAudioConfirmationModal]);
+
+// Handle navigation attempts (swipe, header back button, etc.)
+useEffect(() => {
+  const unsubscribe = navigation.addListener("beforeRemove", (e) => {
+    if (!isListening || showAudioConfirmationModal) {
+      return; // allow normal navigation
+    }
+
+    // Prevent default navigation
+    e.preventDefault();
+
+    // ✅ Directly stop and show preview
+    cancelAndStopRecording();
+  });
+
+  return unsubscribe;
+}, [navigation, isListening, isRecording, showAudioConfirmationModal]);
+
 
 // Audio Preview Functions
 const cleanupAudioPreview = async () => {
@@ -2749,7 +2796,23 @@ const handleCancelRecording = async () => {
       >
         <TouchableOpacity
           style={ChatPageStyles.backButton}
-          onPress={() => navigation.goBack()}
+          //onPress={() => navigation.goBack()}
+          onPress={async () => {
+    if (isListening) {
+      // Stop recording and show preview before navigating back
+      const result = await handleRecordingToggle();
+
+      if (result && result.path) {
+        setRecordingResult(result);
+        setShowAudioConfirmationModal(true);
+        await loadAudioForPreview(result.path);
+        return; // 🔒 Don’t navigate until user confirms
+      }
+    }
+
+    // Normal back navigation if not recording
+    navigation.goBack();
+  }}
         >
           <Ionicons name="arrow-back" size={24} color="#333" />
         </TouchableOpacity>

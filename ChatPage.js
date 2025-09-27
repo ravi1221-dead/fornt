@@ -30,6 +30,7 @@ import * as Device from "expo-device";
 import { Video } from "expo-av";
 import { webSocketManager } from "./WebSocketManager";
 import { TokenManager } from "./TokenManager";
+import { RFValue } from "react-native-responsive-fontsize";
 
 
 // Define your API base URL
@@ -127,13 +128,18 @@ const [showAudioConfirmationModal, setShowAudioConfirmationModal] = useState(fal
 const [recordingResult, setRecordingResult] = useState(null);
 
 // Audio Preview States (add these to your existing useState declarations)
-const [previewSound, setPreviewSound] = useState(null);
-const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
-const [previewPlaybackPosition, setPreviewPlaybackPosition] = useState(0);
-const [previewPlaybackDuration, setPreviewPlaybackDuration] = useState(0);
-const [isPreviewLoading, setIsPreviewLoading] = useState(false);
-const [isPreviewDragging, setIsPreviewDragging] = useState(false);
- 
+  const [previewSound, setPreviewSound] = useState(null);
+  const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
+  const [previewPlaybackPosition, setPreviewPlaybackPosition] = useState(0);
+  const [previewPlaybackDuration, setPreviewPlaybackDuration] = useState(0);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [isPreviewDragging, setIsPreviewDragging] = useState(false);
+  
+  // Navigation Confirmation Modal State
+  const [showNavigationModal, setShowNavigationModal] = useState(false);
+  const [pendingNavigation, setPendingNavigation] = useState(null);
+  const [pausedRecordingTime, setPausedRecordingTime] = useState(null);
+  const [wasRecording, setWasRecording] = useState(false);
   // Refs
   const videoRefs = useRef({});
   const timerRef = useRef(null);
@@ -273,54 +279,120 @@ useEffect(() => {
   }
 }, [showAudioConfirmationModal]);
 
-// Cancel active recording and show preview
-const cancelAndStopRecording = async () => {
-  console.log("🛑 [GUARD] Cancel and stop recording triggered");
+  // Replace your existing cancelAndStopRecording function with this:
+  const showNavigationConfirmation = async () => {
+  console.log("🚨 [NAV_GUARD] Navigation confirmation triggered");
 
-  // Immediately hide overlay
-  setIsListening(false);
-
-  if (isRecording) {
-    const result = await stopRecording(); // <- use your existing stopRecording
-    if (result) {
-      setRecordingResult(result);
-      await loadAudioForPreview(result.path);
+    if (isListening && isRecording) {
+    // Stop recording timer if active
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
     }
-    setIsRecording(false);
-  }
+    
+    // Store current recording time for potential resume
+    setPausedRecordingTime(formatDuration(recordingStartTime));
+    setWasRecording(true);
+    
+    // Set listening to false to hide recording overlay
+    setIsListening(false);
+    
+    // Show confirmation modal
+    setShowNavigationModal(true);
+    }
+  };
 
-  setShowAudioConfirmationModal(true); // open preview modal
+  // Handle navigation confirmation - YES (Cancel Recording)
+const handleNavigationConfirmYes = async () => {
+  console.log("✅ [NAV_CONFIRM] User chose to cancel recording");
+  
+  // Stop recording completely
+  if (recording && wasRecording) {
+    try {
+      await recording.stopAndUnloadAsync();
+      setRecording(null);
+    } catch (error) {
+      console.error("Error stopping recording:", error);
+    }
+  }
+  
+  // Reset all recording states
+  setIsRecording(false);
+  setIsListening(false);
+  setRecordingStartTime(null);
+  setPausedRecordingTime(null);
+  setWasRecording(false);
+  
+  // Close modal
+  setShowNavigationModal(false);
+  
+  // Navigate back or to intended route
+  if (pendingNavigation === 'back') {
+    navigation.goBack();
+  } else if (pendingNavigation) {
+    navigation.navigate(pendingNavigation);
+  } else {
+    navigation.goBack(); // Default back navigation
+  }
+  
+  setPendingNavigation(null);
 };
 
-// Handle hardware back button (Android)
-useEffect(() => {
+// Handle navigation confirmation - NO (Continue Recording)
+const handleNavigationConfirmNo = () => {
+  console.log("❌ [NAV_CONFIRM] User chose to continue recording");
+  
+  // Resume recording state
+  setIsListening(true);
+  
+  // Restart recording timer if was recording
+  if (wasRecording && recordingStartTime) {
+    // Restart the timer from where it was paused
+    timerRef.current = setInterval(() => {
+      // Timer logic will be handled by existing useEffect
+    }, 1000);
+  }
+  
+  // Reset states
+  setPausedRecordingTime(null);
+  setWasRecording(false);
+  
+  // Close modal
+  setShowNavigationModal(false);
+  setPendingNavigation(null);
+};
+
+  // Updated back button handler - replace your existing one:
+  useEffect(() => {
   const backHandler = BackHandler.addEventListener("hardwareBackPress", () => {
-    if (isListening && !showAudioConfirmationModal) {
-      cancelAndStopRecording(); // ✅ direct call, no toggle
-      return true; // block default back action
+    if (isListening && !showNavigationModal && !showAudioConfirmationModal) {
+      setPendingNavigation('back');
+      showNavigationConfirmation();
+      return true; // Block default back action
     }
-    return false; // allow normal back navigation
+    return false; // Allow normal back navigation
   });
 
   return () => backHandler.remove();
-}, [isListening, isRecording, showAudioConfirmationModal]);
+  }, [isListening, isRecording, showNavigationModal, showAudioConfirmationModal]);
 
-// Handle navigation attempts (swipe, header back button, etc.)
+// Updated navigation listener - replace your existing one:
 useEffect(() => {
   const unsubscribe = navigation.addListener("beforeRemove", (e) => {
-    if (!isListening || showAudioConfirmationModal) {
-      return; // allow normal navigation
+    if (!isListening || showNavigationModal || showAudioConfirmationModal) {
+      return; // Allow normal navigation
     }
 
     // Prevent default navigation
     e.preventDefault();
 
-    // ✅ Directly stop and show preview
-    cancelAndStopRecording();
+    // Show navigation confirmation instead of preview
+    showNavigationConfirmation();
   });
 
   return unsubscribe;
-}, [navigation, isListening, isRecording, showAudioConfirmationModal]);
+}, [navigation, isListening, isRecording, showNavigationModal, showAudioConfirmationModal]);
+
 
 
 // Audio Preview Functions
@@ -2794,29 +2866,22 @@ const handleCancelRecording = async () => {
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
-        <TouchableOpacity
-          style={ChatPageStyles.backButton}
-          //onPress={() => navigation.goBack()}
-          onPress={async () => {
-    if (isListening) {
-      // Stop recording and show preview before navigating back
-      const result = await handleRecordingToggle();
-
-      if (result && result.path) {
-        setRecordingResult(result);
-        setShowAudioConfirmationModal(true);
-        await loadAudioForPreview(result.path);
-        return; // 🔒 Don’t navigate until user confirms
+      <TouchableOpacity
+      style={ChatPageStyles.backButton}
+      onPress={async () => {
+      if (isListening && !showNavigationModal && !showAudioConfirmationModal) {
+      // Show navigation confirmation instead of direct back
+      setPendingNavigation('back');
+      showNavigationConfirmation();
+      return;
       }
-    }
 
-    // Normal back navigation if not recording
-    navigation.goBack();
-  }}
-        >
-          <Ionicons name="arrow-back" size={24} color="#333" />
-        </TouchableOpacity>
-
+      // Normal back navigation if not recording
+      navigation.goBack();
+      }}
+      >
+    <Ionicons name="arrow-back" size={24} color="#333" />
+    </TouchableOpacity>
         <Image
           source={require("./assets/chat_icon.png")}
           style={ChatPageStyles.headerAvatar}
@@ -2929,6 +2994,59 @@ const handleCancelRecording = async () => {
           </TouchableOpacity>
         </View>
       </View>
+      
+{/* Navigation Confirmation Modal */}
+<Modal
+  animationType="fade"
+  transparent={true}
+  visible={showNavigationModal}
+  onRequestClose={() => setShowNavigationModal(false)}
+>
+  <View style={ChatPageStyles.modalOverlay}>
+    <View style={ChatPageStyles.navigationModalContainer}>
+      <LinearGradient
+        colors={["#fff0f0", "#ffe6e6"]}
+        style={ChatPageStyles.navigationModalContent}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <View style={ChatPageStyles.warningIconContainer}>
+          <Ionicons name="warning-outline" size={50} color="#FF6B6B" />
+        </View>
+        
+        <Text style={ChatPageStyles.navigationModalTitle}>
+          Do you want to cancel the recording?
+        </Text>
+
+        <View style={ChatPageStyles.navigationModalButtonContainer}>
+          <TouchableOpacity
+            style={[ChatPageStyles.navigationModalButton, ChatPageStyles.navigationNoButton]}
+            onPress={handleNavigationConfirmNo}
+            activeOpacity={0.8}
+          >
+            <Text style={ChatPageStyles.navigationNoButtonText}>No, Continue</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity
+            style={[ChatPageStyles.navigationModalButton, ChatPageStyles.navigationYesButton]}
+            onPress={handleNavigationConfirmYes}
+            activeOpacity={0.8}
+          >
+            <LinearGradient
+              colors={["#FF6B6B", "#FF5252"]}
+              style={ChatPageStyles.navigationYesButtonGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Text style={ChatPageStyles.navigationYesButtonText}>Yes, Cancel</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </LinearGradient>
+    </View>
+  </View>
+</Modal>
+
 
 {/* Audio Confirmation Modal with Preview */}
 <Modal
@@ -3980,6 +4098,92 @@ sendButtonText: {
   fontWeight: "600",
   textAlign: "center",
 },
+// Navigation Confirmation Modal Styles
+  navigationModalContainer: {
+    width: width * 0.85,
+    borderRadius: 20,
+    overflow: "hidden",
+    elevation: 25,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.4,
+    shadowRadius: 15,
+  },
+
+  navigationModalContent: {
+    padding: 30,
+    alignItems: "center",
+  },
+
+  warningIconContainer: {
+    marginBottom: 20,
+    padding: 15,
+    borderRadius: 50,
+    backgroundColor: "rgba(255, 107, 107, 0.1)",
+  },
+
+  navigationModalTitle: {
+    fontSize: RFValue(18),
+    fontFamily: "fredoka",
+    fontWeight: "bold",
+    color: "#2c3e50",
+    marginBottom: 15,
+    textAlign: "center",
+  },
+
+  navigationModalMessage: {
+    fontSize: RFValue(14),
+    color: "#555",
+    textAlign: "center",
+    marginBottom: 25,
+    lineHeight: 20,
+    fontWeight: "400",
+  },
+
+  navigationModalButtonContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    width: "100%",
+    gap: 15,
+  },
+
+  navigationModalButton: {
+    flex: 1,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+
+  navigationNoButton: {
+    backgroundColor: "#95a5a6",
+    paddingVertical: 14,
+    paddingHorizontal: 0,
+  },
+
+  navigationNoButtonText: {
+    color: "#fff",
+    fontSize: RFValue(14),
+    fontWeight: "600",
+    textAlign: "center",
+  },
+
+  navigationYesButton: {
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+
+  navigationYesButtonGradient: {
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+  },
+
+  navigationYesButtonText: {
+    color: "#fff",
+    fontSize: RFValue(14),
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  
 
 })
 

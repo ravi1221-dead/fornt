@@ -128,16 +128,6 @@ const HomePage = () => {
   });
   Logger.debug(COMPONENT, "Fonts loading status", { fontsLoaded });
 
-  // useEffect(() => {
-  //   if (fontError) {
-  //    Logger.error(COMPONENT, "Font loading error", fontError);
-  //   }
-  //   if (fontsLoaded) {
-  //     Logger.info(COMPONENT, "All fonts loaded successfully");
-  //     SplashScreen.hideAsync();
-  //   }
-  // }, [fontsLoaded, fontError]);
-
   const [isRecording, setIsRecording] = useState(false);
   const [recording, setRecording] = useState(null);
   const [audioUri, setAudioUri] = useState(null);
@@ -171,6 +161,14 @@ const HomePage = () => {
   const micScale = useRef(new Animated.Value(1)).current;
   // 🔹 Timer reference (MUST be on top)
   const countdownTimerRef = useRef(null);
+  // Navigation Confirmation Modal State (Only for countdown phase)
+  const [showNavigationModal, setShowNavigationModal] = useState(false);
+  const [pendingNavigation, setPendingNavigation] = useState(null);
+  const [pausedCountdown, setPausedCountdown] = useState(null);
+  // Add additional state for recording timer
+  const [pausedRecordingTime, setPausedRecordingTime] = useState(null);
+  const [wasRecording, setWasRecording] = useState(false);
+  
 
   // Cross-platform recording options
   const RECORDING_OPTIONS = {
@@ -223,7 +221,132 @@ const HomePage = () => {
     
     micAnimation.start();
   };
+  // Handle navigation confirmation - YES (Cancel Countdown)
+// const handleNavigationConfirmYes = async () => {
+//   // Reset everything
+//   setCountdown(null);
+//   setPausedCountdown(null);
+//   resetMicAnimations();
   
+//   // Close modal
+//   setShowNavigationModal(false);
+  
+//   // Navigate to intended route
+//   if (pendingNavigation) {
+//     navigation.navigate(pendingNavigation);
+//     setPendingNavigation(null);
+//   }
+// };
+   // Updated handleNavigationConfirmYes - Cancel everything
+  const handleNavigationConfirmYes = async () => {
+  // Stop recording if it was active
+  if (wasRecording && recording) {
+    await stopRecording();
+    setIsRecording(false);
+  }
+  
+  // Reset all states
+  setCountdown(null);
+  setPausedCountdown(null);
+  setPausedRecordingTime(null);
+  setWasRecording(false);
+  resetMicAnimations();
+  
+  // Close modal
+  setShowNavigationModal(false);
+  
+  // Navigate to intended route
+  if (pendingNavigation) {
+    navigation.navigate(pendingNavigation);
+    setPendingNavigation(null);
+  }
+  };
+
+
+// // Handle navigation confirmation - NO (Continue Recording)
+// const handleNavigationConfirmNo = () => {
+//   // Resume countdown from where it was paused
+//   if (pausedCountdown !== null) {
+//     let countdownTime = pausedCountdown;
+//     setCountdown(countdownTime);
+    
+//     // Restart the countdown timer
+//     countdownTimerRef.current = setInterval(() => {
+//       countdownTime -= 1;
+
+//       if (countdownTime <= 0) {
+//         clearInterval(countdownTimerRef.current);
+//         countdownTimerRef.current = null;
+//         setCountdown(null);
+
+//         // Start recording when countdown finishes
+//         startListening().catch((err) => {
+//           console.error("Error starting recording:", err);
+//         });
+//       } else {
+//         setCountdown(countdownTime);
+//       }
+//     }, 1000);
+//   }
+  
+//   // Reset paused state
+//   setPausedCountdown(null);
+  
+//   // Close modal
+//   setShowNavigationModal(false);
+//   setPendingNavigation(null);
+// };
+   // Updated handleNavigationConfirmNo - Resume from where stopped
+const handleNavigationConfirmNo = () => {
+  // If it was during countdown - resume countdown
+  if (pausedCountdown !== null && !wasRecording) {
+    let countdownTime = pausedCountdown;
+    setCountdown(countdownTime);
+    
+    // Restart the countdown timer
+    countdownTimerRef.current = setInterval(() => {
+      countdownTime -= 1;
+
+      if (countdownTime <= 0) {
+        clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+        setCountdown(null);
+
+        // Start recording when countdown finishes
+        startListening().catch((err) => {
+          console.error("Error starting recording:", err);
+        });
+      } else {
+        setCountdown(countdownTime);
+      }
+    }, 1000);
+  }
+  
+  // If it was during recording - resume recording timer
+  if (wasRecording && pausedRecordingTime !== null) {
+    setTimeLeft(pausedRecordingTime);
+    
+    // Restart recording timer
+    timerInterval.current = setInterval(() => {
+      setTimeLeft((prevTime) => {
+        if (prevTime <= 0) {
+          clearInterval(timerInterval.current);
+          return 0;
+        }
+        return prevTime - 1;
+      });
+    }, 1000);
+  }
+  
+  // Reset paused states
+  setPausedCountdown(null);
+  setPausedRecordingTime(null);
+  setWasRecording(false);
+  
+  // Close modal
+  setShowNavigationModal(false);
+  setPendingNavigation(null);
+};
 // Cancel countdown + stop recording
 const cancelCountdownAndStop = async () => {
   if (countdown !== null) {
@@ -244,44 +367,74 @@ const cancelCountdownAndStop = async () => {
   setShowConfirmationModal(true);
 };
 
-// Guarded navigation
+// Updated guardedNavigate function - for BOTH countdown and recording
 const guardedNavigate = async (routeName) => {
-  if ((isRecording || countdown !== null) && !showConfirmationModal) {
-    await cancelCountdownAndStop();
+  // Show confirmation modal during countdown OR recording
+  if ((countdown !== null || isRecording) && !showNavigationModal && !showConfirmationModal) {
+    
+    // If during countdown - stop countdown timer
+    if (countdown !== null) {
+      if (countdownTimerRef.current) {
+        clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+      }
+      setPausedCountdown(countdown);
+      setWasRecording(false);
+    }
+    
+    // If during recording - stop recording timer  
+    if (isRecording) {
+      clearInterval(timerInterval.current);
+      setPausedRecordingTime(timeLeft);
+      setWasRecording(true);
+    }
+    
+    // Store the intended navigation route
+    setPendingNavigation(routeName);
+    
+    // Show confirmation modal
+    setShowNavigationModal(true);
     return;
   }
+  
+  // If no countdown/recording, navigate normally
   navigation.navigate(routeName);
 };
 
-// Back button guard
+// Updated back button handler - for both countdown and recording
 useEffect(() => {
   const onBackPress = async () => {
-    if ((isRecording || countdown !== null) && !showConfirmationModal) {
-      await cancelCountdownAndStop();
-      return true;
+    // Show navigation modal during countdown OR recording
+    if ((countdown !== null || isRecording) && !showNavigationModal && !showConfirmationModal) {
+      
+      // If during countdown - stop countdown timer
+      if (countdown !== null) {
+        if (countdownTimerRef.current) {
+          clearInterval(countdownTimerRef.current);
+          countdownTimerRef.current = null;
+        }
+        setPausedCountdown(countdown);
+        setWasRecording(false);
+      }
+      
+      // If during recording - stop recording timer
+      if (isRecording) {
+        clearInterval(timerInterval.current);
+        setPausedRecordingTime(timeLeft);
+        setWasRecording(true);
+      }
+      
+      setShowNavigationModal(true);
+      return true; // Prevent default back action
     }
-    return false;
+    
+    return false; // Allow default back action
   };
 
   BackHandler.addEventListener("hardwareBackPress", onBackPress);
   return () =>
     BackHandler.removeEventListener("hardwareBackPress", onBackPress);
-}, [isRecording, countdown, showConfirmationModal]);
-
-// App background guard
-useEffect(() => {
-  const subscription = AppState.addEventListener("change", async (nextState) => {
-    if (
-      (nextState === "background" || nextState === "inactive") &&
-      (isRecording || countdown !== null) &&
-      !showConfirmationModal
-    ) {
-      await cancelCountdownAndStop();
-    }
-  });
-
-  return () => subscription.remove();
-}, [isRecording, countdown, showConfirmationModal]); 
+}, [isRecording, countdown, showConfirmationModal, showNavigationModal, timeLeft]);
 
   // Recording timer management (separate from countdown)
   useEffect(() => {
@@ -446,9 +599,6 @@ useEffect(() => {
       return false;
     }
   };
- 
-
-
 
   // Safe cleanup recording function
   const cleanupRecording = async () => {
@@ -1584,7 +1734,57 @@ const loadAudioForPreview = async (audioPath) => {
           </View>
         </View>
       </Modal>
+      {/* Simplified Navigation Confirmation Modal */}
+<Modal
+  animationType="fade"
+  transparent={true}
+  visible={showNavigationModal}
+  onRequestClose={() => setShowNavigationModal(false)}
+>
+  <View style={HomeStyles.modalOverlay}>
+    <View style={HomeStyles.navigationModalContainer}>
+      <LinearGradient
+        colors={["#fff0f0", "#ffe6e6"]}
+        style={HomeStyles.navigationModalContent}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <View style={HomeStyles.warningIconContainer}>
+          <Ionicons name="warning-outline" size={50} color="#FF6B6B" />
+        </View>
+        
+        <Text style={HomeStyles.navigationModalTitle}>
+          Do you want to cancel the recording?
+        </Text>
 
+        <View style={HomeStyles.navigationModalButtonContainer}>
+          <TouchableOpacity
+            style={[HomeStyles.navigationModalButton, HomeStyles.navigationNoButton]}
+            onPress={handleNavigationConfirmNo}
+            activeOpacity={0.8}
+          >
+            <Text style={HomeStyles.navigationNoButtonText}>No, Continue</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity
+            style={[HomeStyles.navigationModalButton, HomeStyles.navigationYesButton]}
+            onPress={handleNavigationConfirmYes}
+            activeOpacity={0.8}
+          >
+            <LinearGradient
+              colors={["#FF6B6B", "#FF5252"]}
+              style={HomeStyles.navigationYesButtonGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Text style={HomeStyles.navigationYesButtonText}>Yes, Cancel</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </LinearGradient>
+    </View>
+  </View>
+</Modal>
       {__DEV__ && (
         <TouchableOpacity
           style={HomeStyles.devButton}
@@ -1636,10 +1836,7 @@ const HomeStyles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    //paddingHorizontal: '5%',
-    //position: 'relative',
-     paddingTop: 40,
-
+    paddingTop: RFValue(40),
   },
   micContainer: {
     alignItems: "center",
@@ -1647,25 +1844,20 @@ const HomeStyles = StyleSheet.create({
     backgroundColor: "transparent",
     zIndex: 1,
     position: 'relative',
-    //position: 'absolute', // Add this to prevent layout shifts
-    // top: '55%', // Center vertically
-    // left: '55%', // Center horizontally
-    //transform: [{ translateX: -75 }, { translateY: -94 }],
-    //paddingBottom: 20,
-    marginTop: 40, // adjust this value as needed
+    marginTop: RFValue(40), // adjust this value as needed
   },
   micTouchableArea: {
-    padding: 10,
+    padding: RFValue(10),
   },
   micImage: {
     width: width * 0.3,
     height: width * 0.375,
-    maxWidth: 150,
-    maxHeight: 188,
+    maxWidth: RFValue(150),
+    maxHeight: RFValue(188),
   },
 
   speakNow: {
-    fontSize: RFValue(40),  // base size
+    fontSize: RFValue(40),
     color: "#333",
     fontFamily: "fredoka",
     textAlign: "center",
@@ -1676,14 +1868,14 @@ const HomeStyles = StyleSheet.create({
     right: 0,
   },
   promptContainer: {
-    marginTop: 30, // small spacing below mic
+    marginTop: RFValue(30), // small spacing below mic
     alignItems: "center",
     width: "100%",
-    paddingHorizontal: 20,
+    paddingHorizontal: RFValue(20),
   },
   
   tapToRecordText: {
-    fontSize: RFValue(20),  // base size
+    fontSize: RFValue(20),
     color: "#333",
     fontFamily: "fredoka",
     textAlign: "center",
@@ -1706,50 +1898,53 @@ const HomeStyles = StyleSheet.create({
     zIndex: 2, // Ensure it's above other elements
   },
   timerContainer: {
-    borderRadius: 15,
+    borderRadius: RFValue(15),
     overflow: "hidden",
     elevation: 10,
     shadowColor: "#000",
-    shadowOffset: { width: 2, height: 2 },
+    shadowOffset: { width: RFValue(2), height: RFValue(2) },
     shadowOpacity: 0.3,
-    shadowRadius: 4,
+    shadowRadius: RFValue(4),
   },
   timerGradient: {
-    paddingVertical: 10,
+    paddingVertical: RFValue(10),
     paddingHorizontal: width * 0.175,
-    borderRadius: 20,
+    borderRadius: RFValue(20),
   },
   timerText: {
-    fontSize: Math.min(width * 0.09, 36),
+    fontSize: RFValue(28),
     fontWeight: "bold",
     color: "#332f55ff",
     textShadowColor: "rgba(239, 228, 228, 0.89)",
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 1,
+    textShadowOffset: { width: RFValue(1), height: RFValue(1) },
+    textShadowRadius: RFValue(1),
   },
+
   countdownText: {
-    fontSize: Math.min(width * 0.045, 18),
+    fontSize: RFValue(14),
     fontWeight: "600",
     color: "#fff",
     textAlign: "center",
   },
+
   warningText: {
     color: "#FFF",
     textShadowColor: "rgba(0, 0, 0, 0.4)",
   },
   messageContainer: {
-    marginTop: 10,
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 15,
+    marginTop: RFValue(10),
+    paddingHorizontal: RFValue(20),
+    paddingVertical: RFValue(8),
+    borderRadius: RFValue(15),
     backgroundColor: "rgba(255, 255, 255, 0.8)",
   },
   messageText: {
-    fontSize: Math.min(width * 0.045, 18),
+    fontSize: RFValue(14),
     fontWeight: "600",
     color: "#4A6FA5",
     textAlign: "center",
   },
+
   warningMessage: {
     color: "#D32F2F",
     fontWeight: "bold",
@@ -1763,68 +1958,55 @@ const HomeStyles = StyleSheet.create({
   },
   modalContainer: {
     width: width * 0.85,
-    borderRadius: 20,
+    borderRadius: RFValue(20),
     overflow: "hidden",
     elevation: 20,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
+    shadowOffset: { width: 0, height: RFValue(10) },
     shadowOpacity: 0.3,
-    shadowRadius: 10,
+    shadowRadius: RFValue(10),
   },
   modalContent: {
-    padding: 30,
+    padding: RFValue(30),
     alignItems: "center",
   },
   modalTitle: {
-    fontSize: Math.min(width * 0.06, 24),
+    fontSize: RFValue(20),
     fontFamily: "fredoka",
     fontWeight: "bold",
     color: "#2c3e50",
-    marginBottom: 15,
+    marginBottom: RFValue(15),
     textAlign: "center",
   },
+
   previewLabel: {
-    fontSize: Math.min(width * 0.04, 16),
+    fontSize: RFValue(14),
     color: "#34495e",
     textAlign: "center",
-    marginBottom: 35,
+    marginBottom: RFValue(35),
     fontWeight: "500",
   },
-  // NEW Audio Preview Styles - Updated Layout
-  // audioPreviewSection: {
-  //   width: "100%",
-  //   marginBottom: 20,
-  //   padding: 16,
-  //   backgroundColor: "rgba(246, 184, 184, 0.37)",
-  //   borderRadius: 16,
-  //   alignItems: "center",
-  //   shadowColor: "#000",
-  //   shadowOffset: { width: 0, height: 4 },
-  //   shadowOpacity: 0.1,
-  //   shadowRadius: 8,
-  //   elevation: 5,
-  // },
   
   audioControlsRow: {
     flexDirection: "row",
     alignItems: "center",
     width: "100%",
-    gap: 16,
+    gap: RFValue(16),
     paddingBottom: 0
   },
   
   primaryAudioButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: RFValue(50),
+    height: RFValue(50),
+    borderRadius: RFValue(25),
     backgroundColor: "#3498db",
     justifyContent: "center",
     alignItems: "center",
     elevation: 8,
     shadowColor: "#3498db",
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: RFValue(4) },
     shadowOpacity: 0.5,
-    shadowRadius: 8,
+    shadowRadius: RFValue(8),
 
   },
   
@@ -1843,44 +2025,44 @@ const HomeStyles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     width: "100%",
-    marginBottom: 8,
-    paddingHorizontal: 4,
+    marginBottom: RFValue(8),
+    paddingHorizontal: RFValue(4),
   },
   
   currentTimeText: {
-    fontSize: 14,
+    fontSize: RFValue(14),
     color: "#2c3e50",
     fontWeight: "600",
     fontFamily: "monospace",
     textAlign: "left",
-    paddingTop: 30
+    paddingTop: RFValue(30)
   },
   
   totalTimeText: {
-    fontSize: 14,
+    fontSize: RFValue(14),
     color: "#7f8c8d",
     fontWeight: "500",
     fontFamily: "monospace",
     textAlign: "right",
-    paddingTop: 30
+    paddingTop: RFValue(30)
   },
   
   progressBarContainer: {
     width: "100%",
     alignItems: "center",
-    paddingBottom:  20
+    paddingBottom: RFValue(20)
   },
   
   progressBarTouchArea: {
     width: "100%",
-    paddingVertical: 12,
+    paddingVertical: RFValue(12),
   },
   
   progressBarTrack: {
     width: "100%",
-    height: 6,
+    height: RFValue(6),
     backgroundColor: "#9ca2a3ff",
-    borderRadius: 3,
+    borderRadius: RFValue(3),
     position: "relative",
     overflow: "visible",
   },
@@ -1888,7 +2070,7 @@ const HomeStyles = StyleSheet.create({
   progressBarFill: {
     height: "100%",
     backgroundColor: "#3498db",
-    borderRadius: 3,
+    borderRadius: RFValue(3),
     position: "absolute",
     top: 0,
     left: 0,
@@ -1896,24 +2078,24 @@ const HomeStyles = StyleSheet.create({
   
   progressThumb: {
     position: "absolute",
-    top: -6,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
+    top: RFValue(-6),
+    width: RFValue(16),
+    height: RFValue(16),
+    borderRadius: RFValue(8),
     backgroundColor: "#3498db",
     justifyContent: "center",
     alignItems: "center",
     elevation: 6,
     shadowColor: "#3498db",
-    shadowOffset: { width: 0, height: 3 },
+    shadowOffset: { width: 0, height: RFValue(3) },
     shadowOpacity: 0.4,
-    shadowRadius: 6,
+    shadowRadius: RFValue(6),
   },
   
   thumbInner: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: RFValue(8),
+    height: RFValue(8),
+    borderRadius: RFValue(4),
     backgroundColor: "#fff",
   },
 
@@ -1921,43 +2103,131 @@ const HomeStyles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     width: "100%",
-    gap: 25,
+    gap: RFValue(25),
   },
   modalButton: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: RFValue(12),
     overflow: "hidden",
   },
   cancelButton: {
     backgroundColor: "#95a5a6",
-    paddingVertical: 12,
+    paddingVertical: RFValue(12),
     paddingHorizontal: 0,
   },
   cancelButtonText: {
     color: "#fff",
-    fontSize: Math.min(width * 0.04, 16),
+    fontSize: RFValue(14),
     fontWeight: "600",
     textAlign: "center",
   },
+
   sendButton: {
-    borderRadius: 12,
+    borderRadius: RFValue(12),
     overflow: "hidden",
   },
   sendButtonGradient: {
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    borderRadius: 12,
+    paddingVertical: RFValue(12),
+    paddingHorizontal: RFValue(10),
+    borderRadius: RFValue(12),
   },
   sendButtonText: {
     color: "#fff",
-    fontSize: Math.min(width * 0.04, 16),
+    fontSize: RFValue(14),
     fontWeight: "600",
     textAlign: "center",
   },
+
+  // Navigation Confirmation Modal Styles
+  navigationModalContainer: {
+    width: width * 0.85,
+    borderRadius: RFValue(20),
+    overflow: "hidden",
+    elevation: 25,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: RFValue(12) },
+    shadowOpacity: 0.4,
+    shadowRadius: RFValue(15),
+  },
+
+  navigationModalContent: {
+    padding: RFValue(30),
+    alignItems: "center",
+  },
+
+  warningIconContainer: {
+    marginBottom: RFValue(20),
+    padding: RFValue(15),
+    borderRadius: RFValue(50),
+    backgroundColor: "rgba(255, 107, 107, 0.1)",
+  },
+
+  navigationModalTitle: {
+    fontSize: RFValue(18),
+    fontFamily: "fredoka",
+    fontWeight: "bold",
+    color: "#2c3e50",
+    marginBottom: RFValue(15),
+    textAlign: "center",
+  },
+
+  navigationModalMessage: {
+    fontSize: RFValue(14),
+    color: "#555",
+    textAlign: "center",
+    marginBottom: RFValue(25),
+    lineHeight: RFValue(20),
+    fontWeight: "400",
+  },
+
+  navigationModalButtonContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    width: "100%",
+    gap: RFValue(15),
+  },
+
+  navigationModalButton: {
+    flex: 1,
+    borderRadius: RFValue(12),
+    overflow: "hidden",
+  },
+
+  navigationNoButton: {
+    backgroundColor: "#95a5a6",
+    paddingVertical: RFValue(14),
+    paddingHorizontal: 0,
+  },
+
+  navigationNoButtonText: {
+    color: "#fff",
+    fontSize: RFValue(14),
+    fontWeight: "600",
+    textAlign: "center",
+  },
+
+  navigationYesButton: {
+    borderRadius: RFValue(12),
+    overflow: "hidden",
+  },
+
+  navigationYesButtonGradient: {
+    paddingVertical: RFValue(14),
+    paddingHorizontal: RFValue(10),
+    borderRadius: RFValue(12),
+  },
+
+  navigationYesButtonText: {
+    color: "#fff",
+    fontSize: RFValue(14),
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  
   chatButton: {
-    width: 60,
-    height: 60,
-    borderRadius: 25,
+    width: RFValue(60),
+    height: RFValue(60),
+    borderRadius: RFValue(25),
     backgroundColor: "#696969",
     justifyContent: "center",
     alignItems: "center",
@@ -1966,20 +2236,20 @@ const HomeStyles = StyleSheet.create({
   navbar: {
     flexDirection: "row",
     justifyContent: "space-around",
-    paddingHorizontal: 10,
-    paddingVertical: 15,
-    marginHorizontal: 10,
-    marginBottom: 10,
+    paddingHorizontal: RFValue(10),
+    paddingVertical: RFValue(15),
+    marginHorizontal: RFValue(10),
+    marginBottom: RFValue(10),
   },
   navButton: {
     alignItems: "center",
   },
   devButton: {
     position: "absolute",
-    top: 50,
-    right: 20,
-    width: 50,
-    height: 50,
+    top: RFValue(50),
+    right: RFValue(20),
+    width: RFValue(50),
+    height: RFValue(50),
     backgroundColor: "transparent"
   },
 });

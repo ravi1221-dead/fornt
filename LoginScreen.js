@@ -108,6 +108,8 @@ const LoginScreen = ({ navigation }) => {
     email: "",
     password: "",
   });
+  const [showPrivacyMessage, setShowPrivacyMessage] = useState(false);
+
 
   // Component mount logging
   useEffect(() => {
@@ -238,6 +240,9 @@ const LoginScreen = ({ navigation }) => {
         await AsyncStorage.setItem("userData", JSON.stringify(userData));
         await TokenManager.setToken(token); // Store token separately for easy access
         Logger.debug(COMPONENT, "User data and token saved successfully");
+        // ✅ Instead of navigating immediately → show privacy message first
+        setShowPrivacyMessage(true);
+
         
         // ADD THE TESTING CODE HERE:
         console.log("🔍 TESTING: Just stored data, now reading it back...");
@@ -271,7 +276,7 @@ const LoginScreen = ({ navigation }) => {
 
         // Handle the redirectTo path from the backend
         const redirectPath = response.data.redirectTo;
-
+        setTimeout(() => {
         if (redirectPath === "/confidant-chat") {
           Logger.info(
             COMPONENT,
@@ -293,6 +298,7 @@ const LoginScreen = ({ navigation }) => {
             routes: [{ name: "Home", params: { userId: id } }],
           });
         }
+        }, 5000);
       } else {
         Logger.error(
           COMPONENT,
@@ -379,7 +385,30 @@ const LoginScreen = ({ navigation }) => {
     Logger.info(COMPONENT, "Navigating to ForgotPassword screen", { email });
     navigation.navigate("ForgotPassword", { email });
   };
-
+  if (showPrivacyMessage) {
+    return (
+    <View style={styles.privacyContainer}>
+      <View style={styles.privacyCard}>
+        <View style={styles.iconContainer}>
+          <View style={styles.lockIcon}>
+            <Text style={styles.lockText}>🔒</Text>
+          </View>
+        </View>
+        <Text style={styles.privacyTitle}>Privacy First</Text>
+        <View style={styles.highlightTextContainer}>
+          <Text style={styles.privacyText}>
+            No Personal Data Shared.{'\n'}No Tracking Ever.
+          </Text>
+        </View>
+        <View style={styles.loadingContainer}>
+          <View style={styles.loadingBar}>
+            <View style={styles.loadingProgress} />
+          </View>
+        </View>
+      </View>
+    </View>
+    );
+  }
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.container}>
@@ -653,6 +682,95 @@ const styles = StyleSheet.create({
     height: 140,
     marginVertical: 10,
   },
+  privacyContainer: {
+  flex: 1,
+  justifyContent: "center",
+  alignItems: "center",
+  backgroundColor: "#f8f9fa",
+  padding: 20,
+},
+privacyCard: {
+  backgroundColor: "#fff",
+  borderRadius: 20,
+  padding: 40,
+  alignItems: "center",
+  shadowColor: "#000",
+  shadowOffset: {
+    width: 0,
+    height: 4,
+  },
+  shadowOpacity: 0.1,
+  shadowRadius: 12,
+  elevation: 8,
+  width: "90%",
+  maxWidth: 350,
+},
+iconContainer: {
+  marginBottom: 20,
+},
+lockIcon: {
+  width: 80,
+  height: 80,
+  borderRadius: 40,
+  backgroundColor: "#fff3cd",
+  justifyContent: "center",
+  alignItems: "center",
+  borderWidth: 3,
+  borderColor: "#ffc107",
+},
+lockText: {
+  fontSize: 40,
+},
+privacyTitle: {
+  fontSize: RFValue(26),
+  fontWeight: "bold",
+  color: "#2c3e50",
+  marginBottom: 16,
+  textAlign: "center",
+},
+highlightTextContainer: {
+  backgroundColor: "#e8f5e8",
+  borderRadius: 15,
+  paddingVertical: 16,
+  paddingHorizontal: 20,
+  marginBottom: 30,
+  borderWidth: 2,
+  borderColor: "#28a745",
+  // Add subtle pulse animation effect
+  shadowColor: "#28a745",
+  shadowOffset: {
+    width: 0,
+    height: 0,
+  },
+  shadowOpacity: 0.3,
+  shadowRadius: 8,
+  elevation: 5,
+},
+privacyText: {
+  fontSize: RFValue(18),
+  textAlign: "center",
+  color: "#1e5631",
+  lineHeight: RFValue(24),
+  fontWeight: "600",
+},
+loadingContainer: {
+  width: "100%",
+  alignItems: "center",
+},
+loadingBar: {
+  width: "80%",
+  height: 4,
+  backgroundColor: "#e9ecef",
+  borderRadius: 2,
+  overflow: "hidden",
+},
+loadingProgress: {
+  height: "100%",
+  backgroundColor: "#28a745",
+  borderRadius: 2,
+  width: "100%",
+  // Add animation here if needed
+},
 });
 
 export default LoginScreen;

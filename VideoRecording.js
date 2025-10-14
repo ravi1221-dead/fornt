@@ -21,6 +21,7 @@ import Constants from 'expo-constants';
 import * as MediaLibrary from 'expo-media-library';
 import * as FileSystem from 'expo-file-system';
 import Svg, { Circle } from 'react-native-svg';
+import { RFValue } from "react-native-responsive-fontsize";
 
 const DEV_API_URL = Platform.OS === 'android'
   ? Constants.isDevice
@@ -48,7 +49,7 @@ const VideoRecording = () => {
   
   // State variables
   const [hasPermission, setHasPermission] = useState(null);
-  const [cameraType, setCameraType] = useState('back'); 
+  const [cameraType, setCameraType] = useState('front'); // Changed from 'back' to 'front'
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
   const [flashMode, setFlashMode] = useState('off');
@@ -966,296 +967,296 @@ const VideoRecording = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
-  camera: {
-    flex: 1,
-    justifyContent: 'space-between',
-  },
-  topControls: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    padding: 20,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    zIndex: 10,
-  },
-  backButton: {
-    padding: 5,
-  },
-  cameraControls: {
-    flexDirection: 'row',
-  },
-  controlButton: {
-    padding: 5,
-    marginLeft: 15,
-  },
-  timerContainer: {
-    position: 'absolute',
-    top: 100,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  durationContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-    borderRadius: 25,
-    minWidth: 140,
-  },
-  warningContainer: {
-    backgroundColor: 'rgba(255,0,0,0.9)',
-    borderWidth: 2,
-    borderColor: '#ffff00',
-  },
-  recordingIndicator: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#ff0000',
-    marginRight: 10,
-  },
-  timeInfo: {
-    alignItems: 'center',
-  },
-  durationText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  warningText: {
-    color: '#ffff00',
-  },
-  remainingText: {
-    color: '#ffff00',
-    fontSize: 11,
-    marginTop: 2,
-    fontWeight: '600',
-  },
-  bottomControls: {
-    flexDirection: 'column',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    zIndex: 10,
-  },
-  
-  // Modern Record Button Styles with SVG Circular Progress
-  modernRecordButtonContainer: {
-    position: 'relative',
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 100,
-    height: 100,
-  },
-  progressContainer: {
-    position: 'absolute',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  progressSvg: {
-    position: 'absolute',
-  },
-  staticRingContainer: {
-    position: 'absolute',
-    width: 90,
-    height: 90,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  staticRing: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.4)',
-  },
-  modernRecordButtonWrapper: {
-    position: 'relative',
-    zIndex: 2,
-  },
-  modernRecordButton: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: '#fff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 4.65,
-    elevation: 8,
-  },
-  recordingButton: {
-    backgroundColor: '#f8f8f8',
-  },
-  warningRecordButton: {
-    backgroundColor: '#FFD700',
-  },
-  recordButtonCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#FF4444',
-  },
-  stopButtonSquare: {
-    width: 24,
-    height: 24,
-    backgroundColor: '#FF4444',
-    borderRadius: 4,
-  },
-  warningStopButton: {
-    backgroundColor: '#FF6B00',
-  },
-  
-  text: {
-    color: '#fff',
-    fontSize: 16,
-    textAlign: 'center',
-    margin: 20,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-  },
-  button: {
-    backgroundColor: '#4682B4',
-    padding: 10,
-    borderRadius: 5,
-    margin: 20,
-    alignItems: 'center',
-  },
-  limitText: {
-    color: '#ccc',
-    fontSize: 14,
-    marginTop: 12,
-    textAlign: 'center',
-    fontWeight: '500',
-  },
+ container: {
+  flex: 1,
+  backgroundColor: '#000',
+},
+camera: {
+  flex: 1,
+  justifyContent: 'space-between',
+},
+topControls: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  padding: RFValue(13),
+  backgroundColor: 'rgba(0,0,0,0.3)',
+  zIndex: 10,
+},
+backButton: {
+  padding: RFValue(3.25),
+},
+cameraControls: {
+  flexDirection: 'row',
+},
+controlButton: {
+  padding: RFValue(3.25),
+  marginLeft: RFValue(9.75),
+},
+timerContainer: {
+  position: 'absolute',
+  top: RFValue(65),
+  left: 0,
+  right: 0,
+  alignItems: 'center',
+  zIndex: 10,
+},
+durationContainer: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  paddingHorizontal: RFValue(10.4),
+  paddingVertical: RFValue(5.2),
+  backgroundColor: 'rgba(0,0,0,0.8)',
+  borderRadius: RFValue(16.25),
+  minWidth: RFValue(91),
+},
+warningContainer: {
+  backgroundColor: 'rgba(255,0,0,0.9)',
+  borderWidth: 2,
+  borderColor: '#ffff00',
+},
+recordingIndicator: {
+  width: RFValue(7.8),
+  height: RFValue(7.8),
+  borderRadius: RFValue(3.9),
+  backgroundColor: '#ff0000',
+  marginRight: RFValue(6.5),
+},
+timeInfo: {
+  alignItems: 'center',
+},
+durationText: {
+  color: '#fff',
+  fontSize: RFValue(10.4),
+  fontWeight: 'bold',
+},
+warningText: {
+  color: '#ffff00',
+},
+remainingText: {
+  color: '#ffff00',
+  fontSize: RFValue(7.15),
+  marginTop: RFValue(1.3),
+  fontWeight: '600',
+},
+bottomControls: {
+  flexDirection: 'column',
+  justifyContent: 'center',
+  alignItems: 'center',
+  padding: RFValue(13),
+  backgroundColor: 'rgba(0,0,0,0.3)',
+  zIndex: 10,
+},
 
-  // Preview Mode Styles
-  previewVideo: {
-    flex: 1,
-    width: '100%',
-    height: '100%',
+// Modern Record Button Styles with SVG Circular Progress
+modernRecordButtonContainer: {
+  position: 'relative',
+  justifyContent: 'center',
+  alignItems: 'center',
+  width: RFValue(65),
+  height: RFValue(65),
+},
+progressContainer: {
+  position: 'absolute',
+  justifyContent: 'center',
+  alignItems: 'center',
+},
+progressSvg: {
+  position: 'absolute',
+},
+staticRingContainer: {
+  position: 'absolute',
+  width: RFValue(58.5),
+  height: RFValue(58.5),
+  justifyContent: 'center',
+  alignItems: 'center',
+},
+staticRing: {
+  width: RFValue(55.9),
+  height: RFValue(55.9),
+  borderRadius: RFValue(27.95),
+  borderWidth: 2,
+  borderColor: 'rgba(255,255,255,0.4)',
+},
+modernRecordButtonWrapper: {
+  position: 'relative',
+  zIndex: 2,
+},
+modernRecordButton: {
+  width: RFValue(45.5),
+  height: RFValue(45.5),
+  borderRadius: RFValue(22.75),
+  backgroundColor: '#fff',
+  justifyContent: 'center',
+  alignItems: 'center',
+  shadowColor: '#000',
+  shadowOffset: {
+    width: 0,
+    height: RFValue(2.6),
   },
-  
-  // Clean top controls with back and send
-  previewTopControls: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 50,
-    paddingHorizontal: 20,
-    paddingBottom: 15,
-    zIndex: 10,
-  },
-  previewBackButton: {
-    padding: 8,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 20,
-  },
-  previewSendButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#007AFF',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  previewSendText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 6,
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
+  shadowOpacity: 0.3,
+  shadowRadius: RFValue(3.02),
+  elevation: 8,
+},
+recordingButton: {
+  backgroundColor: '#f8f8f8',
+},
+warningRecordButton: {
+  backgroundColor: '#FFD700',
+},
+recordButtonCircle: {
+  width: RFValue(18.2),
+  height: RFValue(18.2),
+  borderRadius: RFValue(9.1),
+  backgroundColor: '#FF4444',
+},
+stopButtonSquare: {
+  width: RFValue(15.6),
+  height: RFValue(15.6),
+  backgroundColor: '#FF4444',
+  borderRadius: RFValue(2.6),
+},
+warningStopButton: {
+  backgroundColor: '#FF6B00',
+},
 
-  // Bottom Control Bar
-  bottomVideoControls: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    paddingBottom: 40,
-    paddingHorizontal: 20,
-  },
-  videoControlBar: {
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 25,
-    marginHorizontal: 10,
-  },
-  videoPlayPauseButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
-  videoProgressSection: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  videoTimeText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '500',
-    minWidth: 45,
-    textAlign: 'center',
-  },
-  videoProgressTouchArea: {
-    flex: 1,
-    height: 40,
-    justifyContent: 'center',
-    marginHorizontal: 12,
-  },
-  videoProgressBar: {
-    height: 4,
-    backgroundColor: 'rgba(255,255,255,0.3)',
-    borderRadius: 2,
-    position: 'relative',
-  },
-  videoProgressFill: {
-    height: '100%',
-    backgroundColor: '#fff',
-    borderRadius: 2,
-  },
-  videoProgressHandle: {
-    position: 'absolute',
-    top: -4,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#fff',
-    marginLeft: -6,
-  },
+text: {
+  color: '#fff',
+  fontSize: RFValue(10.4),
+  textAlign: 'center',
+  margin: RFValue(13),
+},
+buttonText: {
+  color: '#fff',
+  fontSize: RFValue(10.4),
+},
+button: {
+  backgroundColor: '#4682B4',
+  padding: RFValue(6.5),
+  borderRadius: RFValue(3.25),
+  margin: RFValue(13),
+  alignItems: 'center',
+},
+limitText: {
+  color: '#ccc',
+  fontSize: RFValue(9.1),
+  marginTop: RFValue(7.8),
+  textAlign: 'center',
+  fontWeight: '500',
+},
+
+// Preview Mode Styles
+previewVideo: {
+  flex: 1,
+  width: '100%',
+  height: '100%',
+},
+
+// Clean top controls with back and send
+previewTopControls: {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  paddingTop: RFValue(32.5),
+  paddingHorizontal: RFValue(13),
+  paddingBottom: RFValue(9.75),
+  zIndex: 10,
+},
+previewBackButton: {
+  padding: RFValue(5.2),
+  backgroundColor: 'rgba(0,0,0,0.6)',
+  borderRadius: RFValue(13),
+},
+previewSendButton: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  backgroundColor: '#007AFF',
+  paddingHorizontal: RFValue(10.4),
+  paddingVertical: RFValue(5.2),
+  borderRadius: RFValue(13),
+},
+previewSendText: {
+  color: '#fff',
+  fontSize: RFValue(9.1),
+  fontWeight: '600',
+  marginLeft: RFValue(3.9),
+},
+disabledButton: {
+  opacity: 0.6,
+},
+
+// Bottom Control Bar
+bottomVideoControls: {
+  position: 'absolute',
+  bottom: 0,
+  left: 0,
+  right: 0,
+  zIndex: 10,
+  paddingBottom: RFValue(26),
+  paddingHorizontal: RFValue(13),
+},
+videoControlBar: {
+  backgroundColor: 'rgba(0,0,0,0.7)',
+  flexDirection: 'row',
+  alignItems: 'center',
+  paddingHorizontal: RFValue(10.4),
+  paddingVertical: RFValue(7.8),
+  borderRadius: RFValue(16.25),
+  marginHorizontal: RFValue(6.5),
+},
+videoPlayPauseButton: {
+  width: RFValue(26),
+  height: RFValue(26),
+  borderRadius: RFValue(13),
+  backgroundColor: 'rgba(255,255,255,0.2)',
+  justifyContent: 'center',
+  alignItems: 'center',
+  marginRight: RFValue(7.8),
+  borderWidth: 1,
+  borderColor: 'rgba(255,255,255,0.3)',
+},
+videoProgressSection: {
+  flex: 1,
+  flexDirection: 'row',
+  alignItems: 'center',
+},
+videoTimeText: {
+  color: '#fff',
+  fontSize: RFValue(9.1),
+  fontWeight: '500',
+  minWidth: RFValue(29.25),
+  textAlign: 'center',
+},
+videoProgressTouchArea: {
+  flex: 1,
+  height: RFValue(26),
+  justifyContent: 'center',
+  marginHorizontal: RFValue(7.8),
+},
+videoProgressBar: {
+  height: RFValue(2.6),
+  backgroundColor: 'rgba(255,255,255,0.3)',
+  borderRadius: RFValue(1.3),
+  position: 'relative',
+},
+videoProgressFill: {
+  height: '100%',
+  backgroundColor: '#fff',
+  borderRadius: RFValue(1.3),
+},
+videoProgressHandle: {
+  position: 'absolute',
+  top: RFValue(-2.6),
+  width: RFValue(7.8),
+  height: RFValue(7.8),
+  borderRadius: RFValue(3.9),
+  backgroundColor: '#fff',
+  marginLeft: RFValue(-3.9),
+},
 });
 
 export default VideoRecording;

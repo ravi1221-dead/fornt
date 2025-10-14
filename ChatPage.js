@@ -3261,7 +3261,7 @@ const handleCancelRecording = async () => {
 };
 
 const ChatPageStyles = StyleSheet.create ({
-  container: {
+container: {
     flex: 1,
     backgroundColor: '#fff',
   },
@@ -3272,44 +3272,44 @@ const ChatPageStyles = StyleSheet.create ({
     backgroundColor: '#f5f5f5',
   },
   loadingText: {
-    marginTop: 10,
-    fontSize: 16,
+    marginTop: RFValue(7), // 10 × 0.65
+    fontSize: RFValue(10), // 16 × 0.65
     color: '#555',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 15,
-    borderBottomWidth: 1,
+    paddingVertical: RFValue(8), // 12 × 0.65
+    paddingHorizontal: RFValue(10), // 15 × 0.65
+    borderBottomWidth: RFValue(1),
     borderBottomColor: '#e0e0e0',
     elevation: 3,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: RFValue(1) }, // 2 × 0.65
     shadowOpacity: 0.1,
-    shadowRadius: 2,
+    shadowRadius: RFValue(1), // 2 × 0.65
   },
   backButton: {
-    padding: 5,
+    padding: RFValue(3), // 5 × 0.65
   },
   headerAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 15,
-    marginLeft: 5,
+    width: RFValue(33), // 50 × 0.65
+    height: RFValue(33), // 50 × 0.65
+    borderRadius: RFValue(10), // 15 × 0.65
+    marginLeft: RFValue(3), // 5 × 0.65
   },
   headerInfo: {
-    marginLeft: 10,
+    marginLeft: RFValue(7), // 10 × 0.65
     flex: 1,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: RFValue(13), // 20 × 0.65
     fontWeight: 'bold',
     color: '#333',
-    paddingTop: 10
+    paddingTop: RFValue(7) // 10 × 0.65
   },
   headerSubtitle: {
-    fontSize: 14,
+    fontSize: RFValue(9), // 14 × 0.65
     color: '#666',
   },
   errorBanner: {
@@ -3317,70 +3317,69 @@ const ChatPageStyles = StyleSheet.create ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 15,
+    paddingVertical: RFValue(5), // 8 × 0.65
+    paddingHorizontal: RFValue(10), // 15 × 0.65
   },
   errorText: {
     color: '#fff',
-    fontSize: 14,
-    marginLeft: 5,
+    fontSize: RFValue(9), // 14 × 0.65
+    marginLeft: RFValue(3), // 5 × 0.65
   },
   emptyChatContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingTop: 100,
+    paddingTop: RFValue(65), // 100 × 0.65
   },
   emptyChatText: {
     color: '#888',
-    fontSize: 16,
+    fontSize: RFValue(10), // 16 × 0.65
     textAlign: 'center',
     maxWidth: '80%',
   },
   messageContainer: {
     flexDirection: 'row',
-    marginVertical: 5,
+    marginVertical: RFValue(3), // 5 × 0.65
     maxWidth: '90%',
   },
   userMessageContainer: {
     alignSelf: 'flex-end',
-    marginLeft: 50,
+    marginLeft: RFValue(33), // 50 × 0.65
   },
   otherMessageContainer: {
     alignSelf: 'flex-start',
-    marginRight: 50,
+    marginRight: RFValue(33), // 50 × 0.65
   },
   chatAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    marginRight: 5,
+    width: RFValue(20), // 30 × 0.65
+    height: RFValue(20), // 30 × 0.65
+    borderRadius: RFValue(10), // 15 × 0.65
+    marginRight: RFValue(3), // 5 × 0.65
   },
   messageBubble: {
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderRadius: RFValue(12), // 18 × 0.65
+    paddingHorizontal: RFValue(8), // 12 × 0.65
+    paddingVertical: RFValue(5), // 8 × 0.65
     maxWidth: '100%',
   },
   audioMessageBubble: {
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    borderRadius: RFValue(12), // 18 × 0.65
+    paddingHorizontal: RFValue(8), // 12 × 0.65
+    paddingVertical: RFValue(8), // 12 × 0.65
     maxWidth: '100%',
-    marginBottom: 4,
+    marginBottom: RFValue(3), // 4 × 0.65
   },
-
   userBubble: {
     backgroundColor: '#b8a9ae2f',
-    paddingBottom: 5,
-    paddingTop:5
+    paddingBottom: RFValue(3), // 5 × 0.65
+    paddingTop: RFValue(3) // 5 × 0.65
   },
   otherBubble: {
     backgroundColor: '#c9d0e1ff',
   },
   messageText: {
-    fontSize: 16,
-    marginBottom: 2,
+    fontSize: RFValue(10), // 16 × 0.65
+    marginBottom: RFValue(1), // 2 × 0.65
   },
   userText: {
     color: '#333',
@@ -3389,71 +3388,67 @@ const ChatPageStyles = StyleSheet.create ({
   otherText: {
     color: '#333',
     fontWeight: 'bold',
-    fontSize: 13,
+    fontSize: RFValue(8), // 13 × 0.65
   },
   messageTime: {
-    fontSize: 12,
+    fontSize: RFValue(8), // 12 × 0.65
     color: '#999',
   },
   audioPlayer: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    minHeight: 40,
+    paddingVertical: RFValue(5), // 8 × 0.65
+    paddingHorizontal: RFValue(3), // 4 × 0.65
+    minHeight: RFValue(26), // 40 × 0.65
   },
-
-  // New larger play button style
   audioPlayButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: RFValue(33), // 50 × 0.65
+    height: RFValue(33), // 50 × 0.65
+    borderRadius: RFValue(16), // 25 × 0.65
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
-    borderWidth: Platform.OS === 'android' ? 1 : 0,
+    marginRight: RFValue(7), // 10 × 0.65
+    borderWidth: Platform.OS === 'android' ? RFValue(1) : 0,
     borderColor: 'rgba(255,255,255,0.3)',
   },
-  // New container for progress bar and time
   progressAndTimeContainer: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 20,
+    minHeight: RFValue(13), // 20 × 0.65
   },
-
   audioDuration: {
-    fontSize: 14,
-    marginLeft: 5,
+    fontSize: RFValue(9), // 14 × 0.65
+    marginLeft: RFValue(3), // 5 × 0.65
   },
   textInput: {
     flex: 1,
-    borderWidth: 1,
+    borderWidth: RFValue(1),
     borderColor: '#e0e0e0',
-    borderRadius: 20,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    maxHeight: 100,
-    fontSize: 16,
+    borderRadius: RFValue(13), // 20 × 0.65
+    paddingHorizontal: RFValue(10), // 15 × 0.65
+    paddingVertical: RFValue(5), // 8 × 0.65
+    maxHeight: RFValue(65), // 100 × 0.65
+    fontSize: RFValue(10), // 16 × 0.65
     backgroundColor: '#f8f8f8',
   },
   sendButton: {
     backgroundColor: '#0084FF',
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: RFValue(26), // 40 × 0.65
+    height: RFValue(26), // 40 × 0.65
+    borderRadius: RFValue(13), // 20 × 0.65
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 8,
+    marginLeft: RFValue(5), // 8 × 0.65
   },
   micButtonSmall: {
     backgroundColor: '#0084FF',
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: RFValue(26), // 40 × 0.65
+    height: RFValue(26), // 40 × 0.65
+    borderRadius: RFValue(13), // 20 × 0.65
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 8,
+    marginLeft: RFValue(5), // 8 × 0.65
   },
   disabledButton: {
     opacity: 0.5,
@@ -3471,24 +3466,24 @@ const ChatPageStyles = StyleSheet.create ({
   },
   recordingContainer: {
     backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
+    borderRadius: RFValue(8), // 12 × 0.65
+    padding: RFValue(13), // 20 × 0.65
     width: '80%',
     alignItems: 'center',
   },
   recordingText: {
-    fontSize: 18,
+    fontSize: RFValue(12), // 18 × 0.65
     fontWeight: 'bold',
-    marginBottom: 20,
+    marginBottom: RFValue(13), // 20 × 0.65
     color: '#333',
   },
   stopRecordingButton: {
-    marginVertical: 10,
+    marginVertical: RFValue(7), // 10 × 0.65
   },
   recordingHint: {
-    fontSize: 14,
+    fontSize: RFValue(9), // 14 × 0.65
     color: '#666',
-    marginTop: 10,
+    marginTop: RFValue(7), // 10 × 0.65
   },
   processingOverlay: {
     position: 'absolute',
@@ -3503,50 +3498,45 @@ const ChatPageStyles = StyleSheet.create ({
   },
   processingContainer: {
     backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 20,
+    borderRadius: RFValue(8), // 12 × 0.65
+    padding: RFValue(13), // 20 × 0.65
     alignItems: 'center',
   },
   processingText: {
-    fontSize: 16,
-    marginTop: 10,
+    fontSize: RFValue(10), // 16 × 0.65
+    marginTop: RFValue(7), // 10 × 0.65
     color: '#333',
   },
   videoMessageWrapper: {
     flex: 1,
     maxWidth: '100%',
   },
-  // Missing video message styles
   videoMessageBubble: {
-    borderRadius: 20,
-    padding: 5,
-    marginVertical: 4,
+    borderRadius: RFValue(13), // 20 × 0.65
+    padding: RFValue(10), // 15 × 0.65
+    marginVertical: RFValue(3), // 4 × 0.65
     maxWidth: "85%",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: RFValue(1) }, // 2 × 0.65
     shadowOpacity: 0.1,
-    shadowRadius: 10,
+    shadowRadius: RFValue(7), // 10 × 0.65
     elevation: 3,
-    // Remove backgroundColor to make it transparent
   },
-  
   videoContainer: {
     position: 'relative',
-    width: 200, // Fixed width
-    height: 280, // Fixed height
-    borderRadius: 12,
-    marginVertical: 5,
+    width: RFValue(130), // 200 × 0.65
+    height: RFValue(182), // 280 × 0.65
+    borderRadius: RFValue(8), // 12 × 0.65
+    marginVertical: RFValue(3), // 5 × 0.65
     overflow: 'hidden',
     backgroundColor: '#000',
-    alignSelf: 'flex-start', // Prevent full width expansion
+    alignSelf: 'flex-start',
   },
-  
   videoPlayer: {
-    width: 200,
-    height: 280, // Portrait aspect ratio like Instagram
+    width: RFValue(130), // 200 × 0.65
+    height: RFValue(182), // 280 × 0.65
     backgroundColor: '#000',
   },
-  
   videoOverlay: {
     position: 'absolute',
     top: 0,
@@ -3558,27 +3548,24 @@ const ChatPageStyles = StyleSheet.create ({
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
   videoMessageTime: {
-    fontSize: 12,
+    fontSize: RFValue(8), // 12 × 0.65
     color: '#999',
-    marginTop: 4,
-    marginLeft: 2, // Small left margin to align with video edge
+    marginTop: RFValue(3), // 4 × 0.65
+    marginLeft: RFValue(1), // 2 × 0.65
   },
-  
   playPauseButton: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: RFValue(33), // 50 × 0.65
+    height: RFValue(33), // 50 × 0.65
+    borderRadius: RFValue(16), // 25 × 0.65
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  
   videoDuration: {
-    fontSize: 12,
+    fontSize: RFValue(8), // 12 × 0.65
     fontWeight: '500',
     color: '#666',
   },
-  
   uploadingOverlay: {
     position: 'absolute',
     top: 0,
@@ -3588,229 +3575,174 @@ const ChatPageStyles = StyleSheet.create ({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 12,
+    borderRadius: RFValue(8), // 12 × 0.65
   },
-  
   uploadingText: {
     color: 'white',
-    fontSize: 12,
-    marginTop: 5,
+    fontSize: RFValue(8), // 12 × 0.65
+    marginTop: RFValue(3), // 5 × 0.65
     fontWeight: '500',
   },
-
-  // Missing fullscreen video modal styles
   fullscreenContainer: {
     flex: 1,
     backgroundColor: '#000',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  
   fullscreenCloseButton: {
     position: 'absolute',
-    top: 50,
-    right: 20,
+    top: RFValue(33), // 50 × 0.65
+    right: RFValue(13), // 20 × 0.65
     zIndex: 1000,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: RFValue(26), // 40 × 0.65
+    height: RFValue(26), // 40 × 0.65
+    borderRadius: RFValue(13), // 20 × 0.65
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  
   fullscreenVideoPlayer: {
     width: '100%',
     height: '100%',
   },
-  
   fullscreenVideoInfo: {
     position: 'absolute',
-    bottom: 60,
-    left: 20,
-    right: 20,
+    bottom: RFValue(39), // 60 × 0.65
+    left: RFValue(13), // 20 × 0.65
+    right: RFValue(13), // 20 × 0.65
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  
   fullscreenVideoDuration: {
     color: 'white',
-    fontSize: 14,
+    fontSize: RFValue(9), // 14 × 0.65
     fontWeight: '500',
   },
-  
   fullscreenVideoTime: {
     color: 'white',
-    fontSize: 14,
+    fontSize: RFValue(9), // 14 × 0.65
   },
-
-  stopRecordingButton: {
-    marginVertical: 10,
-  },
-  
-  recordingHint: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 10,
-  },
-
-  // Missing video button style (referenced in first document)
   videoButtonSmall: {
     backgroundColor: '#4682B4',
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: RFValue(26), // 40 × 0.65
+    height: RFValue(26), // 40 × 0.65
+    borderRadius: RFValue(13), // 20 × 0.65
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 8,
+    marginLeft: RFValue(5), // 8 × 0.65
   },
-  
   recordingIndicator: {
     flexDirection: 'row',
-    alignItems: 'center', // This ensures proper vertical alignment
+    alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: RFValue(13), // 20 × 0.65
   },
   recordingDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
-    // Remove any position or margin styles that might be causing misalignment
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-
-  playPauseButton: {
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 25,
-    width: 50,
-    height: 50,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  videoOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    width: RFValue(5), // 8 × 0.65
+    height: RFValue(5), // 8 × 0.65
+    borderRadius: RFValue(3), // 4 × 0.65
+    marginRight: RFValue(5), // 8 × 0.65
   },
   playButton: {
     backgroundColor: 'rgba(0,0,0,0.7)',
-    borderRadius: 35,
-    width: 70,
-    height: 70,
+    borderRadius: RFValue(23), // 35 × 0.65
+    width: RFValue(46), // 70 × 0.65
+    height: RFValue(46), // 70 × 0.65
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: RFValue(1) }, // 2 × 0.65
     shadowOpacity: 0.25,
-    shadowRadius: 3.84,
+    shadowRadius: RFValue(2.5), // 3.84 × 0.65
     elevation: 5,
   },
-  
-  // New fullscreen control styles
   fullscreenControls: {
     position: 'absolute',
-    bottom: 30,
-    left: 20,
-    right: 20,
+    bottom: RFValue(20), // 30 × 0.65
+    left: RFValue(13), // 20 × 0.65
+    right: RFValue(13), // 20 × 0.65
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 25,
-    paddingHorizontal: 15,
-    paddingVertical: 10,
+    borderRadius: RFValue(16), // 25 × 0.65
+    paddingHorizontal: RFValue(10), // 15 × 0.65
+    paddingVertical: RFValue(7), // 10 × 0.65
   },
   fullscreenPlayButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: RFValue(26), // 40 × 0.65
+    height: RFValue(26), // 40 × 0.65
+    borderRadius: RFValue(13), // 20 × 0.65
     backgroundColor: 'rgba(255,255,255,0.2)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 15,
+    marginRight: RFValue(10), // 15 × 0.65
   },
   progressContainer: {
     flex: 1,
-    marginRight: 15,
+    marginRight: RFValue(10), // 15 × 0.65
   },
   progressBarBackground: {
-    height: 4,
+    height: RFValue(3), // 4 × 0.65
     backgroundColor: 'rgba(255,255,255,0.3)',
-    borderRadius: 2,
+    borderRadius: RFValue(1), // 2 × 0.65
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
     backgroundColor: '#16acdeff',
-    borderRadius: 2,
+    borderRadius: RFValue(1), // 2 × 0.65
   },
   timeDisplay: {
     color: 'white',
-    fontSize: 14,
+    fontSize: RFValue(9), // 14 × 0.65
     fontWeight: '500',
-    minWidth: 80,
+    minWidth: RFValue(52), // 80 × 0.65
     textAlign: 'right',
   },
   videoThumbnail: {
-    width: '100%', // Fill container
-    height: '100%', // Fill container
+    width: '100%',
+    height: '100%',
     backgroundColor: "#000",
-    borderRadius: 12,
+    borderRadius: RFValue(8), // 12 × 0.65
   },
-  videoDuration: {
-    fontSize: 13,
-    color: "#D9F4E3", // Back to original color
-    fontWeight: "bold",
-    marginBottom: 2,
-    backgroundColor: 'transparent', 
-  }, 
   audioProgressContainer: {
     flex: 1,
     justifyContent: 'center',
-    marginRight: 4,
-    height: 20,
+    marginRight: RFValue(3), // 4 × 0.65
+    height: RFValue(13), // 20 × 0.65
   },
   audioProgressBackground: {
-    height: 6,
-    borderRadius: 5,
+    height: RFValue(4), // 6 × 0.65
+    borderRadius: RFValue(3), // 5 × 0.65
     overflow: 'hidden',
   },
   audioProgressFill: {
     height: '100%',
-    borderRadius: 1.5,
-    minWidth: 1,
-    // Color will be set dynamically based on message type
+    borderRadius: RFValue(1), // 1.5 × 0.65
+    minWidth: RFValue(1),
   },
   audioTimeDisplay: {
-    fontSize: 13,
+    fontSize: RFValue(8), // 13 × 0.65
     fontWeight: '500',
     includeFontPadding: false,
     textAlignVertical: 'center',
-  },  
+  },
   timeDisplayContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    minWidth: 40, // Minimum width for time display
+    minWidth: RFValue(26), // 40 × 0.65
   },
   timeSeparator: {
-    fontSize: 12,
+    fontSize: RFValue(8), // 12 × 0.65
     fontWeight: '500',
-    marginHorizontal: 2, // Small space around separator
+    marginHorizontal: RFValue(1), // 2 × 0.65
     includeFontPadding: false,
     textAlignVertical: 'center',
   },
   audioCurrentTimeDisplay: {
-    fontSize: 13,
+    fontSize: RFValue(8), // 13 × 0.65
     fontWeight: '500',
     includeFontPadding: false,
     textAlignVertical: 'center',
@@ -3819,43 +3751,42 @@ const ChatPageStyles = StyleSheet.create ({
     flex: 1,
   },
   audioMessageTime: {
-    fontSize: 12,
+    fontSize: RFValue(8), // 12 × 0.65
     color: '#999',
-    marginTop: 2,
+    marginTop: RFValue(1), // 2 × 0.65
   },
   userMessageTime: {
     textAlign: 'left',
-    paddingLeft:10,
+    paddingLeft: RFValue(7), // 10 × 0.65
     color: '#333',
-    fontSize: 12,
+    fontSize: RFValue(8), // 12 × 0.65
     fontWeight: 'bold',
-    marginRight: 2, // Small right margin for user messages
+    marginRight: RFValue(1), // 2 × 0.65
   },
   otherMessageTime: {
     textAlign: 'left',
     color: '#333',
-    fontSize: 12,
+    fontSize: RFValue(8), // 12 × 0.65
     fontWeight: 'bold'
   },
   micButtonAnimated: {
     backgroundColor: "#0084FF",
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: RFValue(52), // 80 × 0.65
+    height: RFValue(52), // 80 × 0.65
+    borderRadius: RFValue(26), // 40 × 0.65
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#0084FF",
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: RFValue(1) }, // 2 × 0.65
     shadowOpacity: 0.3,
-    shadowRadius: 8,
+    shadowRadius: RFValue(5), // 8 × 0.65
     elevation: 8,
   },
-
   micButtonPulse: {
     shadowColor: "#0084FF",
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.8,
-    shadowRadius: 20,
+    shadowRadius: RFValue(13), // 20 × 0.65
     elevation: 15,
     transform: [{ scale: 1.1 }],
   },
@@ -3864,326 +3795,293 @@ const ChatPageStyles = StyleSheet.create ({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 70, // Container height
-    backgroundColor: 'rgba(223, 229, 234, 0.95)', // Slightly transparent white
-    borderTopWidth: 1,
+    height: RFValue(46), // 70 × 0.65
+    backgroundColor: 'rgba(223, 229, 234, 0.95)',
+    borderTopWidth: RFValue(1),
     borderTopColor: '#1c1a1aff',
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
+    shadowOffset: { width: 0, height: RFValue(-1) }, // -2 × 0.65
     shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowRadius: RFValue(3), // 4 × 0.65
     elevation: 5,
     zIndex: 1000
   },
   micContainer: {
     position: 'absolute',
-    top: -30, // Half of mic button height (80/2) to position it half outside
+    top: RFValue(-20), // -30 × 0.65
     alignItems: 'center',
     justifyContent: 'center',
   },
   inputContainer: {
-    // Remove all absolute positioning styles
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: RFValue(7), // 10 × 0.65
+    paddingVertical: RFValue(5), // 8 × 0.65
     backgroundColor: "black",
   },
   chatContainer: {
     flex: 1,
-    marginBottom: 0, // Remove any bottom margin
+    marginBottom: 0,
   },
   messageList: {
-    paddingVertical: 15,
-    paddingHorizontal: 10,
-    paddingBottom: 120, // Space for the bottom container + mic button
+    paddingVertical: RFValue(10), // 15 × 0.65
+    paddingHorizontal: RFValue(7), // 10 × 0.65
+    paddingBottom: RFValue(78), // 120 × 0.65
     flexGrow: 1,
   },
-  // Modal Styles (add these to your existing ChatPageStyles)
-modalOverlay: {
-  flex: 1,
-  backgroundColor: "rgba(0, 0, 0, 0.5)",
-  justifyContent: "center",
-  alignItems: "center",
-},
-modalContainer: {
-  width: width * 0.85,
-  borderRadius: 20,
-  overflow: "hidden",
-  elevation: 20,
-  shadowColor: "#000",
-  shadowOffset: { width: 0, height: 10 },
-  shadowOpacity: 0.3,
-  shadowRadius: 10,
-},
-modalContent: {
-  padding: 30,
-  alignItems: "center",
-},
-modalTitle: {
-  fontSize: Math.min(width * 0.06, 24),
-  fontFamily: "fredoka",
-  fontWeight: "bold",
-  color: "#2c3e50",
-  marginBottom: 15,
-  textAlign: "center",
-},
-
-// Audio Preview Styles
-audioPreviewSection: {
-  width: "100%",
-  marginBottom: 20,
-  padding: 16,
-  //backgroundColor: "rgba(246, 184, 184, 0.37)",
-  //backgroundColor:"fff",
-  //borderRadius: 16,
-  alignItems: "center",
-  //shadowColor: "#000",
-  shadowOffset: { width: 0, height: 4 },
-  shadowOpacity: 0.1,
-  shadowRadius: 8,
-  elevation: 5,
-  backgroundColor: "transparent", // 👈 removes pink background
-  borderRadius: 0,                 // 👈 removes rounded border look
-  shadowColor: "transparent",      // 👈 removes shadow border effect
-},
-
-audioControlsRow: {
-  flexDirection: "row",
-  alignItems: "center",
-  width: "100%",
-  gap: 16,
-  paddingBottom: 0
-},
-
-primaryAudioButton: {
-  width: 50,
-  height: 50,
-  borderRadius: 25,
-  backgroundColor: "#3498db",
-  justifyContent: "center",
-  alignItems: "center",
-  elevation: 8,
-  shadowColor: "#3498db",
-  shadowOffset: { width: 0, height: 4 },
-  shadowOpacity: 0.5,
-  shadowRadius: 8,
-},
-
-primaryAudioButtonPlaying: {
-  backgroundColor: "#e74c3c",
-  shadowColor: "#e74c3c",
-},
-
-progressSection: {
-  flex: 1,
-  justifyContent: "center",
-},
-
-timeRow: {
-  flexDirection: "row",
-  justifyContent: "space-between",
-  alignItems: "center",
-  width: "100%",
-  marginBottom: 8,
-  paddingHorizontal: 4,
-},
-
-currentTimeText: {
-  fontSize: 14,
-  color: "#2c3e50",
-  fontWeight: "600",
-  fontFamily: "monospace",
-  textAlign: "left",
-  paddingTop: 30
-},
-
-totalTimeText: {
-  fontSize: 14,
-  color: "#7f8c8d",
-  fontWeight: "500",
-  fontFamily: "monospace",
-  textAlign: "right",
-  paddingTop: 30
-},
-
-progressBarContainer: {
-  width: "100%",
-  alignItems: "center",
-  paddingBottom: 20
-},
-
-progressBarTouchArea: {
-  width: "100%",
-  paddingVertical: 12,
-},
-
-progressBarTrack: {
-  width: "100%",
-  height: 6,
-  backgroundColor: "#9ca2a3ff",
-  borderRadius: 3,
-  position: "relative",
-  overflow: "visible",
-},
-
-progressBarFill: {
-  height: "100%",
-  backgroundColor: "#3498db",
-  borderRadius: 3,
-  position: "absolute",
-  top: 0,
-  left: 0,
-},
-
-progressThumb: {
-  position: "absolute",
-  top: -6,
-  width: 16,
-  height: 16,
-  borderRadius: 8,
-  backgroundColor: "#3498db",
-  justifyContent: "center",
-  alignItems: "center",
-  elevation: 6,
-  shadowColor: "#3498db",
-  shadowOffset: { width: 0, height: 3 },
-  shadowOpacity: 0.4,
-  shadowRadius: 6,
-},
-
-thumbInner: {
-  width: 8,
-  height: 8,
-  borderRadius: 4,
-  backgroundColor: "#fff",
-},
-
-modalButtonContainer: {
-  flexDirection: "row",
-  justifyContent: "space-between",
-  width: "100%",
-  gap: 25,
-},
-modalButton: {
-  flex: 1,
-  borderRadius: 12,
-  overflow: "hidden",
-},
-cancelButton: {
-  backgroundColor: "#95a5a6",
-  paddingVertical: 12,
-  paddingHorizontal: 0,
-},
-cancelButtonText: {
-  color: "#fff",
-  fontSize: Math.min(width * 0.04, 16),
-  fontWeight: "600",
-  textAlign: "center",
-},
-sendButton: {
-  borderRadius: 12,
-  overflow: "hidden",
-},
-sendButtonGradient: {
-  paddingVertical: 12,
-  paddingHorizontal: 10,
-  borderRadius: 12,
-},
-sendButtonText: {
-  color: "#fff",
-  fontSize: Math.min(width * 0.04, 16),
-  fontWeight: "600",
-  textAlign: "center",
-},
-// Navigation Confirmation Modal Styles
-  navigationModalContainer: {
-    width: width * 0.85,
-    borderRadius: 20,
-    overflow: "hidden",
-    elevation: 25,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.4,
-    shadowRadius: 15,
-  },
-
-  navigationModalContent: {
-    padding: 30,
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
     alignItems: "center",
   },
-
-  warningIconContainer: {
-    marginBottom: 20,
-    padding: 15,
-    borderRadius: 50,
-    backgroundColor: "rgba(255, 107, 107, 0.1)",
+  modalContainer: {
+    width: width * 0.85,
+    borderRadius: RFValue(13), // 20 × 0.65
+    overflow: "hidden",
+    elevation: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: RFValue(7) }, // 10 × 0.65
+    shadowOpacity: 0.3,
+    shadowRadius: RFValue(7), // 10 × 0.65
   },
-
-  navigationModalTitle: {
-    fontSize: RFValue(18),
+  modalContent: {
+    padding: RFValue(20), // 30 × 0.65
+    alignItems: "center",
+  },
+  modalTitle: {
+    fontSize: RFValue(13), // 20 × 0.65
     fontFamily: "fredoka",
     fontWeight: "bold",
     color: "#2c3e50",
-    marginBottom: 15,
+    marginBottom: RFValue(10), // 15 × 0.65
     textAlign: "center",
   },
-
+  audioPreviewSection: {
+    width: "100%",
+    marginBottom: RFValue(13), // 20 × 0.65
+    padding: RFValue(10), // 16 × 0.65
+    alignItems: "center",
+    shadowOffset: { width: 0, height: RFValue(3) }, // 4 × 0.65
+    shadowOpacity: 0.1,
+    shadowRadius: RFValue(5), // 8 × 0.65
+    elevation: 5,
+    backgroundColor: "transparent",
+    borderRadius: 0,
+    shadowColor: "transparent",
+  },
+  audioControlsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
+    gap: RFValue(10), // 16 × 0.65
+    paddingBottom: 0
+  },
+  primaryAudioButton: {
+    width: RFValue(33), // 50 × 0.65
+    height: RFValue(33), // 50 × 0.65
+    borderRadius: RFValue(16), // 25 × 0.65
+    backgroundColor: "#3498db",
+    justifyContent: "center",
+    alignItems: "center",
+    elevation: 8,
+    shadowColor: "#3498db",
+    shadowOffset: { width: 0, height: RFValue(3) }, // 4 × 0.65
+    shadowOpacity: 0.5,
+    shadowRadius: RFValue(5), // 8 × 0.65
+  },
+  primaryAudioButtonPlaying: {
+    backgroundColor: "#e74c3c",
+    shadowColor: "#e74c3c",
+  },
+  progressSection: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  timeRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    width: "100%",
+    marginBottom: RFValue(5), // 8 × 0.65
+    paddingHorizontal: RFValue(3), // 4 × 0.65
+  },
+  currentTimeText: {
+    fontSize: RFValue(9), // 14 × 0.65
+    color: "#2c3e50",
+    fontWeight: "600",
+    fontFamily: "monospace",
+    textAlign: "left",
+    paddingTop: RFValue(20) // 30 × 0.65
+  },
+  totalTimeText: {
+    fontSize: RFValue(9), // 14 × 0.65
+    color: "#7f8c8d",
+    fontWeight: "500",
+    fontFamily: "monospace",
+    textAlign: "right",
+    paddingTop: RFValue(20) // 30 × 0.65
+  },
+  progressBarContainer: {
+    width: "100%",
+    alignItems: "center",
+    paddingBottom: RFValue(13) // 20 × 0.65
+  },
+  progressBarTouchArea: {
+    width: "100%",
+    paddingVertical: RFValue(8), // 12 × 0.65
+  },
+  progressBarTrack: {
+    width: "100%",
+    height: RFValue(4), // 6 × 0.65
+    backgroundColor: "#9ca2a3ff",
+    borderRadius: RFValue(2), // 3 × 0.65
+    position: "relative",
+    overflow: "visible",
+  },
+  progressBarFill: {
+    height: "100%",
+    backgroundColor: "#3498db",
+    borderRadius: RFValue(2), // 3 × 0.65
+    position: "absolute",
+    top: 0,
+    left: 0,
+  },
+  progressThumb: {
+    position: "absolute",
+    top: RFValue(-4), // -6 × 0.65
+    width: RFValue(10), // 16 × 0.65
+    height: RFValue(10), // 16 × 0.65
+    borderRadius: RFValue(5), // 8 × 0.65
+    backgroundColor: "#3498db",
+    justifyContent: "center",
+    alignItems: "center",
+    elevation: 6,
+    shadowColor: "#3498db",
+    shadowOffset: { width: 0, height: RFValue(2) }, // 3 × 0.65
+    shadowOpacity: 0.4,
+    shadowRadius: RFValue(4), // 6 × 0.65
+  },
+  thumbInner: {
+    width: RFValue(5), // 8 × 0.65
+    height: RFValue(5), // 8 × 0.65
+    borderRadius: RFValue(3), // 4 × 0.65
+    backgroundColor: "#fff",
+  },
+  modalButtonContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    width: "100%",
+    gap: RFValue(16), // 25 × 0.65
+  },
+  modalButton: {
+    flex: 1,
+    borderRadius: RFValue(8), // 12 × 0.65
+    overflow: "hidden",
+  },
+  cancelButton: {
+    backgroundColor: "#95a5a6",
+    paddingVertical: RFValue(8), // 12 × 0.65
+    paddingHorizontal: 0,
+  },
+  cancelButtonText: {
+    color: "#fff",
+    fontSize: RFValue(9), // 14 × 0.65
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  sendButton: {
+    borderRadius: RFValue(8), // 12 × 0.65
+    overflow: "hidden",
+  },
+  sendButtonGradient: {
+    paddingVertical: RFValue(8), // 12 × 0.65
+    paddingHorizontal: RFValue(7), // 10 × 0.65
+    borderRadius: RFValue(8), // 12 × 0.65
+  },
+  sendButtonText: {
+    color: "#fff",
+    fontSize: RFValue(9), // 14 × 0.65
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  // Navigation Modal Styles
+  navigationModalContainer: {
+    width: width * 0.85,
+    borderRadius: RFValue(13), // 20 × 0.65
+    overflow: "hidden",
+    elevation: 25,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: RFValue(8) }, // 12 × 0.65
+    shadowOpacity: 0.4,
+    shadowRadius: RFValue(10), // 15 × 0.65
+  },
+  navigationModalContent: {
+    padding: RFValue(20), // 30 × 0.65
+    alignItems: "center",
+  },
+  warningIconContainer: {
+    marginBottom: RFValue(13), // 20 × 0.65
+    padding: RFValue(10), // 15 × 0.65
+    borderRadius: RFValue(33), // 50 × 0.65
+    backgroundColor: "rgba(255, 107, 107, 0.1)",
+  },
+  navigationModalTitle: {
+    fontSize: RFValue(12), // 18 × 0.65
+    fontFamily: "fredoka",
+    fontWeight: "bold",
+    color: "#2c3e50",
+    marginBottom: RFValue(10), // 15 × 0.65
+    textAlign: "center",
+  },
   navigationModalMessage: {
-    fontSize: RFValue(14),
+    fontSize: RFValue(9), // 14 × 0.65
     color: "#555",
     textAlign: "center",
-    marginBottom: 25,
-    lineHeight: 20,
+    marginBottom: RFValue(16), // 25 × 0.65
+    lineHeight: RFValue(13), // 20 × 0.65
     fontWeight: "400",
   },
-
   navigationModalButtonContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
     width: "100%",
-    gap: 15,
+    gap: RFValue(10), // 15 × 0.65
   },
-
   navigationModalButton: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: RFValue(8), // 12 × 0.65
     overflow: "hidden",
   },
-
   navigationNoButton: {
     backgroundColor: "#95a5a6",
-    paddingVertical: 14,
+    paddingVertical: RFValue(9), // 14 × 0.65
     paddingHorizontal: 0,
   },
-
   navigationNoButtonText: {
     color: "#fff",
-    fontSize: RFValue(14),
+    fontSize: RFValue(9), // 14 × 0.65
     fontWeight: "600",
     textAlign: "center",
   },
-
   navigationYesButton: {
-    borderRadius: 12,
+    borderRadius: RFValue(8), // 12 × 0.65
     overflow: "hidden",
   },
-
   navigationYesButtonGradient: {
-    paddingVertical: 14,
-    paddingHorizontal: 10,
-    borderRadius: 12,
+    paddingVertical: RFValue(9), // 14 × 0.65
+    paddingHorizontal: RFValue(7), // 10 × 0.65
+    borderRadius: RFValue(8), // 12 × 0.65
   },
-
   navigationYesButtonText: {
     color: "#fff",
-    fontSize: RFValue(14),
+    fontSize: RFValue(9), // 14 × 0.65
     fontWeight: "600",
     textAlign: "center",
-  },
-  
+  }, 
 
 })
 

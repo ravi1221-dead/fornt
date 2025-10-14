@@ -18,6 +18,7 @@ import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { theme, globalStyles } from "./GlobalStyles";
 import { webSocketManager } from "./WebSocketManager";
+import { RFValue } from "react-native-responsive-fontsize";
 // import * as SplashScreen from "expo-splash-screen";
 // SplashScreen.preventAutoHideAsync();
 
@@ -988,111 +989,111 @@ const ConfidantChatBox = ({ defaultUserId = "default" }) => {
   );
 };
 const ConfidantChatBoxStyles = StyleSheet.create({
-  wrapper: {
+ wrapper: {
     flex: 1,
     backgroundColor: "#F7F7F7",
   },
   container: {
     flex: 1,
-    padding: 15,
+    padding: RFValue(10), // 15 × 0.65
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
-    paddingTop: 30, // Add padding at top for better spacing
+    marginBottom: RFValue(10), // 16 × 0.65
+    paddingTop: RFValue(20), // 30 × 0.65
   },
   messagesTitle: {
-    fontSize: 24,
+    fontSize: RFValue(16), // 24 × 0.65
     fontWeight: "700",
     color: "#333",
   },
   newMessageBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: RFValue(26), // 40 × 0.65
+    height: RFValue(26), // 40 × 0.65
+    borderRadius: RFValue(13), // 20 × 0.65
     backgroundColor: "#FFF",
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: RFValue(1) },
     shadowOpacity: 0.2,
-    shadowRadius: 1,
+    shadowRadius: RFValue(1),
     elevation: 2,
   },
   searchContainer: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#FFF",
-    borderRadius: 15,
-    paddingHorizontal: 15,
-    marginBottom: 15,
+    borderRadius: RFValue(10), // 15 × 0.65
+    paddingHorizontal: RFValue(10), // 15 × 0.65
+    marginBottom: RFValue(10), // 15 × 0.65
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: RFValue(1) },
     shadowOpacity: 0.1,
-    shadowRadius: 1,
+    shadowRadius: RFValue(1),
     elevation: 1,
   },
   searchInput: {
     flex: 1,
-    height: 45,
-    paddingLeft: 10,
+    height: RFValue(29), // 45 × 0.65
+    paddingLeft: RFValue(7), // 10 × 0.65
     color: "#333",
   },
   recentLabel: {
-    fontSize: 16,
+    fontSize: RFValue(10), // 16 × 0.65
     fontWeight: "600",
     color: "#555",
-    marginBottom: 10,
+    marginBottom: RFValue(7), // 10 × 0.65
   },
   list: {
     flex: 1,
   },
   listContent: {
-    paddingBottom: 50,
+    paddingBottom: RFValue(13), // 20 × 0.65
   },
   messageItem: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#E6D6FF",
-    borderRadius: 20,
-    marginBottom: 15,
-    padding: 10,
+    borderRadius: RFValue(10), // 15 × 0.65
+    marginBottom: RFValue(7), // 10 × 0.65
+    padding: RFValue(7), // 10 × 0.65
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: RFValue(1) },
     shadowOpacity: 0.1,
-    shadowRadius: 1,
+    shadowRadius: RFValue(1),
     elevation: 1,
   },
   newMessageItem: {
     backgroundColor: "#F0F8FF",
-    borderLeftWidth: 3,
+    borderLeftWidth: RFValue(2), // 3 × 0.65
     borderLeftColor: "#4682B4",
   },
   avatarContainer: {
     position: "relative",
-    marginRight: 12,
+    marginRight: RFValue(8), // 12 × 0.65
   },
   profileImage: {
-    width: 55,
-    height: 55,
-    borderRadius: 15,
+    width: RFValue(33), // 50 × 0.65
+    height: RFValue(33), // 50 × 0.65
+    borderRadius: RFValue(16), // 25 × 0.65
   },
   unreadBadge: {
     position: "absolute",
-    top: -5,
-    right: -5,
+    top: RFValue(-3), // -5 × 0.65
+    right: RFValue(-3), // -5 × 0.65
     backgroundColor: "#FF6B6B",
-    borderRadius: 10,
-    minWidth: 20,
-    height: 20,
+    borderRadius: RFValue(7), // 10 × 0.65
+    minWidth: RFValue(13), // 20 × 0.65
+    height: RFValue(13), // 20 × 0.65
     justifyContent: "center",
     alignItems: "center",
   },
   unreadText: {
     color: "#FFF",
-    fontSize: 12,
+    fontSize: RFValue(8), // 12 × 0.65
     fontWeight: "bold",
   },
   messageContent: {
@@ -1102,52 +1103,52 @@ const ConfidantChatBoxStyles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 4,
+    marginBottom: RFValue(3), // 4 × 0.65
   },
   name: {
-    fontSize: 16,
+    fontSize: RFValue(10), // 16 × 0.65
     fontWeight: "600",
     color: "#333",
   },
   timeText: {
-    fontSize: 12,
+    fontSize: RFValue(8), // 12 × 0.65
     color: "#888",
   },
   messageText: {
-    fontSize: 14,
+    fontSize: RFValue(9), // 14 × 0.65
     color: "#666",
   },
   emptyContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    marginTop: 50,
+    marginTop: RFValue(33), // 50 × 0.65
   },
   emptyIcon: {
-    width: 80,
-    height: 80,
+    width: RFValue(52), // 80 × 0.65
+    height: RFValue(52), // 80 × 0.65
     opacity: 0.5,
-    marginBottom: 20,
+    marginBottom: RFValue(13), // 20 × 0.65
   },
   emptyTitle: {
-    fontSize: 18,
+    fontSize: RFValue(12), // 18 × 0.65
     fontWeight: "600",
     color: "#555",
-    marginBottom: 8,
+    marginBottom: RFValue(5), // 8 × 0.65
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: RFValue(9), // 14 × 0.65
     color: "#888",
     textAlign: "center",
-    paddingHorizontal: 30,
+    paddingHorizontal: RFValue(20), // 30 × 0.65
   },
   loadingContainer: {
     justifyContent: "center",
     alignItems: "center",
   },
   loadingText: {
-    marginTop: 10,
-    fontSize: 16,
+    marginTop: RFValue(7), // 10 × 0.65
+    fontSize: RFValue(10), // 16 × 0.65
     color: "#555",
   },
 });

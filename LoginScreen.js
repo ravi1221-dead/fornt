@@ -1,4 +1,4 @@
-import React, { useState, useEffect, fontsLoaded } from "react";
+import React, { useState, useEffect,useRef, fontsLoaded } from "react";
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   ScrollView,
   Keyboard,
   TouchableWithoutFeedback,
+  Animated,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Icon from "react-native-vector-icons/MaterialIcons";
@@ -109,6 +110,12 @@ const LoginScreen = ({ navigation }) => {
     password: "",
   });
   const [showPrivacyMessage, setShowPrivacyMessage] = useState(false);
+  const slideAnim = useRef(new Animated.Value(500)).current; // Start from bottom
+  const scaleAnim = useRef(new Animated.Value(0.3)).current; // Start small
+  const opacityAnim = useRef(new Animated.Value(0)).current; // Start transparent
+  const rotateAnim = useRef(new Animated.Value(0)).current; // Rotation effect
+  const pulseAnim = useRef(new Animated.Value(1)).current; // Pulse effect
+
 
 
   // Component mount logging
@@ -140,6 +147,63 @@ const LoginScreen = ({ navigation }) => {
     
     hideSplashScreen();
   }, [fontsLoaded, fontError]);
+
+   useEffect(() => {
+   if (showPrivacyMessage) {
+    // Main entrance animation
+    Animated.parallel([
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        tension: 20,
+        friction: 5,
+        useNativeDriver: true,
+      }),
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        tension: 20,
+        friction: 5,
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+      Animated.sequence([
+        Animated.timing(rotateAnim, {
+          toValue: 1,
+          duration: 600,
+          useNativeDriver: true,
+        }),
+        Animated.timing(rotateAnim, {
+          toValue: 0,
+          duration: 400,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]).start();
+
+    // Continuous pulse animation for text
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.05,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 800,
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+  }
+}, [showPrivacyMessage]);
+ const spin = rotateAnim.interpolate({
+  inputRange: [0, 1],
+  outputRange: ['0deg', '360deg'],
+});
 
   // Don't render the component until fonts are loaded
   if (!fontsLoaded && !fontError) {
@@ -385,30 +449,81 @@ const LoginScreen = ({ navigation }) => {
     Logger.info(COMPONENT, "Navigating to ForgotPassword screen", { email });
     navigation.navigate("ForgotPassword", { email });
   };
+ 
+  
+// if (showPrivacyMessage) {
+//   return (
+//     <View style={styles.privacyContainer}>
+//       <Animated.View 
+//         style={[
+//           styles.privacyCard,
+//           { transform: [{ translateY: slideAnim }] }
+//         ]}
+//       >
+//         <View style={styles.iconContainer}>
+//           <View style={styles.lockIcon}>
+//             <Text style={styles.lockText}>🔒</Text>
+//           </View>
+//         </View>
+//         <Text style={styles.privacyTitle}>Privacy First</Text>
+//         <View style={styles.highlightTextContainer}>
+//           <Text style={styles.privacyText}>
+//             No personal data shared.{'\n'}No tracking. Ever.
+//           </Text>
+//         </View>
+//         <View style={styles.loadingContainer}>
+//           <View style={styles.loadingDots}>
+//             <View style={styles.dot} />
+//             <View style={styles.dot} />
+//             <View style={styles.dot} />
+//           </View>
+//         </View>
+//       </Animated.View>
+//     </View>
+//   );
+// }
+  // Privacy message screen
   if (showPrivacyMessage) {
-    return (
+  return (
     <View style={styles.privacyContainer}>
-      <View style={styles.privacyCard}>
-        <View style={styles.iconContainer}>
+      <Animated.View 
+        style={[
+          styles.privacyCard,
+          { 
+            transform: [
+              { translateY: slideAnim },
+              { scale: scaleAnim }
+            ],
+            opacity: opacityAnim
+          }
+        ]}
+      >
+        <Animated.View 
+          style={[
+            styles.iconContainer,
+            { transform: [{ rotate: spin }] }
+          ]}
+        >
           <View style={styles.lockIcon}>
             <Text style={styles.lockText}>🔒</Text>
           </View>
-        </View>
+        </Animated.View>
         <Text style={styles.privacyTitle}>Privacy First</Text>
-        <View style={styles.highlightTextContainer}>
+        <Animated.View 
+          style={[
+            styles.highlightTextContainer,
+            { transform: [{ scale: pulseAnim }] }
+          ]}
+        >
           <Text style={styles.privacyText}>
-            No Personal Data Shared.{'\n'}No Tracking Ever.
+            No personal data shared.{'\n'}No tracking. Ever.
           </Text>
-        </View>
-        <View style={styles.loadingContainer}>
-          <View style={styles.loadingBar}>
-            <View style={styles.loadingProgress} />
-          </View>
-        </View>
-      </View>
+        </Animated.View>
+      </Animated.View>
     </View>
-    );
-  }
+  );
+}
+
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.container}>
@@ -545,7 +660,7 @@ const LoginScreen = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
+ container: {
     flex: 1,
     backgroundColor: "#F8F8F8",
   },
@@ -557,31 +672,30 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   header: {
-    paddingTop: 25,
+    paddingTop: RFValue(16), // 25 × 0.65
     paddingBottom: 0,
   },
   title: {
-    fontSize: RFValue(40),
+    fontSize: RFValue(26), // 40 × 0.65
     color: "#333",
-    // Use the exact font name from the loaded fonts
-    fontFamily: "FredokaOne_400Regular",// Fallback to system font
+    fontFamily: "FredokaOne_400Regular",
     textAlign: "center",
     fontWeight: "500",
   },
   illustrationContainer: {
     backgroundColor: "transparent",
-    borderRadius: 20,
-    marginHorizontal: 60,
-    marginVertical: 10,
-    padding: 15,
+    borderRadius: RFValue(13), // 20 × 0.65
+    marginHorizontal: RFValue(39), // 60 × 0.65
+    marginVertical: RFValue(7), // 10 × 0.65
+    padding: RFValue(10), // 15 × 0.65
     alignItems: "center",
   },
   illustration: {
-    width: 350,
-    height: 140,
+    width: RFValue(228), // 350 × 0.65
+    height: RFValue(91), // 140 × 0.65
   },
   formContainer: {
-    paddingHorizontal: 40,
+    paddingHorizontal: RFValue(26), // 40 × 0.65
     paddingTop: 0,
     paddingBottom: 0
   },
@@ -589,44 +703,44 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#E6ECE9",
-    borderRadius: 8,
-    marginBottom: 15,
-    height: 50,
-    paddingHorizontal: 20,
+    borderRadius: RFValue(5), // 8 × 0.65
+    marginBottom: RFValue(10), // 15 × 0.65
+    height: RFValue(33), // 50 × 0.65
+    paddingHorizontal: RFValue(13), // 20 × 0.65
   },
   inputIcon: {
-    marginRight: 10,
+    marginRight: RFValue(7), // 10 × 0.65
     color: "#4D6A61",
   },
   input: {
     flex: 1,
-    height: 50,
+    height: RFValue(33), // 50 × 0.65
     color: "#2F3E46",
   },
   errorText: {
     color: "#D9534F",
-    marginBottom: 10,
-    marginLeft: 20,
+    marginBottom: RFValue(7), // 10 × 0.65
+    marginLeft: RFValue(13), // 20 × 0.65
   },
   forgotPassword: {
     textAlign: "right",
     color: "#333",
-    marginBottom: 20,
+    marginBottom: RFValue(13), // 20 × 0.65
     textDecorationLine: "underline",
   },
   loginButton: {
     backgroundColor: "#4D6A61",
-    borderRadius: 8,
-    height: 40,
+    borderRadius: RFValue(5), // 8 × 0.65
+    height: RFValue(26), // 40 × 0.65
     width: "40%",
     alignSelf: "center",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 35,
+    marginBottom: RFValue(23), // 35 × 0.65
   },
   loginButtonText: {
     color: "#FFFFFF",
-    fontSize: 26,
+    fontSize: RFValue(17), // 26 × 0.65
     fontWeight: "bold",
   },
   orContainer: {
@@ -634,39 +748,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 0,
-    paddingBottom: 10
+    paddingBottom: RFValue(7) // 10 × 0.65
   },
   orText: {
-    fontSize: 18,
+    fontSize: RFValue(12), // 18 × 0.65
     fontWeight: "400",
-    marginRight: 10,
+    marginRight: RFValue(7), // 10 × 0.65
     color: "#333",
   },
   usingText: {
-    fontSize: 26,
-    marginRight: 10,
+    fontSize: RFValue(17), // 26 × 0.65
+    marginRight: RFValue(7), // 10 × 0.65
     color: "#333",
   },
   socialContainer: {
     flexDirection: "row",
   },
   socialButton: {
-    marginHorizontal: 5,
+    marginHorizontal: RFValue(3), // 5 × 0.65
   },
   socialIcon: {
-    width: 24,
-    height: 24,
+    width: RFValue(16), // 24 × 0.65
+    height: RFValue(16), // 24 × 0.65
   },
   signupContainer: {
     flexDirection: "row",
     justifyContent: "center",
   },
   noAccountText: {
-    fontSize: 16,
+    fontSize: RFValue(10), // 16 × 0.65
     color: "#444",
   },
   signupText: {
-    fontSize: 18,
+    fontSize: RFValue(12), // 18 × 0.65
     color: "#4D6A61",
     fontWeight: "bold",
   },
@@ -674,103 +788,96 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 0,
-    paddingBottom: 10,
+    paddingBottom: RFValue(7), // 10 × 0.65
   },
   microphoneIcon: {
     backgroundColor: "transparent",
-    width: 140,
-    height: 140,
-    marginVertical: 10,
+    width: RFValue(91), // 140 × 0.65
+    height: RFValue(91), // 140 × 0.65
+    marginVertical: RFValue(7), // 10 × 0.65
   },
   privacyContainer: {
-  flex: 1,
-  justifyContent: "center",
-  alignItems: "center",
-  backgroundColor: "#f8f9fa",
-  padding: 20,
-},
-privacyCard: {
-  backgroundColor: "#fff",
-  borderRadius: 20,
-  padding: 40,
-  alignItems: "center",
-  shadowColor: "#000",
-  shadowOffset: {
-    width: 0,
-    height: 4,
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#f8f9fa",
+    padding: RFValue(20),
   },
-  shadowOpacity: 0.1,
-  shadowRadius: 12,
-  elevation: 8,
-  width: "90%",
-  maxWidth: 350,
-},
-iconContainer: {
-  marginBottom: 20,
-},
-lockIcon: {
-  width: 80,
-  height: 80,
-  borderRadius: 40,
-  backgroundColor: "#fff3cd",
-  justifyContent: "center",
-  alignItems: "center",
-  borderWidth: 3,
-  borderColor: "#ffc107",
-},
-lockText: {
-  fontSize: 40,
-},
-privacyTitle: {
-  fontSize: RFValue(26),
-  fontWeight: "bold",
-  color: "#2c3e50",
-  marginBottom: 16,
-  textAlign: "center",
-},
-highlightTextContainer: {
-  backgroundColor: "#e8f5e8",
-  borderRadius: 15,
-  paddingVertical: 16,
-  paddingHorizontal: 20,
-  marginBottom: 30,
-  borderWidth: 2,
-  borderColor: "#28a745",
-  // Add subtle pulse animation effect
-  shadowColor: "#28a745",
-  shadowOffset: {
-    width: 0,
-    height: 0,
+  privacyCard: {
+    backgroundColor: "#fff",
+    borderRadius: RFValue(24),
+    padding: RFValue(45),
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: RFValue(8),
+    },
+    shadowOpacity: 0.2,
+    shadowRadius: RFValue(16),
+    elevation: 12,
+    width: "90%",
+    maxWidth: RFValue(350),
+    borderWidth: RFValue(1),
+    borderColor: "#e0e0e0",
   },
-  shadowOpacity: 0.3,
-  shadowRadius: 8,
-  elevation: 5,
-},
-privacyText: {
-  fontSize: RFValue(18),
-  textAlign: "center",
-  color: "#1e5631",
-  lineHeight: RFValue(24),
-  fontWeight: "600",
-},
-loadingContainer: {
-  width: "100%",
-  alignItems: "center",
-},
-loadingBar: {
-  width: "80%",
-  height: 4,
-  backgroundColor: "#e9ecef",
-  borderRadius: 2,
-  overflow: "hidden",
-},
-loadingProgress: {
-  height: "100%",
-  backgroundColor: "#28a745",
-  borderRadius: 2,
-  width: "100%",
-  // Add animation here if needed
-},
+  iconContainer: {
+    marginBottom: RFValue(24),
+  },
+  lockIcon: {
+    width: RFValue(90),
+    height: RFValue(90),
+    borderRadius: RFValue(45),
+    backgroundColor: "#fff3cd",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: RFValue(4),
+    borderColor: "#ffc107",
+    shadowColor: "#ffc107",
+    shadowOffset: {
+      width: 0,
+      height: RFValue(4),
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: RFValue(8),
+    elevation: 5,
+  },
+  lockText: {
+    fontSize: RFValue(45),
+  },
+  privacyTitle: {
+    fontSize: RFValue(28),
+    fontWeight: "bold",
+    color: "#2c3e50",
+    marginBottom: RFValue(20),
+    textAlign: "center",
+    letterSpacing: 0.5,
+  },
+  highlightTextContainer: {
+    backgroundColor: "#e8f5e8",
+    borderRadius: RFValue(18),
+    paddingVertical: RFValue(24),
+    paddingHorizontal: RFValue(28),
+    marginBottom: RFValue(10),
+    borderWidth: RFValue(3),
+    borderColor: "#28a745",
+    shadowColor: "#28a745",
+    shadowOffset: {
+      width: 0,
+      height: RFValue(4),
+    },
+    shadowOpacity: 0.5,
+    shadowRadius: RFValue(12),
+    elevation: 8,
+  },
+  privacyText: {
+    fontSize: RFValue(20),
+    textAlign: "center",
+    color: "#1e5631",
+    lineHeight: RFValue(28),
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
 });
 
 export default LoginScreen;

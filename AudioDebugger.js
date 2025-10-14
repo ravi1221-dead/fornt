@@ -190,81 +190,81 @@ const AudioDebugger = ({ audioUri, messageId, userId }) => {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
-    margin: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#dee2e6',
-  },
-  collapsedContainer: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
-    margin: 10,
-    padding: 8,
-    borderWidth: 1,
-    borderColor: '#dee2e6',
-  },
-  collapsedText: {
-    color: '#007bff',
-    fontWeight: '500',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  closeButton: {
-    color: '#007bff',
-    fontWeight: '500',
-  },
-  audioInfo: {
-    fontSize: 12,
-    color: '#495057',
-    marginBottom: 10,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    marginBottom: 10,
-  },
-  button: {
-    backgroundColor: '#007bff',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  clearButton: {
-    backgroundColor: '#6c757d',
-  },
-  buttonText: {
-    color: 'white',
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  logContainer: {
-    maxHeight: 200,
-    backgroundColor: '#212529',
-    borderRadius: 4,
-    padding: 8,
-  },
-  logEntry: {
-    color: '#8ff0a4',
-    fontFamily: 'monospace',
-    fontSize: 10,
-    marginBottom: 2,
-  },
-  emptyLogs: {
-    color: '#ced4da',
-    fontStyle: 'italic',
-    textAlign: 'center',
-    marginTop: 10,
-  },
+  backgroundColor: '#f8f9fa',
+  borderRadius: RFValue(5.2),
+  margin: RFValue(6.5),
+  padding: RFValue(6.5),
+  borderWidth: 1,
+  borderColor: '#dee2e6',
+},
+collapsedContainer: {
+  backgroundColor: '#f8f9fa',
+  borderRadius: RFValue(5.2),
+  margin: RFValue(6.5),
+  padding: RFValue(5.2),
+  borderWidth: 1,
+  borderColor: '#dee2e6',
+},
+collapsedText: {
+  color: '#007bff',
+  fontWeight: '500',
+},
+header: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: RFValue(6.5),
+},
+title: {
+  fontSize: RFValue(10.4),
+  fontWeight: 'bold',
+},
+closeButton: {
+  color: '#007bff',
+  fontWeight: '500',
+},
+audioInfo: {
+  fontSize: RFValue(7.8),
+  color: '#495057',
+  marginBottom: RFValue(6.5),
+},
+buttonRow: {
+  flexDirection: 'row',
+  marginBottom: RFValue(6.5),
+},
+button: {
+  backgroundColor: '#007bff',
+  paddingVertical: RFValue(3.9),
+  paddingHorizontal: RFValue(7.8),
+  borderRadius: RFValue(2.6),
+  marginRight: RFValue(5.2),
+},
+clearButton: {
+  backgroundColor: '#6c757d',
+},
+buttonText: {
+  color: 'white',
+  fontSize: RFValue(7.8),
+  fontWeight: '500',
+},
+logContainer: {
+  maxHeight: RFValue(130),
+  backgroundColor: '#212529',
+  borderRadius: RFValue(2.6),
+  padding: RFValue(5.2),
+},
+logEntry: {
+  color: '#8ff0a4',
+  fontFamily: 'monospace',
+  fontSize: RFValue(6.5),
+  marginBottom: RFValue(1.3),
+},
+emptyLogs: {
+  color: '#ced4da',
+  fontStyle: 'italic',
+  textAlign: 'center',
+  marginTop: RFValue(6.5),
+},
 });
 
 export default AudioDebugger;

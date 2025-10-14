@@ -1829,6 +1829,7 @@ const loadAudioForPreview = async (audioPath) => {
 
 // Updated styles with new audio preview layout
 const HomeStyles = StyleSheet.create({
+
   container: {
     flex: 1,
   },

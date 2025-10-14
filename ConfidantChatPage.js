@@ -27,6 +27,7 @@ import { Video } from "expo-av";
 import { Modal, StatusBar } from "react-native";
 import { webSocketManager } from "./WebSocketManager";
 import { TokenManager } from "./TokenManager";
+import { RFValue } from "react-native-responsive-fontsize";
 
 // Define your API base URL
 const API_BASE_URL =
@@ -2211,593 +2212,554 @@ const ConfidantChatPage = () => {
 };
 
 const ConfidantChatPageStyles = StyleSheet.create({
-  // Main container styles
-  container: {
-    flex: 1,
-    //backgroundColor: "#fff",
-    backgroundColor: "transparent",
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#f5f5f5",
-  },
-  loadingText: {
-    marginTop: 10,
-    fontSize: 16,
-    color: "#555",
-  },
+container: {
+  flex: 1,
+  //backgroundColor: "#fff",
+  backgroundColor: "transparent",
+},
+loadingContainer: {
+  flex: 1,
+  justifyContent: "center",
+  alignItems: "center",
+  backgroundColor: "#f5f5f5",
+},
+loadingText: {
+  marginTop: RFValue(6.5),
+  fontSize: RFValue(10.4),
+  color: "#555",
+},
 
-  // Header styles
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: "#4A6CF7",
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-  },
-  backButton: {
-    padding: 5,
-  },
-  headerAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 15,
-    marginLeft: 5,
-  },
-  headerInfo: {
-    marginLeft: 10,
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#333",
-    paddingTop: 10
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: "#666",
-  },
+// Header styles
+header: {
+  flexDirection: "row",
+  alignItems: "center",
+  paddingVertical: RFValue(7.8),
+  paddingHorizontal: RFValue(9.75),
+  borderBottomWidth: 1,
+  borderBottomColor: "#4A6CF7",
+  elevation: 3,
+  shadowColor: "#000",
+  shadowOffset: { width: 0, height: RFValue(1.3) },
+  shadowOpacity: 0.1,
+  shadowRadius: RFValue(1.3),
+},
+backButton: {
+  padding: RFValue(3.25),
+},
+headerAvatar: {
+  width: RFValue(32.5),
+  height: RFValue(32.5),
+  borderRadius: RFValue(9.75),
+  marginLeft: RFValue(3.25),
+},
+headerInfo: {
+  marginLeft: RFValue(6.5),
+  flex: 1,
+},
+headerTitle: {
+  fontSize: RFValue(13),
+  fontWeight: "bold",
+  color: "#333",
+  paddingTop: RFValue(6.5)
+},
+headerSubtitle: {
+  fontSize: RFValue(9.1),
+  color: "#666",
+},
 
-  // Error banner
-  errorBanner: {
-    backgroundColor: "#FF6B6B",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 8,
-    paddingHorizontal: 15,
-  },
-  errorText: {
-    color: "#fff",
-    fontSize: 14,
-    marginLeft: 5,
-  },
+// Error banner
+errorBanner: {
+  backgroundColor: "#FF6B6B",
+  flexDirection: "row",
+  alignItems: "center",
+  justifyContent: "center",
+  paddingVertical: RFValue(5.2),
+  paddingHorizontal: RFValue(9.75),
+},
+errorText: {
+  color: "#fff",
+  fontSize: RFValue(9.1),
+  marginLeft: RFValue(3.25),
+},
 
-  // Chat container
-  chatContainer: {
-    flex: 1,
-  },
-  messageList: {
-    paddingVertical: 15,
-    paddingHorizontal: 10,
-  },
-  emptyChatContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingTop: 100,
-  },
-  emptyChatText: {
-    color: "#888",
-    fontSize: 16,
-    textAlign: "center",
-    maxWidth: "80%",
-  },
+// Chat container
+chatContainer: {
+  flex: 1,
+},
+messageList: {
+  paddingVertical: RFValue(9.75),
+  paddingHorizontal: RFValue(6.5),
+},
+emptyChatContainer: {
+  flex: 1,
+  justifyContent: "center",
+  alignItems: "center",
+  paddingTop: RFValue(65),
+},
+emptyChatText: {
+  color: "#888",
+  fontSize: RFValue(10.4),
+  textAlign: "center",
+  maxWidth: "80%",
+},
 
-  // Message container styles
-  messageContainer: {
-    flexDirection: "row",
-    marginVertical: 5,
-    maxWidth: "90%",
-  },
-  userMessageContainer: {
-    alignSelf: "flex-end",
-    marginLeft: 50,
-  },
-  otherMessageContainer: {
-    alignSelf: "flex-start",
-    marginRight: 50,
-  },
-  chatAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    marginHorizontal: 5,
-  },
-  videoIconAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#4D6D9A",
-    justifyContent: "center",
-    alignItems: "center",
-    marginHorizontal: 5,
-  },
+// Message container styles
+messageContainer: {
+  flexDirection: "row",
+  marginVertical: RFValue(3.25),
+  maxWidth: "90%",
+},
+userMessageContainer: {
+  alignSelf: "flex-end",
+  marginLeft: RFValue(32.5),
+},
+otherMessageContainer: {
+  alignSelf: "flex-start",
+  marginRight: RFValue(32.5),
+},
+chatAvatar: {
+  width: RFValue(19.5),
+  height: RFValue(19.5),
+  borderRadius: RFValue(9.75),
+  marginHorizontal: RFValue(3.25),
+},
+videoIconAvatar: {
+  width: RFValue(19.5),
+  height: RFValue(19.5),
+  borderRadius: RFValue(9.75),
+  backgroundColor: "#4D6D9A",
+  justifyContent: "center",
+  alignItems: "center",
+  marginHorizontal: RFValue(3.25),
+},
 
-  // Message bubble styles
-  messageBubble: {
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    maxWidth: "100%",
-  },
-  // userBubble: {
-  //   backgroundColor: "#4A6CF7",
-  // },
-  otherBubble: {
-    backgroundColor: "#b9becb45",
-    paddingTop: 5,
-    paddingBottom: 5
-  },
-  messageText: {
-    fontSize: 16,
-    marginBottom: 2,
-  },
-  userText: {
-    color: "#1C1C1C",
-    fontWeight: 'bold',
-  },
-  otherText: {
-    color: "#333",
-    fontWeight: 'bold',
-  },
-  messageTime: {
-    fontSize: 12,
-    color: "#999",
-  },
-  videoMessageWrapper: {
-    flex: 1,
-    maxWidth: '100%',
-  },
-  videoMessageBubble: {
-    borderRadius: 20,
-    padding: 15,
-    marginVertical: 4,
-    maxWidth: "85%",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 3,
-    // Remove backgroundColor to make it transparent
-  },
-  videoContainer: {
-    position: 'relative',
-    width: 200,
-    height: 280,
-    borderRadius: 14,
-    marginVertical: 5,
-    overflow: 'hidden',
-    backgroundColor: '#000',
-    alignSelf: 'flex-end', // This will align to the right for user messages
-    // Add subtle border to make video area more defined
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  videoMessageTime: {
-    fontSize: 12,
-    color: '#999',
-    marginTop: 4,
-    alignSelf: 'flex-end', // This will align the time to match the video
-  },
-  userVideoMessageTime: {
-    textAlign: 'right',
-    alignSelf: 'flex-end',
-    marginRight: 0, // No extra margin since video is already aligned right
-  },
-  otherVideoMessageTime: {
-    textAlign: 'left',
-    alignSelf: 'flex-start',
-    marginLeft: 0, // No extra margin since video should align left for others
-  },
-  videoPlayer: {
-    width: 200,
-    height: 280, // Portrait aspect ratio like Instagram
-    backgroundColor: "#000",
-    paddingBottom: 10
-  },
-  playPauseButton: {
-    width: 10,
-    height: 10,
-    borderRadius: 25,
-    backgroundColor: "#4A6CF7",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  uploadingOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 12,
-  },
-  uploadingText: {
-    color: "white",
-    fontSize: 11,
-    marginTop: 4,
-    fontWeight: "500",
-    textAlign: 'center',
-  },
-  // Fullscreen video modal styles
-  fullscreenContainer: {
-    flex: 1,
-    backgroundColor: "#000",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  fullscreenCloseButton: {
-    position: "absolute",
-    top: 50,
-    right: 20,
-    zIndex: 1000,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  fullscreenVideoPlayer: {
-    width: "100%",
-    height: "100%",
-  },
-  fullscreenVideoInfo: {
-    position: "absolute",
-    bottom: 60,
-    left: 20,
-    right: 20,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  fullscreenVideoDuration: {
-    color: "white",
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  fullscreenVideoTime: {
-    color: "white",
-    fontSize: 14,
-  },
+// Message bubble styles
+messageBubble: {
+  borderRadius: RFValue(11.7),
+  paddingHorizontal: RFValue(7.8),
+  paddingVertical: RFValue(5.2),
+  maxWidth: "100%",
+},
+otherBubble: {
+  backgroundColor: "#b9becb45",
+  paddingTop: RFValue(3.25),
+  paddingBottom: RFValue(3.25)
+},
+messageText: {
+  fontSize: RFValue(10.4),
+  marginBottom: RFValue(1.3),
+},
+userText: {
+  color: "#1C1C1C",
+  fontWeight: 'bold',
+},
+otherText: {
+  color: "#333",
+  fontWeight: 'bold',
+},
+messageTime: {
+  fontSize: RFValue(7.8),
+  color: "#999",
+},
+videoMessageWrapper: {
+  flex: 1,
+  maxWidth: '100%',
+},
+videoMessageBubble: {
+  borderRadius: RFValue(13),
+  padding: RFValue(9.75),
+  marginVertical: RFValue(2.6),
+  maxWidth: "85%",
+  shadowColor: "#000",
+  shadowOffset: { width: 0, height: RFValue(1.3) },
+  shadowOpacity: 0.1,
+  shadowRadius: RFValue(6.5),
+  elevation: 3,
+},
+videoContainer: {
+  position: 'relative',
+  width: RFValue(130),
+  height: RFValue(182),
+  borderRadius: RFValue(9.1),
+  marginVertical: RFValue(3.25),
+  overflow: 'hidden',
+  backgroundColor: '#000',
+  alignSelf: 'flex-end',
+  borderWidth: 1,
+  borderColor: 'rgba(255,255,255,0.1)',
+},
+videoMessageTime: {
+  fontSize: RFValue(7.8),
+  color: '#999',
+  marginTop: RFValue(2.6),
+  alignSelf: 'flex-end',
+},
+userVideoMessageTime: {
+  textAlign: 'right',
+  alignSelf: 'flex-end',
+  marginRight: 0,
+},
+otherVideoMessageTime: {
+  textAlign: 'left',
+  alignSelf: 'flex-start',
+  marginLeft: 0,
+},
+videoPlayer: {
+  width: RFValue(130),
+  height: RFValue(182),
+  backgroundColor: "#000",
+  paddingBottom: RFValue(6.5)
+},
+playPauseButton: {
+  width: RFValue(6.5),
+  height: RFValue(6.5),
+  borderRadius: RFValue(16.25),
+  backgroundColor: "#4A6CF7",
+  justifyContent: "center",
+  alignItems: "center",
+},
+uploadingOverlay: {
+  position: "absolute",
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  backgroundColor: "rgba(0, 0, 0, 0.5)",
+  justifyContent: "center",
+  alignItems: "center",
+  borderRadius: RFValue(7.8),
+},
+uploadingText: {
+  color: "white",
+  fontSize: RFValue(7.15),
+  marginTop: RFValue(2.6),
+  fontWeight: "500",
+  textAlign: 'center',
+},
+// Fullscreen video modal styles
+fullscreenContainer: {
+  flex: 1,
+  backgroundColor: "#000",
+  justifyContent: "center",
+  alignItems: "center",
+},
+fullscreenCloseButton: {
+  position: "absolute",
+  top: RFValue(32.5),
+  right: RFValue(13),
+  zIndex: 1000,
+  width: RFValue(26),
+  height: RFValue(26),
+  borderRadius: RFValue(13),
+  backgroundColor: "rgba(0, 0, 0, 0.5)",
+  justifyContent: "center",
+  alignItems: "center",
+},
+fullscreenVideoPlayer: {
+  width: "100%",
+  height: "100%",
+},
+fullscreenVideoInfo: {
+  position: "absolute",
+  bottom: RFValue(39),
+  left: RFValue(13),
+  right: RFValue(13),
+  flexDirection: "row",
+  justifyContent: "space-between",
+  alignItems: "center",
+},
+fullscreenVideoDuration: {
+  color: "white",
+  fontSize: RFValue(9.1),
+  fontWeight: "500",
+},
+fullscreenVideoTime: {
+  color: "white",
+  fontSize: RFValue(9.1),
+},
 
-  // Audio message styles
-  audioMessageBubble: {
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    maxWidth: '100%',
-    marginBottom: 4,
-  },
-  audioPlayer: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    minHeight: 60,
-  },
+// Audio message styles
+audioMessageBubble: {
+  borderRadius: RFValue(11.7),
+  paddingHorizontal: RFValue(7.8),
+  paddingVertical: RFValue(7.8),
+  maxWidth: '100%',
+  marginBottom: RFValue(2.6),
+},
+audioPlayer: {
+  flexDirection: "row",
+  alignItems: "center",
+  paddingVertical: RFValue(5.2),
+  paddingHorizontal: RFValue(2.6),
+  minHeight: RFValue(39),
+},
 
-  // New larger play button style
-  audioPlayButton: {
-    width: 45,
-    height: 45,
-    borderRadius: 22.5,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-    borderWidth: Platform.OS === 'android' ? 1 : 0,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
-  // New container for progress bar and time
-  progressAndTimeContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 20,
-  },
+// New larger play button style
+audioPlayButton: {
+  width: RFValue(29.25),
+  height: RFValue(29.25),
+  borderRadius: RFValue(14.625),
+  justifyContent: 'center',
+  alignItems: 'center',
+  marginRight: RFValue(6.5),
+  borderWidth: Platform.OS === 'android' ? 1 : 0,
+  borderColor: 'rgba(255,255,255,0.3)',
+},
+// New container for progress bar and time
+progressAndTimeContainer: {
+  flex: 1,
+  flexDirection: 'row',
+  alignItems: 'center',
+  minHeight: RFValue(13),
+},
 
-  audioDuration: {
-    fontSize: 15,
-    marginLeft: 5,
-    
-  },
-  // Processing overlay
-  processingOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 1000,
-  },
-  processingContainer: {
-    //backgroundColor: "#fff",
-    backgroundColor: "transparent",
-    borderRadius: 12,
-    padding: 20,
-    alignItems: "center",
-  },
-  processingText: {
-    fontSize: 16,
-    marginTop: 10,
-    color: "#333",
-  },
-  videoOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(0, 0, 0, 0.3)", // Light overlay
-    borderRadius: 12,
-  },
-  playButton: {
-    backgroundColor: "rgba(74, 108, 247, 0.9)", // Your brand blue with opacity
-    borderRadius: 35,
-    width: 70,
-    height: 70,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#4A6CF7",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
+audioDuration: {
+  fontSize: RFValue(9.75),
+  marginLeft: RFValue(3.25),
+},
+// Processing overlay
+processingOverlay: {
+  position: "absolute",
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  backgroundColor: "rgba(0,0,0,0.3)",
+  justifyContent: "center",
+  alignItems: "center",
+  zIndex: 1000,
+},
+processingContainer: {
+  backgroundColor: "transparent",
+  borderRadius: RFValue(7.8),
+  padding: RFValue(13),
+  alignItems: "center",
+},
+processingText: {
+  fontSize: RFValue(10.4),
+  marginTop: RFValue(6.5),
+  color: "#333",
+},
+videoOverlay: {
+  position: "absolute",
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  justifyContent: "center",
+  alignItems: "center",
+  backgroundColor: "rgba(130, 116, 116, 0.4)",
+},
+playButton: {
+  backgroundColor: "rgba(0,0,0,0.7)",
+  borderRadius: RFValue(22.75),
+  width: RFValue(45.5),
+  height: RFValue(45.5),
+  justifyContent: "center",
+  alignItems: "center",
+  shadowColor: "#4A6CF7",
+  shadowOffset: { width: 0, height: RFValue(1.3) },
+  shadowOpacity: 0.25,
+  shadowRadius: RFValue(2.5),
+  elevation: 5,
+},
 
-  videoOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(130, 116, 116, 0.4)",
-  },
-  playButton: {
-    backgroundColor: "rgba(0,0,0,0.7)",
-    borderRadius: 35,
-    width: 70,
-    height: 70,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#4A6CF7",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  // Remove fullscreenIndicator style completely
-
-  // New fullscreen control styles
-  fullscreenControls: {
-    position: "absolute",
-    bottom: 30,
-    left: 20,
-    right: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.6)",
-    borderRadius: 25,
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-  },
-  fullscreenPlayButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 15,
-  },
-  progressContainer: {
-    flex: 1,
-    marginRight: 15,
-  },
-  progressBarBackground: {
-    height: 4,
-    backgroundColor: "rgba(255,255,255,0.3)",
-    borderRadius: 2,
-    overflow: "hidden",
-  },
-  progressBarFill: {
-    height: "100%",
-    backgroundColor: "#de7f0aff",
-    borderRadius: 2,
-  },
-  timeDisplay: {
-    color: "white",
-    fontSize: 14,
-    fontWeight: "500",
-    minWidth: 80,
-    textAlign: "right",
-  },
-  videoThumbnail: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: "#f0f0f0", // Light gray background as fallback
-    borderRadius: 12,
-    // Ensure image covers the area properly
-  },
-  centeredVideoButtonContainer: {
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "transparent",
-    //borderTopColor: "#e0e0e0",
-    paddingVertical: 16,
-  },
-  largeVideoButton: {
-    backgroundColor: "#4682B4",
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    justifyContent: "center",
-    alignItems: "center",
-    position: "absolute",
-    top: -25, // Move button up by half its height so half is outside container
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  bottomButtonContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 70, // Container height
-    backgroundColor: 'rgba(223, 229, 234, 0.95)', // Slightly transparent white
-    borderTopWidth: 1,
-    borderTopColor: '#1c1a1aff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  audioProgressContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    marginRight: 4,
-    height: 20,
-  },
-  audioProgressBackground: {
-    height: 5,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  audioProgressFill: {
-    height: '100%',
-    borderRadius: 3,
-    minWidth: 1,
-    // Color will be set dynamically based on message type
-  },
+// New fullscreen control styles
+fullscreenControls: {
+  position: "absolute",
+  bottom: RFValue(19.5),
+  left: RFValue(13),
+  right: RFValue(13),
+  flexDirection: "row",
+  alignItems: "center",
+  backgroundColor: "rgba(0,0,0,0.6)",
+  borderRadius: RFValue(16.25),
+  paddingHorizontal: RFValue(9.75),
+  paddingVertical: RFValue(6.5),
+},
+fullscreenPlayButton: {
+  width: RFValue(26),
+  height: RFValue(26),
+  borderRadius: RFValue(13),
+  backgroundColor: "rgba(255,255,255,0.2)",
+  justifyContent: "center",
+  alignItems: "center",
+  marginRight: RFValue(9.75),
+},
+progressContainer: {
+  flex: 1,
+  marginRight: RFValue(9.75),
+},
+progressBarBackground: {
+  height: RFValue(2.6),
+  backgroundColor: "rgba(255,255,255,0.3)",
+  borderRadius: RFValue(1.3),
+  overflow: "hidden",
+},
+progressBarFill: {
+  height: "100%",
+  backgroundColor: "#de7f0aff",
+  borderRadius: RFValue(1.3),
+},
+timeDisplay: {
+  color: "white",
+  fontSize: RFValue(9.1),
+  fontWeight: "500",
+  minWidth: RFValue(52),
+  textAlign: "right",
+},
+videoThumbnail: {
+  width: '100%',
+  height: '100%',
+  backgroundColor: "#f0f0f0",
+  borderRadius: RFValue(7.8),
+},
+centeredVideoButtonContainer: {
+  justifyContent: "center",
+  alignItems: "center",
+  backgroundColor: "transparent",
+  paddingVertical: RFValue(10.4),
+},
+largeVideoButton: {
+  backgroundColor: "#4682B4",
+  width: RFValue(45.5),
+  height: RFValue(45.5),
+  borderRadius: RFValue(22.75),
+  justifyContent: "center",
+  alignItems: "center",
+  position: "absolute",
+  top: RFValue(-16.25),
+  shadowColor: "#000",
+  shadowOffset: { width: 0, height: RFValue(1.3) },
+  shadowOpacity: 0.25,
+  shadowRadius: RFValue(2.5),
+  elevation: 5,
+},
+bottomButtonContainer: {
+  position: 'absolute',
+  bottom: 0,
+  left: 0,
+  right: 0,
+  height: RFValue(45.5),
+  backgroundColor: 'rgba(223, 229, 234, 0.95)',
+  borderTopWidth: 1,
+  borderTopColor: '#1c1a1aff',
+  justifyContent: 'center',
+  alignItems: 'center',
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: RFValue(-1.3) },
+  shadowOpacity: 0.1,
+  shadowRadius: RFValue(2.6),
+  elevation: 5,
+},
+disabledButton: {
+  opacity: 0.6,
+},
+audioProgressContainer: {
+  flex: 1,
+  justifyContent: 'center',
+  marginRight: RFValue(2.6),
+  height: RFValue(13),
+},
+audioProgressBackground: {
+  height: RFValue(3.25),
+  borderRadius: RFValue(1.95),
+  overflow: 'hidden',
+},
+audioProgressFill: {
+  height: '100%',
+  borderRadius: RFValue(1.95),
+  minWidth: 1,
+},
 // Add these new styles:
-  timeDisplayContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    minWidth: 40, // Minimum width for time display
-  },
-  timeSeparator: {
-    fontSize: 12,
-    fontWeight: '500',
-    marginHorizontal: 2, // Small space around separator
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
-  audioTimeDisplay: {
-    fontSize: 14,
-    fontWeight: '500',
-    textAlignVertical: 'center',
-  },  
-  audioCurrentTimeDisplay: {
-    fontSize: 14,
-    fontWeight: '500',
-    textAlignVertical: 'center',
-  },
-  
-  audioMessageWrapper: {
-    flex: 1,
-  },
-  audioMessageTime: {
-    fontSize: 12,
-    color: '#999',
-    marginTop: 2,
-  },
-  userMessageTime: {
-    textAlign: 'center',
-    paddingRight: 20,
-    color: '#333',
-    fontSize: 12,
-    fontWeight: 'bold',
-    marginRight: 2, // Small right margin for user messages
-  },
-  otherMessageTime: {
-    textAlign: 'right',
-    color: '#333',
-    fontSize: 12,
-    fontWeight: 'bold',
-    paddingRight: 10
-  },
-  uploadingPlayButton: {
-    backgroundColor: "rgba(0, 0, 0, 0.8)", // Dark background for loading
-    borderRadius: 35,
-    width: 70,
-    height: 70,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  
-  // Failed state for play button
-  failedPlayButton: {
-    backgroundColor: "rgba(255, 107, 107, 0.9)", // Red background for error
-    borderRadius: 35,
-    width: 70,
-    height: 70,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#FF6B6B",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-  uploadProgressIndicator: {
-    position: 'absolute',
-    zIndex: 10,
-    // Position will be set dynamically in the component
-  },
-  uploadIndicatorBackground: {
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    borderRadius: 12,
-    padding: 4,
-    minWidth: 24,
-    minHeight: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+timeDisplayContainer: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  minWidth: RFValue(26),
+},
+timeSeparator: {
+  fontSize: RFValue(7.8),
+  fontWeight: '500',
+  marginHorizontal: RFValue(1.3),
+  includeFontPadding: false,
+  textAlignVertical: 'center',
+},
+audioTimeDisplay: {
+  fontSize: RFValue(9.1),
+  fontWeight: '500',
+  textAlignVertical: 'center',
+},  
+audioCurrentTimeDisplay: {
+  fontSize: RFValue(9.1),
+  fontWeight: '500',
+  textAlignVertical: 'center',
+},
 
+audioMessageWrapper: {
+  flex: 1,
+},
+audioMessageTime: {
+  fontSize: RFValue(7.8),
+  color: '#999',
+  marginTop: RFValue(1.3),
+},
+userMessageTime: {
+  textAlign: 'center',
+  paddingRight: RFValue(13),
+  color: '#333',
+  fontSize: RFValue(7.8),
+  fontWeight: 'bold',
+  marginRight: RFValue(1.3),
+},
+otherMessageTime: {
+  textAlign: 'right',
+  color: '#333',
+  fontSize: RFValue(7.8),
+  fontWeight: 'bold',
+  paddingRight: RFValue(6.5)
+},
+uploadingPlayButton: {
+  backgroundColor: "rgba(0, 0, 0, 0.8)",
+  borderRadius: RFValue(22.75),
+  width: RFValue(45.5),
+  height: RFValue(45.5),
+  justifyContent: "center",
+  alignItems: "center",
+  shadowColor: "#000",
+  shadowOffset: { width: 0, height: RFValue(1.3) },
+  shadowOpacity: 0.25,
+  shadowRadius: RFValue(2.5),
+  elevation: 5,
+},
+
+// Failed state for play button
+failedPlayButton: {
+  backgroundColor: "rgba(255, 107, 107, 0.9)",
+  borderRadius: RFValue(22.75),
+  width: RFValue(45.5),
+  height: RFValue(45.5),
+  justifyContent: "center",
+  alignItems: "center",
+  shadowColor: "#FF6B6B",
+  shadowOffset: { width: 0, height: RFValue(1.3) },
+  shadowOpacity: 0.25,
+  shadowRadius: RFValue(2.5),
+  elevation: 5,
+},
+uploadProgressIndicator: {
+  position: 'absolute',
+  zIndex: 10,
+},
+uploadIndicatorBackground: {
+  backgroundColor: 'rgba(0, 0, 0, 0.6)',
+  borderRadius: RFValue(7.8),
+  padding: RFValue(2.6),
+  minWidth: RFValue(15.6),
+  minHeight: RFValue(15.6),
+  justifyContent: 'center',
+  alignItems: 'center',
+},
 });
 
 export default ConfidantChatPage;

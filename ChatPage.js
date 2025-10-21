@@ -140,6 +140,9 @@ const [recordingResult, setRecordingResult] = useState(null);
   const [pendingNavigation, setPendingNavigation] = useState(null);
   const [pausedRecordingTime, setPausedRecordingTime] = useState(null);
   const [wasRecording, setWasRecording] = useState(false);
+  const [pauseTimestamp, setPauseTimestamp] = useState(null);
+  const [totalPausedDuration, setTotalPausedDuration] = useState(0);
+  const [messageCorrectedDurations, setMessageCorrectedDurations] = useState({});
   // Refs
   const videoRefs = useRef({});
   const timerRef = useRef(null);
@@ -147,6 +150,12 @@ const [recordingResult, setRecordingResult] = useState(null);
   const isMountedRef = useRef(true);
   const networkRetryTimerRef = useRef(null);
   const flatListRef = useRef(null);
+  const formatDurationFromMs = (milliseconds) => {
+    const seconds = Math.floor(milliseconds / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+    };
 
   const sendTextMessage = async () => {
     if (!textMessage.trim()) return;
@@ -252,26 +261,40 @@ const [recordingResult, setRecordingResult] = useState(null);
   }, []);
 
   useEffect(() => {
-    let interval = null;
+  let interval = null;
   
-    if (isListening && recordingStartTime) {
-      // Update immediately
-      setCurrentRecordingTime(formatDuration(recordingStartTime));
-    
-      // Then update every second
-      interval = setInterval(() => {
-        setCurrentRecordingTime(formatDuration(recordingStartTime));
-      }, 1000);
-    } else {
-      setCurrentRecordingTime("0:00");
-    }
-  
-    return () => {
-      if (interval) {
-         clearInterval(interval);
-     }
+  if (isListening && recordingStartTime && !showNavigationModal) {
+    // Calculate actual elapsed time minus any paused duration
+    const calculateActualDuration = () => {
+      const elapsed = new Date() - recordingStartTime;
+      const actualElapsed = elapsed - totalPausedDuration;
+      return actualElapsed;
     };
-  }, [isListening, recordingStartTime]);
+    
+    // Update immediately
+    const initialDuration = calculateActualDuration();
+    setCurrentRecordingTime(formatDurationFromMs(initialDuration));
+    
+    // Then update every second
+    interval = setInterval(() => {
+      const currentDuration = calculateActualDuration();
+      setCurrentRecordingTime(formatDurationFromMs(currentDuration));
+    }, 1000);
+  } else if (pausedRecordingTime && showNavigationModal) {
+    // If modal is showing, display the paused time
+    setCurrentRecordingTime(pausedRecordingTime);
+  } else {
+    setCurrentRecordingTime("0:00");
+  }
+  
+  return () => {
+    if (interval) {
+      clearInterval(interval);
+    }
+  };
+  }, [isListening, recordingStartTime, showNavigationModal, pausedRecordingTime, totalPausedDuration]);
+
+
   // Clean up audio preview when modal closes
 useEffect(() => {
   if (!showAudioConfirmationModal) {
@@ -283,15 +306,26 @@ useEffect(() => {
   const showNavigationConfirmation = async () => {
   console.log("🚨 [NAV_GUARD] Navigation confirmation triggered");
 
-    if (isListening && isRecording) {
+  if (isListening && isRecording) {
     // Stop recording timer if active
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
     
-    // Store current recording time for potential resume
-    setPausedRecordingTime(formatDuration(recordingStartTime));
+    // Calculate the ACTUAL elapsed time up to this point (excluding any previous pauses)
+    const elapsed = new Date() - recordingStartTime;
+    const actualElapsed = elapsed - totalPausedDuration;
+    const elapsedTime = formatDurationFromMs(actualElapsed);
+    
+    console.log(`⏸️ [NAV_GUARD] Pausing at: ${elapsedTime} (excluding ${totalPausedDuration}ms of previous pauses)`);
+    
+    setPausedRecordingTime(elapsedTime);
+    
+    // Store the exact pause moment
+    const pauseTime = new Date();
+    setPauseTimestamp(pauseTime);
+    
     setWasRecording(true);
     
     // Set listening to false to hide recording overlay
@@ -302,8 +336,9 @@ useEffect(() => {
     }
   };
 
+
   // Handle navigation confirmation - YES (Cancel Recording)
-const handleNavigationConfirmYes = async () => {
+  const handleNavigationConfirmYes = async () => {
   console.log("✅ [NAV_CONFIRM] User chose to cancel recording");
   
   // Stop recording completely
@@ -322,6 +357,8 @@ const handleNavigationConfirmYes = async () => {
   setRecordingStartTime(null);
   setPausedRecordingTime(null);
   setWasRecording(false);
+  setPauseTimestamp(null);
+  setTotalPausedDuration(0); // Reset total paused duration
   
   // Close modal
   setShowNavigationModal(false);
@@ -332,35 +369,41 @@ const handleNavigationConfirmYes = async () => {
   } else if (pendingNavigation) {
     navigation.navigate(pendingNavigation);
   } else {
-    navigation.goBack(); // Default back navigation
+    navigation.goBack();
   }
   
   setPendingNavigation(null);
-};
+  };
 
 // Handle navigation confirmation - NO (Continue Recording)
-const handleNavigationConfirmNo = () => {
+  const handleNavigationConfirmNo = () => {
   console.log("❌ [NAV_CONFIRM] User chose to continue recording");
+  
+  // Calculate how much time was spent in the modal
+  if (pauseTimestamp) {
+    const timeSpentInModal = new Date() - pauseTimestamp;
+    console.log(`⏱️ [NAV_CONFIRM] Time spent in modal: ${timeSpentInModal}ms`);
+    
+    // Add this pause duration to the total paused duration
+    setTotalPausedDuration(prev => {
+      const newTotal = prev + timeSpentInModal;
+      console.log(`⏱️ [NAV_CONFIRM] Total paused duration now: ${newTotal}ms`);
+      return newTotal;
+    });
+  }
   
   // Resume recording state
   setIsListening(true);
   
-  // Restart recording timer if was recording
-  if (wasRecording && recordingStartTime) {
-    // Restart the timer from where it was paused
-    timerRef.current = setInterval(() => {
-      // Timer logic will be handled by existing useEffect
-    }, 1000);
-  }
-  
   // Reset states
   setPausedRecordingTime(null);
   setWasRecording(false);
+  setPauseTimestamp(null);
   
   // Close modal
   setShowNavigationModal(false);
   setPendingNavigation(null);
-};
+  };
 
   // Updated back button handler - replace your existing one:
   useEffect(() => {
@@ -621,82 +664,84 @@ const cleanupAudioPreview = async () => {
 
   // Load chat messages from backend API
   const loadChatMessagesFromBackend = async () => {
-    try {
-      setNetworkError(false);
-      console.log(
-        `Loading messages for chat ${chatId} and user ${userId} from backend`
-      );
+  try {
+    setNetworkError(false);
+    console.log(`Loading messages for chat ${chatId} and user ${userId} from backend`);
 
-      const response = await api.get("/messages", {
-        params: { chatId, userId },
-      });
+    const response = await api.get("/messages", {
+      params: { chatId, userId },
+    });
 
-      if (response.data && response.data.messages) {
-        const backendMessages = response.data.messages;
-        console.log(
-          `Loaded ${backendMessages.length} messages from backend for chat ${chatId}`
-        );
+    if (response.data && response.data.messages) {
+      const backendMessages = response.data.messages;
+      console.log(`Loaded ${backendMessages.length} messages from backend for chat ${chatId}`);
 
-        // Transform backend messages to match frontend structure
-        const transformedMessages = backendMessages.map((msg) => {
-          // Determine profile picture based on message type
-          let profilePic;
-          if (msg.messageType === "video") {
-            profilePic = require("./assets/video.png");
-          } else if (msg.messageType === "audio") {
-            profilePic = require("./assets/mic_clean.png");
-          } else {
-            profilePic = require("./assets/chat_icon.png");
-          }
-
-          return {
-            id: msg.messageId || Date.now().toString(),
-            sender: msg.senderId === userId ? "me" : "other",
-            text: msg.messageContent || "",
-            type: msg.messageType || "text",
-            audioUri: msg.messageType === "audio" ? msg.mediaUrl : null,
-            audioDuration: msg.messageType === "audio" ? msg.audioDuration : "0:00",
-            videoUri: msg.messageType === "video" ? msg.mediaUrl : null,
-            videoDuration: msg.messageType === "video" ? msg.audioDuration : "0:00",
-            timestamp: new Date(msg.timestamp).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-            senderName: msg.senderId === userId ? "You" : chatName,
-            profilePic: profilePic,
-            userId: userId,
-            uploadStatus: 'completed'
-          };
-        });
-
-
-        if (isMountedRef.current) {
-          setMessages(transformedMessages);
-          setIsLoading(false);
-          setIsOffline(false);
+      // Extract corrected durations
+      const correctedDurations = {};
+      
+      const transformedMessages = backendMessages.map((msg) => {
+        // Store corrected duration if available
+        if (msg.correctedDurationMs) {
+          console.log(`[LOAD] Found corrected duration for ${msg.messageId}: ${msg.correctedDurationMs}ms`);
+          correctedDurations[msg.messageId] = msg.correctedDurationMs;
         }
 
-        // Save locally as backup
-        await AsyncStorage.setItem(
-          `user_${userId}_chat_messages_${chatId}`,
-          JSON.stringify(transformedMessages)
-        );
+        let profilePic;
+        if (msg.messageType === "video") {
+          profilePic = require("./assets/video.png");
+        } else if (msg.messageType === "audio") {
+          profilePic = require("./assets/mic_clean.png");
+        } else {
+          profilePic = require("./assets/chat_icon.png");
+        }
 
-        // Mark all messages as read in the backend
-        markMessagesAsReadInBackend();
-      } else {
-        console.log(
-          "No messages found or invalid response format from backend"
-        );
-        loadChatMessagesFromStorage();
+        return {
+          id: msg.messageId || Date.now().toString(),
+          sender: msg.senderId === userId ? "me" : "other",
+          text: msg.messageContent || "",
+          type: msg.messageType || "text",
+          audioUri: msg.messageType === "audio" ? msg.mediaUrl : null,
+          audioDuration: msg.messageType === "audio" ? msg.audioDuration : "0:00",
+          correctedDurationMs: msg.correctedDurationMs || null,
+          videoUri: msg.messageType === "video" ? msg.mediaUrl : null,
+          videoDuration: msg.messageType === "video" ? msg.audioDuration : "0:00",
+          timestamp: new Date(msg.timestamp).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          senderName: msg.senderId === userId ? "You" : chatName,
+          profilePic: profilePic,
+          userId: userId,
+          uploadStatus: 'completed'
+        };
+      });
+
+      console.log(`[LOAD] Extracted corrected durations:`, correctedDurations);
+
+      if (isMountedRef.current) {
+        setMessages(transformedMessages);
+        setMessageCorrectedDurations(correctedDurations);
+        setIsLoading(false);
+        setIsOffline(false);
       }
-    } catch (error) {
-      console.error(`Error loading chat messages from backend:`, error);
-      setNetworkError(true);
-      setIsOffline(true);
-      startNetworkRetryTimer();
+
+      await AsyncStorage.setItem(
+        `user_${userId}_chat_messages_${chatId}`,
+        JSON.stringify(transformedMessages)
+      );
+
+      markMessagesAsReadInBackend();
+    } else {
+      console.log("No messages found or invalid response format from backend");
       loadChatMessagesFromStorage();
     }
+    } catch (error) {
+    console.error(`Error loading chat messages from backend:`, error);
+    setNetworkError(true);
+    setIsOffline(true);
+    startNetworkRetryTimer();
+    loadChatMessagesFromStorage();
+   }
   };
 
   // Mark messages as read in the backend
@@ -718,35 +763,43 @@ const cleanupAudioPreview = async () => {
 
   // Load chat messages from AsyncStorage (fallback)
   const loadChatMessagesFromStorage = async () => {
-    try {
-      const savedMessages = await AsyncStorage.getItem(
-        `user_${userId}_chat_messages_${chatId}`
-      );
+  try {
+    const savedMessages = await AsyncStorage.getItem(
+      `user_${userId}_chat_messages_${chatId}`
+    );
 
-      if (savedMessages) {
-        const parsedMessages = JSON.parse(savedMessages);
-        console.log(
-          `Loaded ${parsedMessages.length} messages from local storage for chat ${chatId}`
-        );
+    if (savedMessages) {
+      const parsedMessages = JSON.parse(savedMessages);
+      console.log(`Loaded ${parsedMessages.length} messages from local storage for chat ${chatId}`);
 
-        if (isMountedRef.current) {
-          setMessages(parsedMessages);
-          setIsLoading(false);
+      // Extract corrected durations from saved messages
+      const correctedDurations = {};
+      parsedMessages.forEach(msg => {
+        if (msg.correctedDurationMs) {
+          console.log(`[STORAGE] Found corrected duration for ${msg.id}: ${msg.correctedDurationMs}ms`);
+          correctedDurations[msg.id] = msg.correctedDurationMs;
         }
-      } else if (isNewChat && initialAudioUri) {
-        createInitialChat();
-      } else {
-        if (isMountedRef.current) {
-          setMessages([]);
-          setIsLoading(false);
-        }
-      }
-    } catch (error) {
-      console.error(`Error loading chat messages from storage:`, error);
+      });
+
       if (isMountedRef.current) {
+        setMessages(parsedMessages);
+        setMessageCorrectedDurations(correctedDurations);
         setIsLoading(false);
-        setMessages([]);
       }
+    } else if (isNewChat && initialAudioUri) {
+      createInitialChat();
+    } else {
+      if (isMountedRef.current) {
+        setMessages([]);
+        setIsLoading(false);
+      }
+    }
+    } catch (error) {
+    console.error(`Error loading chat messages from storage:`, error);
+    if (isMountedRef.current) {
+      setIsLoading(false);
+      setMessages([]);
+    }
     }
   };
 
@@ -831,64 +884,60 @@ const cleanupAudioPreview = async () => {
 
   // Create a message in the backend
   const createMessageInBackend = async (message) => {
-    if (isOffline) {
-      console.log(`Offline: Adding message ${message.id} to queue`);
-      setMessageQueue((prev) => [...prev, message]);
-      return false;
+  if (isOffline) {
+    console.log(`Offline: Adding message ${message.id} to queue`);
+    setMessageQueue((prev) => [...prev, message]);
+    return false;
+  }
+
+  try {
+    const token = await TokenManager.getToken();
+    
+    // Transform message to backend format
+    const messageData = {
+      id: message.id,
+      chatId: chatId,
+      messageId: message.id,
+      senderId: message.sender === "me" ? userId : recipientId,
+      recipientId: recipientId,
+      messageContent: message.text || "",
+      timestamp: new Date().toISOString(),
+      readBy: [],
+      messageType: message.type || "text",
+      mediaUrl: message.audioUri || message.videoUri || null,
+      mediaStatus: (message.audioUri || message.videoUri) ? "completed" : null,
+      audioDuration: message.audioDuration || message.videoDuration || null,
+      // ADD THIS: Store corrected duration in milliseconds for playback limiting
+      correctedDurationMs: message.correctedDurationMs || null,
+    };
+
+    // Upload media if needed
+    if (message.type === "audio" && message.audioUri && message.audioUri.startsWith("file://")) {
+      const s3Url = await uploadAudioToS3(message.audioUri);
+      messageData.mediaUrl = s3Url;
     }
 
-    try {
-      const token = await TokenManager.getToken();
-    
-      // Transform message to backend format
-      const messageData = {
-        id: message.id,
-        chatId: chatId,
-        messageId: message.id,
-        senderId: message.sender === "me" ? userId : recipientId,
-        recipientId: recipientId,
-        messageContent: message.text || "",
-        timestamp: new Date().toISOString(),
-        readBy: [],
-        messageType: message.type || "text",
-        mediaUrl: message.audioUri || message.videoUri || null,
-        mediaStatus: (message.audioUri || message.videoUri) ? "completed" : null,
-        audioDuration: message.audioDuration || message.videoDuration || null,
-      };
+    if (message.type === "video" && message.videoUri && message.videoUri.startsWith("file://")) {
+      const s3Url = await uploadVideoToS3(message.videoUri);
+      messageData.mediaUrl = s3Url;
+    }
 
-      // Upload media if needed
-      if (message.type === "audio" && message.audioUri && message.audioUri.startsWith("file://")) {
-        const s3Url = await uploadAudioToS3(message.audioUri);
-        messageData.mediaUrl = s3Url;
-      }
+    // Send to backend API
+    const response = await api.post("/messages", messageData, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+    });
 
-      if (message.type === "video" && message.videoUri && message.videoUri.startsWith("file://")) {
-        const s3Url = await uploadVideoToS3(message.videoUri);
-        messageData.mediaUrl = s3Url;
-      }
-
-      // Send to backend API
-      const response = await api.post("/messages", messageData, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-      });
-
-      console.log("✅ Message saved to backend:", response.data);
-
-      // FIXED: WebSocket notification happens automatically in backend
-      // The backend MessageService.createMessage() will handle broadcasting
-    
-      return true;
+    console.log("✅ Message saved to backend:", response.data);
+    return true;
     } catch (error) {
-      console.error(`❌ Error creating message ${message.id} in backend:`, error);
-      setIsOffline(true);
-      setNetworkError(true);
-    
-      // Queue the message for retry
-      setMessageQueue((prev) => [...prev, message]);
-      return false;
+    console.error(`❌ Error creating message ${message.id} in backend:`, error);
+    setIsOffline(true);
+    setNetworkError(true);
+    setMessageQueue((prev) => [...prev, message]);
+    return false;
     }
   };
 
@@ -1005,202 +1054,234 @@ const cleanupAudioPreview = async () => {
   }, [chatId, initialAudioUri, isNewChat, userId]);
 
   // Save chat messages whenever they change
-  useEffect(() => {
-    const saveChatMessages = async () => {
-      if (messages.length > 0) {
-        try {
-          await AsyncStorage.setItem(
-            `user_${userId}_chat_messages_${chatId}`,
-            JSON.stringify(messages)
-          );
-          console.log(
-            `Saved ${messages.length} messages locally for chat ${chatId}`
-          );
-        } catch (error) {
-          console.error(`Error saving chat messages locally:`, error);
-        }
-      }
-    };
-
-    if (!isLoading && messages.length > 0) {
-      saveChatMessages();
-    }
-  }, [messages, chatId, isLoading, userId]);
-
-
-  const playAudio = async (audioUri, messageId) => {
-    try {
-      console.log(`[AUDIO] Starting playback for: ${audioUri}`);
-
-      // If clicking on the same audio that's currently playing, pause it
-      if (currentlyPlayingId === messageId && isPlaying && soundRef.current) {
-        console.log("[AUDIO] Pausing current audio");
-        await soundRef.current.pauseAsync();
-      
-        // Get current position and store it
-        const status = await soundRef.current.getStatusAsync();
-        if (status.isLoaded && status.positionMillis) {
-          setAudioPausedPositions(prev => ({
-            ...prev,
-            [messageId]: status.positionMillis
-          }));
-        }
-      
-        setIsPlaying(false);
-        return;
-      }
-
-      // If clicking on the same audio that's paused, resume it
-      if (currentlyPlayingId === messageId && !isPlaying && soundRef.current) {
-        console.log("[AUDIO] Resuming paused audio");
-        await soundRef.current.playAsync();
-        setIsPlaying(true);
-        return;
-      }
-
-      // Stop current audio if playing
-      if (soundRef.current) {
-        console.log("[AUDIO] Stopping current audio before playing new one");
-        await stopAudio();
-      }
-
-      // Set audio mode for playback - do this once in component mount instead
-      console.log("[AUDIO] Setting audio mode...");
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: false,
-        playsInSilentModeIOS: true,
-        staysActiveInBackground: true,
-        interruptionModeIOS: 1, // Audio.INTERRUPTION_MODE_IOS_DO_NOT_MIX
-        interruptionModeAndroid: 1, // Audio.INTERRUPTION_MODE_ANDROID_DO_NOT_MIX
-        shouldDuckAndroid: true,
-        playThroughEarpieceAndroid: false,
-      });
-
-      // Determine final playback URI
-      let playbackUri = audioUri;
-
-      // If S3 URL, use directly as we're skipping signed URL for now
-      if (audioUri.includes("s3.ap-south-1.amazonaws.com")) {
-        console.log("[AUDIO] Using S3 URL directly");
-        playbackUri = audioUri;
-      }
-
-      // For local files, verify they exist
-      if (playbackUri.startsWith("file://")) {
-        const fileInfo = await FileSystem.getInfoAsync(playbackUri);
-        if (!fileInfo.exists) {
-          throw new Error(`Local audio file does not exist: ${playbackUri}`);
-        }
-        console.log("[AUDIO] Local file exists, size:", fileInfo.size);
-      }
-
-      console.log("[AUDIO] Creating sound object with URI:", playbackUri);
-
-      // Create sound object
-      const soundObject = new Audio.Sound();
-
-      // Set up statusUpdate before loading to catch all events
-      soundObject.setOnPlaybackStatusUpdate((status) => {
-        if (status.isLoaded) {
-          const currentTimeSeconds = Math.floor((status.positionMillis || 0) / 1000);
-          const totalDurationSeconds = Math.floor((status.durationMillis || 1) / 1000);
-          const progressPercentage = Math.min(((status.positionMillis || 0) / (status.durationMillis || 1)) * 100, 100);
-
-          // Update progress and current time
-          setAudioProgress(prev => ({
-            ...prev,
-            [messageId]: progressPercentage
-          }));
-        
-          setAudioCurrentTime(prev => ({
-            ...prev,
-            [messageId]: `${Math.floor(currentTimeSeconds / 60)}:${(currentTimeSeconds % 60).toString().padStart(2, '0')}`
-          }));
-
-          if (status.didJustFinish) {
-            console.log("[AUDIO] Playback finished normally");
-            cleanupSound(soundObject);
-            // Reset progress when finished
-            setAudioProgress(prev => ({
-              ...prev,
-              [messageId]: 0
-            }));
-            setAudioCurrentTime(prev => ({
-              ...prev,
-              [messageId]: "0:00"
-            }));
-            // Clear paused position
-            setAudioPausedPositions(prev => ({
-              ...prev,
-              [messageId]: 0
-            }));
-            cleanupSound(soundObject);
-          }
-        } else if (status.error) {
-          console.error("[AUDIO] Playback error in status update:", status.error);
-          cleanupSound(soundObject);
-        }
-      });
-
-      // Store reference immediately to prevent race conditions
-      soundRef.current = soundObject;
-
-      // Update UI state immediately for better feedback
-      setIsPlaying(true);
-      setCurrentlyPlayingId(messageId);
-
+     useEffect(() => {
+  const saveChatMessages = async () => {
+    if (messages.length > 0) {
       try {
-        // Load with optimized options for progress tracking
-        const loadOptions = {
-          progressUpdateIntervalMillis: 100, // Update every 100ms for smooth progress
-          shouldPlay: false, // Don't auto-play, we'll control this
-        };
-
-        // Load the audio
-        await soundObject.loadAsync({ uri: playbackUri }, loadOptions);
-
-        // Check if there's a paused position for this audio
-        const pausedPosition = audioPausedPositions[messageId] || 0;
-      
-        if (pausedPosition > 0) {
-          console.log(`[AUDIO] Resuming from position: ${pausedPosition}ms`);
-          await soundObject.setPositionAsync(pausedPosition);
-        }
-
-        // Start playing
-        await soundObject.playAsync();
-
-        console.log("[AUDIO] Audio loaded and playing");
-      } catch (playError) {
-        console.error("[AUDIO] Error during audio loading or playback:", playError);
-        cleanupSound(soundObject);
-        throw playError;
-      }
-    } catch (error) {
-      console.error(`[AUDIO] Critical error playing audio (${audioUri}):`, error);
-
-      // Show user-friendly error messages
-      if (error.message.includes("403") || error.message.includes("Forbidden")) {
-        Alert.alert("Access Denied", "You don't have permission to access this audio file.");
-      } else if (error.message.includes("network") || error.message.includes("timeout") || error.message.includes("ENOTFOUND")) {
-        Alert.alert("Network Error", "Please check your internet connection and try again.");
-      } else if (error.message.includes("file does not exist")) {
-        Alert.alert("File Not Found", "The audio file could not be found on your device.");
-      } else if (error.message.includes("Unable to resolve host")) {
-        Alert.alert("Connection Error", "Could not connect to audio server. Please check your internet connection.");
-      } else {
-        Alert.alert("Playback Error", `Could not play this audio: ${error.message}`);
-      }
-
-      // Ensure cleanup
-      if (soundRef.current) {
-        cleanupSound(soundRef.current);
-      } else {
-        setIsPlaying(false);
-        setCurrentlyPlayingId(null);
+        await AsyncStorage.setItem(
+          `user_${userId}_chat_messages_${chatId}`,
+          JSON.stringify(messages)
+        );
+        console.log(`Saved ${messages.length} messages locally for chat ${chatId}`);
+        
+        // Also save corrected durations separately for reliability
+        //if (Object.keys(messageCorrectedDurations).length > 0) {
+          await AsyncStorage.setItem(
+            `user_${userId}_chat_${chatId}_corrected_durations`,
+            JSON.stringify(messageCorrectedDurations)
+          );
+          console.log(`Saved corrected durations:`, messageCorrectedDurations);
+        //}
+      } catch (error) {
+        console.error(`Error saving chat messages locally:`, error);
       }
     }
   };
+
+  if (!isLoading && messages.length > 0) {
+    saveChatMessages();
+  }
+}, [messages, messageCorrectedDurations, chatId, isLoading, userId]);
+   
+    useEffect(() => {
+  const loadCorrectedDurations = async () => {
+    try {
+      const saved = await AsyncStorage.getItem(
+        `user_${userId}_chat_${chatId}_corrected_durations`
+      );
+      if (saved) {
+        const durations = JSON.parse(saved);
+        console.log(`[MOUNT] Loaded corrected durations from storage:`, durations);
+        setMessageCorrectedDurations(durations);
+      }
+    } catch (error) {
+      console.error(`Error loading corrected durations:`, error);
+    }
+  };
+
+  loadCorrectedDurations();
+}, [chatId, userId]);
+
+  const playAudio = async (audioUri, messageId) => {
+  try {
+    console.log(`[AUDIO] Starting playback for: ${audioUri}`);
+    console.log(`[AUDIO] Message ID: ${messageId}`);
+    console.log(`[AUDIO] All corrected durations:`, messageCorrectedDurations);
+
+    // If clicking on the same audio that's currently playing, pause it
+    if (currentlyPlayingId === messageId && isPlaying && soundRef.current) {
+      console.log("[AUDIO] Pausing current audio");
+      await soundRef.current.pauseAsync();
+      
+      const status = await soundRef.current.getStatusAsync();
+      if (status.isLoaded && status.positionMillis) {
+        setAudioPausedPositions(prev => ({
+          ...prev,
+          [messageId]: status.positionMillis
+        }));
+      }
+      
+      setIsPlaying(false);
+      return;
+    }
+
+    // If clicking on the same audio that's paused, resume it
+    if (currentlyPlayingId === messageId && !isPlaying && soundRef.current) {
+      console.log("[AUDIO] Resuming paused audio");
+      await soundRef.current.playAsync();
+      setIsPlaying(true);
+      return;
+    }
+
+    // Stop current audio if playing
+    if (soundRef.current) {
+      console.log("[AUDIO] Stopping current audio before playing new one");
+      await stopAudio();
+    }
+
+    // Set audio mode
+    console.log("[AUDIO] Setting audio mode...");
+    await Audio.setAudioModeAsync({
+      allowsRecordingIOS: false,
+      playsInSilentModeIOS: true,
+      staysActiveInBackground: true,
+      interruptionModeIOS: 1,
+      interruptionModeAndroid: 1,
+      shouldDuckAndroid: true,
+      playThroughEarpieceAndroid: false,
+    });
+
+    let playbackUri = audioUri;
+
+    if (audioUri.includes("s3.ap-south-1.amazonaws.com")) {
+      console.log("[AUDIO] Using S3 URL directly");
+      playbackUri = audioUri;
+    }
+
+    if (playbackUri.startsWith("file://")) {
+      const fileInfo = await FileSystem.getInfoAsync(playbackUri);
+      if (!fileInfo.exists) {
+        throw new Error(`Local audio file does not exist: ${playbackUri}`);
+      }
+      console.log("[AUDIO] Local file exists, size:", fileInfo.size);
+    }
+
+    console.log("[AUDIO] Creating sound object with URI:", playbackUri);
+
+    const soundObject = new Audio.Sound();
+
+    // Get corrected duration for this message (if available)
+    const correctedDurationMs = messageCorrectedDurations[messageId];
+    console.log(`[AUDIO] Corrected duration for ${messageId}:`, correctedDurationMs);
+
+    if (correctedDurationMs) {
+      console.log(`[AUDIO] ✅ Will limit playback to ${correctedDurationMs}ms (${Math.floor(correctedDurationMs/1000)}s)`);
+    } else {
+      console.log(`[AUDIO] ⚠️ No corrected duration found, will use device duration`);
+    }
+
+    // Set up status update with duration limiting
+    soundObject.setOnPlaybackStatusUpdate((status) => {
+      if (status.isLoaded) {
+        const currentPos = status.positionMillis || 0;
+        const deviceDuration = status.durationMillis || 1;
+        
+        // Use corrected duration if available, otherwise use device duration
+        const effectiveDuration = correctedDurationMs || deviceDuration;
+        
+        // Limit current position to corrected duration
+        const limitedPos = Math.min(currentPos, effectiveDuration);
+        
+        const currentTimeSeconds = Math.floor(limitedPos / 1000);
+        const totalDurationSeconds = Math.floor(effectiveDuration / 1000);
+        const progressPercentage = Math.min((limitedPos / effectiveDuration) * 100, 100);
+
+        setAudioProgress(prev => ({
+          ...prev,
+          [messageId]: progressPercentage
+        }));
+        
+        setAudioCurrentTime(prev => ({
+          ...prev,
+          [messageId]: `${Math.floor(currentTimeSeconds / 60)}:${(currentTimeSeconds % 60).toString().padStart(2, '0')}`
+        }));
+
+        // Check if we've reached the corrected duration
+        const hasReachedEnd = correctedDurationMs 
+          ? currentPos >= (correctedDurationMs - 100)
+          : status.didJustFinish;
+
+        if (hasReachedEnd || status.didJustFinish) {
+          console.log("[AUDIO] Playback finished (corrected duration reached)");
+          setAudioProgress(prev => ({
+            ...prev,
+            [messageId]: 0
+          }));
+          setAudioCurrentTime(prev => ({
+            ...prev,
+            [messageId]: "0:00"
+          }));
+          setAudioPausedPositions(prev => ({
+            ...prev,
+            [messageId]: 0
+          }));
+          cleanupSound(soundObject);
+        }
+      } else if (status.error) {
+        console.error("[AUDIO] Playback error in status update:", status.error);
+        cleanupSound(soundObject);
+      }
+    });
+
+    soundRef.current = soundObject;
+    setIsPlaying(true);
+    setCurrentlyPlayingId(messageId);
+
+    try {
+      const loadOptions = {
+        progressUpdateIntervalMillis: 100,
+        shouldPlay: false,
+      };
+
+      await soundObject.loadAsync({ uri: playbackUri }, loadOptions);
+
+      const pausedPosition = audioPausedPositions[messageId] || 0;
+      
+      if (pausedPosition > 0) {
+        console.log(`[AUDIO] Resuming from position: ${pausedPosition}ms`);
+        await soundObject.setPositionAsync(pausedPosition);
+      }
+
+      await soundObject.playAsync();
+
+      console.log("[AUDIO] Audio loaded and playing");
+    } catch (playError) {
+      console.error("[AUDIO] Error during audio loading or playback:", playError);
+      cleanupSound(soundObject);
+      throw playError;
+    }
+  } catch (error) {
+    console.error(`[AUDIO] Critical error playing audio (${audioUri}):`, error);
+
+    if (error.message.includes("403") || error.message.includes("Forbidden")) {
+      Alert.alert("Access Denied", "You don't have permission to access this audio file.");
+    } else if (error.message.includes("network") || error.message.includes("timeout")) {
+      Alert.alert("Network Error", "Please check your internet connection and try again.");
+    } else if (error.message.includes("file does not exist")) {
+      Alert.alert("File Not Found", "The audio file could not be found on your device.");
+    } else {
+      Alert.alert("Playback Error", `Could not play this audio: ${error.message}`);
+    }
+
+    if (soundRef.current) {
+      cleanupSound(soundRef.current);
+    } else {
+      setIsPlaying(false);
+      setCurrentlyPlayingId(null);
+    }
+   }
+  };
+
 
   // Define the missing cleanupSound function
   const cleanupSound = async (sound) => {
@@ -1435,15 +1516,17 @@ const cleanupAudioPreview = async () => {
       setRecording(null);
     }
   };
-  const loadAudioForPreview = async (audioPath) => {
+
+  const loadAudioForPreview = async (audioPath, correctedDurationMs) => {
   try {
-    console.log("[PREVIEW] Loading audio for preview", { audioPath });
+    console.log("[PREVIEW] Loading audio for preview", { 
+      audioPath, 
+      correctedDurationMs 
+    });
     setIsPreviewLoading(true);
 
-    // Clean up any existing sound first
     await cleanupAudioPreview();
 
-    // Create new sound object with enhanced configuration
     const { sound } = await Audio.Sound.createAsync(
       { uri: audioPath },
       { 
@@ -1457,48 +1540,46 @@ const cleanupAudioPreview = async () => {
       }
     );
 
-    // Get initial status and verify the sound is properly loaded
     const initialStatus = await sound.getStatusAsync();
     if (!initialStatus.isLoaded) {
       throw new Error("Audio file failed to load properly");
     }
 
+    // Use corrected duration if provided, otherwise use device duration
+    const previewDuration = correctedDurationMs || initialStatus.durationMillis;
+
     console.log("[PREVIEW] Audio loaded successfully", { 
-      duration: initialStatus.durationMillis,
+      deviceDuration: initialStatus.durationMillis,
+      correctedDuration: correctedDurationMs,
+      usingDuration: previewDuration,
       isLoaded: initialStatus.isLoaded 
     });
 
     setPreviewSound(sound);
-    setPreviewPlaybackDuration(initialStatus.durationMillis || 0);
+    setPreviewPlaybackDuration(previewDuration); // Use corrected duration
     setPreviewPlaybackPosition(0);
     setIsPreviewPlaying(false);
 
-    // Enhanced status update callback with better completion detection
+    // Enhanced status update with duration limiting
     sound.setOnPlaybackStatusUpdate((status) => {
       if (status.isLoaded) {
+        const currentPos = status.positionMillis || 0;
+        
         // Only update position if we're not manually seeking
         if (!isPreviewDragging) {
-          setPreviewPlaybackPosition(status.positionMillis || 0);
+          // Limit position to corrected duration
+          const limitedPos = Math.min(currentPos, previewDuration);
+          setPreviewPlaybackPosition(limitedPos);
         }
       
         setIsPreviewPlaying(status.isPlaying || false);
       
-        // Multiple completion checks for better mobile compatibility
-        const currentPosition = status.positionMillis || 0;
-        const duration = status.durationMillis || 0;
-        const isNearEnd = duration > 0 && currentPosition >= (duration - 100);
+        // Check for completion using corrected duration
+        const isNearEnd = previewDuration > 0 && currentPos >= (previewDuration - 100);
         const hasFinished = status.didJustFinish;
         
-        // Check for completion using multiple conditions
         if (hasFinished || isNearEnd) {
-          console.log("[PREVIEW] Playback completion detected", { 
-            didJustFinish: hasFinished,
-            isNearEnd: isNearEnd,
-            position: currentPosition,
-            duration: duration
-          });
-          
-          // Stop playback immediately to prevent looping
+          console.log("[PREVIEW] Playback completion detected (corrected duration)");
           handleAudioPreviewCompletion(sound);
         }
       } else if (status.error) {
@@ -1508,19 +1589,15 @@ const cleanupAudioPreview = async () => {
     });
 
     setIsPreviewLoading(false);
-    console.log("[PREVIEW] Audio preview setup complete");
+    console.log("[PREVIEW] Audio preview setup complete with corrected duration");
 
-  } catch (error) {
+    } catch (error) {
     console.error("[PREVIEW] Error loading audio for preview", error);
     setIsPreviewLoading(false);
-  
-    // Cleanup on error
     await cleanupAudioPreview();
-  
-    // Show user-friendly error
-    Alert.alert("Error", "Unable to load audio preview. The recording may be corrupted.");
-  }
-};
+    Alert.alert("Error", "Unable to load audio preview.");
+    }
+  };
 
 const handleAudioPreviewCompletion = async (sound) => {
   try {
@@ -1661,7 +1738,8 @@ const formatPreviewPlaybackTime = (milliseconds) => {
   return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
 };
 // Handle Send button in confirmation modal
-const handleSendRecording = async () => {
+
+  const handleSendRecording = async () => {
   console.log("[PREVIEW] Send button pressed in confirmation modal");
 
   if (recordingResult) {
@@ -1680,22 +1758,34 @@ const handleSendRecording = async () => {
       // Upload to S3
       const s3Url = await uploadAudioToS3(recordingResult.path);
       
-      // Create message
+      // Create message with corrected duration
       const timestamp = new Date().toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
       });
       const newMessageId = `audio-msg-${Date.now()}`;
+      
+      // IMPORTANT: Store corrected duration immediately in state
+      if (recordingResult.durationMs) {
+        console.log(`[SEND] Storing corrected duration for ${newMessageId}: ${recordingResult.durationMs}ms`);
+        setMessageCorrectedDurations(prev => ({
+          ...prev,
+          [newMessageId]: recordingResult.durationMs
+        }));
+      }
+      
       const newMessage = {
         id: newMessageId,
         sender: "me",
         type: "audio",
         audioUri: s3Url,
         audioDuration: recordingResult.duration || "0:00",
+        correctedDurationMs: recordingResult.durationMs || null,
         timestamp: timestamp,
         userId: userId,
       };
-// Add to messages and send to backend
+
+      // Add to messages and send to backend
       setMessages((prevMessages) => [...prevMessages, newMessage]);
       await createMessageInBackend(newMessage);
 
@@ -1720,8 +1810,9 @@ const handleSendRecording = async () => {
       setIsUploadingAudio(false);
       setRecordingResult(null);
     }
-  }
-};
+    }
+  };
+
 // Handle Cancel button in confirmation modal
 const handleCancelRecording = async () => {
   console.log("[PREVIEW] Cancel button pressed in confirmation modal");
@@ -1751,7 +1842,6 @@ const handleCancelRecording = async () => {
       console.log("⏱️ [AUDIO] formatDuration: No start time provided");
       return "0:00";
     }
-
     const durationMs = new Date() - startTime;
     const seconds = Math.floor(durationMs / 1000);
     const minutes = Math.floor(seconds / 60);
@@ -1787,6 +1877,11 @@ const handleCancelRecording = async () => {
 
       console.log("Setting isPreparingRecording to true");
       setIsPreparingRecording(true);
+      // Reset pause tracking for new recording
+      setTotalPausedDuration(0);
+      setPausedRecordingTime(null);
+      setPauseTimestamp(null);
+
 
       // Clean up any existing recording first
       console.log("Cleaning up any existing recording");
@@ -1914,129 +2009,121 @@ const handleCancelRecording = async () => {
 
   // Stop Recording Function
   async function stopRecording() {
-    console.log("🛑 [AUDIO] stopRecording function called");
-    try {
-      if (!recording || isStoppingRecording) {
-        console.warn("⚠️ [AUDIO] No recording to stop or already stopping", {
-          hasRecording: !!recording,
-          isStoppingRecording,
-        });
-        return null;
-      }
-
-      console.log("🔄 [AUDIO] Setting isStoppingRecording to true");
-      setIsStoppingRecording(true);
-      console.log("🛑 [AUDIO] Stopping recording");
-
-      // Check if recording is active
-      console.log("🔍 [AUDIO] Checking if recording is active");
-      const isActive = await isRecordingActive(recording);
-      console.log("📊 [AUDIO] Recording active status:", isActive);
-
-      if (!isActive) {
-        console.warn("⚠️ [AUDIO] Recording is not active, skipping stop procedure");
-        setRecording(null);
-        setIsRecording(false);
-        setIsStoppingRecording(false);
-        return null;
-      }
-
-      // Calculate duration
-      console.log("⏱️ [AUDIO] Calculating recording duration");
-      const duration = formatDuration(recordingStartTime);
-      console.log("⏱️ [AUDIO] Recording duration calculated:", duration);
-
-      // Stop recording safely
-      console.log("📦 [AUDIO] Storing reference to current recording");
-      const currentRecording = recording;
-      console.log("🔄 [AUDIO] Clearing recording state reference");
-      setRecording(null); // Clear reference before async operation
-
-      console.log("🛑 [AUDIO] Stopping and unloading recording");
-      await currentRecording.stopAndUnloadAsync();
-      console.log("✅ [AUDIO] Recording stopped successfully");
-  
-      console.log("📁 [AUDIO] Getting recording URI");
-      const originalUri = currentRecording.getURI();
-      console.log("📁 [AUDIO] Original URI retrieved:", originalUri);
-
-      if (!originalUri) {
-        console.error("❌ [AUDIO] No URI available from recording");
-        setIsRecording(false);
-        setIsStoppingRecording(false);
-        return null;
-      }
-
-      console.log("✅ [AUDIO] Recording stopped successfully with URI:", originalUri);
-
-      // Create standardized filename with metadata
-      const timestamp = new Date().getTime();
-      const platform = Platform.OS;
-      const fileExtension = RECORDING_OPTIONS[platform].extension || ".m4a";
-      const fileName = `recording_${timestamp}_${platform}${fileExtension}`;
-      const standardizedPath = FileSystem.documentDirectory + "recordings/" + fileName;
-
-      console.log("📁 [AUDIO] Generated standardized file path:", standardizedPath);
-
-      // Move the recording to our standardized location
-      console.log("📦 [AUDIO] Moving recording to standardized location", {
-        from: originalUri,
-        to: standardizedPath,
-      });
-
-      await FileSystem.moveAsync({
-        from: originalUri,
-        to: standardizedPath,
-      });
-
-      console.log("💾 [AUDIO] Recording saved:", standardizedPath);
-
-      // Create metadata for the recording
-      console.log("📊 [AUDIO] Creating recording metadata");
-      const metadata = {
-        platform: platform,
-        timestamp: timestamp,
-        duration: duration,
-        originalFormat: fileExtension,
-        path: standardizedPath,
-      };
-      console.log("📊 [AUDIO] Metadata created:", metadata);
-
-      // Save metadata alongside recording
-      const metadataPath = FileSystem.documentDirectory + "recordings/" + `metadata_${timestamp}.json`;
-      console.log("💾 [AUDIO] Saving metadata to:", metadataPath);
-      await FileSystem.writeAsStringAsync(metadataPath, JSON.stringify(metadata));
-      console.log("✅ [AUDIO] Metadata saved successfully");
-
-      console.log("🔄 [AUDIO] Updating audioUri state:", standardizedPath);
-      setAudioUri(standardizedPath);
-      console.log("🔄 [AUDIO] Setting isRecording to false");
-      setIsRecording(false);
-
-      // Reset recording start time
-      console.log("⏰ [AUDIO] Resetting recording start time");
-      setRecordingStartTime(null);
-
-      console.log("🎉 [AUDIO] Stop recording complete:", {
-        success: true,
-        path: standardizedPath,
-        duration,
-        metadata,
-      });
-      return { path: standardizedPath, duration, metadata };
-
-    } catch (err) {
-      console.error("❌ [AUDIO] Failed to stop recording:", err);
-      // Reset state on error
-      console.log("🔄 [AUDIO] Resetting state after stop recording error");
-      setIsRecording(false);
-      setRecording(null);
+  console.log("🛑 [AUDIO] stopRecording function called");
+  try {
+    if (!recording || isStoppingRecording) {
+      console.warn("⚠️ [AUDIO] No recording to stop or already stopping");
       return null;
-    } finally {
-      console.log("🔄 [AUDIO] Setting isStoppingRecording to false");
-      setIsStoppingRecording(false);
     }
+
+    setIsStoppingRecording(true);
+
+    const isActive = await isRecordingActive(recording);
+    if (!isActive) {
+      console.warn("⚠️ [AUDIO] Recording is not active");
+      setRecording(null);
+      setIsRecording(false);
+      setIsStoppingRecording(false);
+      return null;
+    }
+
+    // Calculate ACTUAL recording duration (excluding pause time)
+    const now = new Date();
+    const totalElapsed = now - recordingStartTime;
+    const actualRecordingTime = totalElapsed - totalPausedDuration;
+    
+    const displayDuration = formatDurationFromMs(actualRecordingTime);
+    const actualRecordingTimeSeconds = Math.floor(actualRecordingTime / 1000);
+    
+    console.log(`⏱️ [AUDIO] Recording duration:`, {
+      totalElapsed: `${totalElapsed}ms`,
+      pausedDuration: `${totalPausedDuration}ms`,
+      actualRecording: `${actualRecordingTime}ms`,
+      displayDuration: displayDuration,
+      actualSeconds: actualRecordingTimeSeconds
+    });
+
+    const currentRecording = recording;
+    setRecording(null);
+
+    await currentRecording.stopAndUnloadAsync();
+    
+    const originalUri = currentRecording.getURI();
+    if (!originalUri) {
+      console.error("❌ [AUDIO] No URI available");
+      setIsRecording(false);
+      setIsStoppingRecording(false);
+      return null;
+    }
+
+    // Get the actual device recording duration
+    const { sound: tempSound } = await Audio.Sound.createAsync(
+      { uri: originalUri },
+      { shouldPlay: false }
+    );
+    const status = await tempSound.getStatusAsync();
+    const deviceDurationMs = status.isLoaded ? status.durationMillis : totalElapsed;
+    await tempSound.unloadAsync();
+
+    const timestamp = new Date().getTime();
+    const platform = Platform.OS;
+    const fileExtension = RECORDING_OPTIONS[platform].extension || ".m4a";
+    const fileName = `recording_${timestamp}_${platform}${fileExtension}`;
+    const standardizedPath = FileSystem.documentDirectory + "recordings/" + fileName;
+
+    await FileSystem.moveAsync({
+      from: originalUri,
+      to: standardizedPath,
+    });
+
+    // Create metadata with BOTH durations
+    const metadata = {
+      platform: platform,
+      timestamp: timestamp,
+      duration: displayDuration, // Display duration (correct, excluding pauses)
+      durationMs: actualRecordingTime, // Duration in milliseconds (excluding pauses)
+      deviceDurationMs: deviceDurationMs, // Actual file duration from device
+      totalPausedMs: totalPausedDuration, // Time spent in pauses
+      originalFormat: fileExtension,
+      path: standardizedPath,
+    };
+
+    const metadataPath = FileSystem.documentDirectory + "recordings/" + `metadata_${timestamp}.json`;
+    await FileSystem.writeAsStringAsync(metadataPath, JSON.stringify(metadata));
+
+    setAudioUri(standardizedPath);
+    setIsRecording(false);
+    setRecordingStartTime(null);
+    setPausedRecordingTime(null);
+    setPauseTimestamp(null);
+    setTotalPausedDuration(0);
+
+    console.log("🎉 [AUDIO] Stop recording complete:", {
+      path: standardizedPath,
+      displayDuration: displayDuration,
+      actualRecordingMs: actualRecordingTime,
+      deviceDurationMs: deviceDurationMs,
+      pausedMs: totalPausedDuration,
+    });
+
+    // Return with corrected duration
+    return { 
+      path: standardizedPath, 
+      duration: displayDuration,
+      durationMs: actualRecordingTime, // This is the corrected duration
+      metadata 
+    };
+
+  } catch (err) {
+    console.error("❌ [AUDIO] Failed to stop recording:", err);
+    setIsRecording(false);
+    setRecording(null);
+    setTotalPausedDuration(0);
+    return null;
+  } finally {
+    setIsStoppingRecording(false);
   }
+}
 
   const startListening = async () => {
     console.log("🎧 [AUDIO] startListening called");
@@ -2179,15 +2266,11 @@ const handleCancelRecording = async () => {
   //       });
   //   }
   // };
-
-  const handleRecordingToggleWithPreview = async () => {
+   const handleRecordingToggleWithPreview = async () => {
   console.log("🎙️ [MIC_BUTTON] Mic button pressed with preview");
 
   if (!hasPermission) {
-    Alert.alert(
-      "Permission Required",
-      "Microphone permission is required to record audio."
-    );
+    Alert.alert("Permission Required", "Microphone permission is required.");
     return;
   }
 
@@ -2199,27 +2282,23 @@ const handleCancelRecording = async () => {
       if (result && result.path) {
         console.log("📋 [MIC_BUTTON] Recording completed, showing preview modal");
         
-        // Show confirmation modal with preview
         setRecordingResult(result);
         setShowAudioConfirmationModal(true);
         
-        // Load audio for preview when modal opens
-        await loadAudioForPreview(result.path);
+        // Load audio with corrected duration
+        await loadAudioForPreview(result.path, result.durationMs);
       }
     } else {
       console.log("▶️ [MIC_BUTTON] Starting recording");
       await handleRecordingToggle();
     }
-  } catch (error) {
+    } catch (error) {
     console.error("❌ Mic error:", error);
-    Alert.alert(
-      "Recording Error",
-      "Failed to record audio. Please try again."
-    );
+    Alert.alert("Recording Error", "Failed to record audio.");
     setIsListening(false);
     setIsUploadingAudio(false);
-  }
-};
+    }
+  };
   const getVideoSignedUrl = async (videoUri) => {
     console.log("Getting signed URL for video:", videoUri);
 
@@ -3204,25 +3283,25 @@ const handleCancelRecording = async () => {
               ]}
               
               onPress={async () => {
-  console.log("🛑 [OVERLAY] Stop recording button pressed");
+              console.log("🛑 [OVERLAY] Stop recording button pressed");
   
-  if (isStoppingRecording || isPreparingRecording) {
-    console.log("⚠️ [OVERLAY] Recording operation in progress, ignoring");
-    return;
-  }
+              if (isStoppingRecording || isPreparingRecording) {
+              console.log("⚠️ [OVERLAY] Recording operation in progress, ignoring");
+              return;
+              }
 
-  try {
-    const result = await handleRecordingToggle();
+              try {
+              const result = await handleRecordingToggle();
     
-    if (result && result.path) {
-      console.log("📋 [OVERLAY] Recording completed, showing preview modal");
+              if (result && result.path) {
+              console.log("📋 [OVERLAY] Recording completed, showing preview modal");
       
-      // Show confirmation modal with preview
-      setRecordingResult(result);
-      setShowAudioConfirmationModal(true);
+              // Show confirmation modal with preview
+              setRecordingResult(result);
+              setShowAudioConfirmationModal(true);
       
-      // Load audio for preview when modal opens
-      await loadAudioForPreview(result.path);
+                // Load audio for preview when modal opens
+              await loadAudioForPreview(result.path,result.durationMs);
     }
   } catch (error) {
     console.error("Error stopping recording:", error);

@@ -168,6 +168,16 @@ const HomePage = () => {
   // Add additional state for recording timer
   const [pausedRecordingTime, setPausedRecordingTime] = useState(null);
   const [wasRecording, setWasRecording] = useState(false);
+  const [pauseTimestamp, setPauseTimestamp] = useState(null);
+  const [totalPausedDuration, setTotalPausedDuration] = useState(0);
+  const formatDurationFromMs = (milliseconds) => {
+  const seconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
+
   
 
   // Cross-platform recording options
@@ -221,22 +231,6 @@ const HomePage = () => {
     
     micAnimation.start();
   };
-  // Handle navigation confirmation - YES (Cancel Countdown)
-// const handleNavigationConfirmYes = async () => {
-//   // Reset everything
-//   setCountdown(null);
-//   setPausedCountdown(null);
-//   resetMicAnimations();
-  
-//   // Close modal
-//   setShowNavigationModal(false);
-  
-//   // Navigate to intended route
-//   if (pendingNavigation) {
-//     navigation.navigate(pendingNavigation);
-//     setPendingNavigation(null);
-//   }
-// };
    // Updated handleNavigationConfirmYes - Cancel everything
   const handleNavigationConfirmYes = async () => {
   // Stop recording if it was active
@@ -250,54 +244,22 @@ const HomePage = () => {
   setPausedCountdown(null);
   setPausedRecordingTime(null);
   setWasRecording(false);
+  setPauseTimestamp(null);
+  setTotalPausedDuration(0); // Reset paused duration
   resetMicAnimations();
   
   // Close modal
   setShowNavigationModal(false);
   
   // Navigate to intended route
-  if (pendingNavigation) {
+   if (pendingNavigation) {
     navigation.navigate(pendingNavigation);
     setPendingNavigation(null);
-  }
+    }
   };
 
-
-// // Handle navigation confirmation - NO (Continue Recording)
-// const handleNavigationConfirmNo = () => {
-//   // Resume countdown from where it was paused
-//   if (pausedCountdown !== null) {
-//     let countdownTime = pausedCountdown;
-//     setCountdown(countdownTime);
-    
-//     // Restart the countdown timer
-//     countdownTimerRef.current = setInterval(() => {
-//       countdownTime -= 1;
-
-//       if (countdownTime <= 0) {
-//         clearInterval(countdownTimerRef.current);
-//         countdownTimerRef.current = null;
-//         setCountdown(null);
-
-//         // Start recording when countdown finishes
-//         startListening().catch((err) => {
-//           console.error("Error starting recording:", err);
-//         });
-//       } else {
-//         setCountdown(countdownTime);
-//       }
-//     }, 1000);
-//   }
-  
-//   // Reset paused state
-//   setPausedCountdown(null);
-  
-//   // Close modal
-//   setShowNavigationModal(false);
-//   setPendingNavigation(null);
-// };
    // Updated handleNavigationConfirmNo - Resume from where stopped
-const handleNavigationConfirmNo = () => {
+  const handleNavigationConfirmNo = () => {
   // If it was during countdown - resume countdown
   if (pausedCountdown !== null && !wasRecording) {
     let countdownTime = pausedCountdown;
@@ -322,31 +284,47 @@ const handleNavigationConfirmNo = () => {
     }, 1000);
   }
   
-  // If it was during recording - resume recording timer
-  if (wasRecording && pausedRecordingTime !== null) {
-    setTimeLeft(pausedRecordingTime);
+  // If it was during recording - calculate pause duration and resume
+  if (wasRecording && pauseTimestamp) {
+    const timeSpentInModal = new Date() - pauseTimestamp;
+    Logger.timer("Time spent in modal", { milliseconds: timeSpentInModal });
     
-    // Restart recording timer
-    timerInterval.current = setInterval(() => {
-      setTimeLeft((prevTime) => {
-        if (prevTime <= 0) {
-          clearInterval(timerInterval.current);
-          return 0;
-        }
-        return prevTime - 1;
-      });
-    }, 1000);
+    // Add to total paused duration
+    setTotalPausedDuration(prev => {
+      const newTotal = prev + timeSpentInModal;
+      Logger.timer("Total paused duration updated", { totalMs: newTotal });
+      return newTotal;
+    });
+    
+    // Resume recording timer display
+    if (pausedRecordingTime !== null) {
+      setTimeLeft(pausedRecordingTime);
+      
+      // Restart recording timer
+      timerInterval.current = setInterval(() => {
+        setTimeLeft((prevTime) => {
+          if (prevTime <= 0) {
+            clearInterval(timerInterval.current);
+            return 0;
+          }
+          return prevTime - 1;
+        });
+      }, 1000);
+    }
   }
   
   // Reset paused states
   setPausedCountdown(null);
   setPausedRecordingTime(null);
   setWasRecording(false);
+  setPauseTimestamp(null);
   
   // Close modal
   setShowNavigationModal(false);
   setPendingNavigation(null);
-};
+  };
+
+ 
 // Cancel countdown + stop recording
 const cancelCountdownAndStop = async () => {
   if (countdown !== null) {
@@ -368,7 +346,7 @@ const cancelCountdownAndStop = async () => {
 };
 
 // Updated guardedNavigate function - for BOTH countdown and recording
-const guardedNavigate = async (routeName) => {
+  const guardedNavigate = async (routeName) => {
   // Show confirmation modal during countdown OR recording
   if ((countdown !== null || isRecording) && !showNavigationModal && !showConfirmationModal) {
     
@@ -382,11 +360,19 @@ const guardedNavigate = async (routeName) => {
       setWasRecording(false);
     }
     
-    // If during recording - stop recording timer  
+    // If during recording - store pause timestamp and stop recording timer  
     if (isRecording) {
       clearInterval(timerInterval.current);
       setPausedRecordingTime(timeLeft);
       setWasRecording(true);
+      
+      // Store the exact pause moment
+      const pauseTime = new Date();
+      setPauseTimestamp(pauseTime);
+      Logger.timer("Recording paused for navigation", { 
+        timestamp: pauseTime.toISOString(),
+        timeLeft: timeLeft 
+      });
     }
     
     // Store the intended navigation route
@@ -399,10 +385,11 @@ const guardedNavigate = async (routeName) => {
   
   // If no countdown/recording, navigate normally
   navigation.navigate(routeName);
-};
+  };
+
 
 // Updated back button handler - for both countdown and recording
-useEffect(() => {
+  useEffect(() => {
   const onBackPress = async () => {
     // Show navigation modal during countdown OR recording
     if ((countdown !== null || isRecording) && !showNavigationModal && !showConfirmationModal) {
@@ -417,11 +404,19 @@ useEffect(() => {
         setWasRecording(false);
       }
       
-      // If during recording - stop recording timer
+      // If during recording - store pause timestamp and stop recording timer
       if (isRecording) {
         clearInterval(timerInterval.current);
         setPausedRecordingTime(timeLeft);
         setWasRecording(true);
+        
+        // Store the exact pause moment
+        const pauseTime = new Date();
+        setPauseTimestamp(pauseTime);
+        Logger.timer("Recording paused for back navigation", { 
+          timestamp: pauseTime.toISOString(),
+          timeLeft: timeLeft 
+        });
       }
       
       setShowNavigationModal(true);
@@ -434,7 +429,8 @@ useEffect(() => {
   BackHandler.addEventListener("hardwareBackPress", onBackPress);
   return () =>
     BackHandler.removeEventListener("hardwareBackPress", onBackPress);
-}, [isRecording, countdown, showConfirmationModal, showNavigationModal, timeLeft]);
+  }, [isRecording, countdown, showConfirmationModal, showNavigationModal, timeLeft]);
+
 
   // Recording timer management (separate from countdown)
   useEffect(() => {
@@ -675,94 +671,86 @@ useEffect(() => {
       setIsDragging(false);
     }
   };
+  const loadAudioForPreview = async (audioPath, correctedDurationMs = null) => {
+  try {
+    Logger.audio("Loading audio for preview", { 
+      audioPath,
+      correctedDurationMs 
+    });
+    setIsLoading(true);
 
-const loadAudioForPreview = async (audioPath) => {
-    try {
-      Logger.audio("Loading audio for preview", { audioPath });
-      setIsLoading(true);
+    await cleanupAudioPreview();
 
-      // Clean up any existing sound first
-      await cleanupAudioPreview();
-
-      // Create new sound object with enhanced configuration
-      const { sound } = await Audio.Sound.createAsync(
-        { uri: audioPath },
-        { 
-          shouldPlay: false,
-          progressUpdateIntervalMillis: 100,
-          positionMillis: 0,
-          volume: 1.0,
-          rate: 1.0,
-          shouldCorrectPitch: true,
-          // Add these properties for better mobile compatibility
-          isLooping: false, // Explicitly disable looping
-        }
-      );
-
-      // Get initial status and verify the sound is properly loaded
-      const initialStatus = await sound.getStatusAsync();
-      if (!initialStatus.isLoaded) {
-        throw new Error("Audio file failed to load properly");
+    const { sound } = await Audio.Sound.createAsync(
+      { uri: audioPath },
+      { 
+        shouldPlay: false,
+        progressUpdateIntervalMillis: 100,
+        positionMillis: 0,
+        volume: 1.0,
+        rate: 1.0,
+        shouldCorrectPitch: true,
+        isLooping: false,
       }
+    );
 
-      Logger.audio("Audio loaded successfully", { 
-        duration: initialStatus.durationMillis,
-        isLoaded: initialStatus.isLoaded 
-      });
-
-      setPreviewSound(sound);
-      setPlaybackDuration(initialStatus.durationMillis || 0);
-      setPlaybackPosition(0);
-      setIsPlaying(false);
-
-      // Enhanced status update callback with better completion detection
-      sound.setOnPlaybackStatusUpdate((status) => {
-        if (status.isLoaded) {
-          // Only update position if we're not manually seeking
-          if (!isDragging) {
-            setPlaybackPosition(status.positionMillis || 0);
-          }
-        
-          setIsPlaying(status.isPlaying || false);
-        
-          // IMPROVED: Multiple completion checks for better mobile compatibility
-          const currentPosition = status.positionMillis || 0;
-          const duration = status.durationMillis || 0;
-          const isNearEnd = duration > 0 && currentPosition >= (duration - 100); // Within 100ms of end
-          const hasFinished = status.didJustFinish;
-          
-          // Check for completion using multiple conditions
-          if (hasFinished || isNearEnd) {
-            Logger.audio("Playback completion detected", { 
-              didJustFinish: hasFinished,
-              isNearEnd: isNearEnd,
-              position: currentPosition,
-              duration: duration
-            });
-            
-            // Stop playback immediately to prevent looping
-            handleAudioCompletion(sound);
-          }
-        } else if (status.error) {
-          Logger.error(COMPONENT, "Audio playback error", status.error);
-          setIsPlaying(false);
-        }
-      });
-
-      setIsLoading(false);
-      Logger.audio("Audio preview setup complete", { success: true });
-
-    } catch (error) {
-      Logger.error(COMPONENT, "Error loading audio for preview", error);
-      setIsLoading(false);
-    
-      // Cleanup on error
-      await cleanupAudioPreview();
-    
-      // Show user-friendly error
-      alert("Unable to load audio preview. The recording may be corrupted.");
+    const initialStatus = await sound.getStatusAsync();
+    if (!initialStatus.isLoaded) {
+      throw new Error("Audio file failed to load properly");
     }
+
+    // Use corrected duration if provided, otherwise use device duration
+    const previewDuration = correctedDurationMs || initialStatus.durationMillis;
+
+    Logger.audio("Audio loaded successfully", { 
+      deviceDuration: initialStatus.durationMillis,
+      correctedDuration: correctedDurationMs,
+      usingDuration: previewDuration,
+      isLoaded: initialStatus.isLoaded 
+    });
+
+    setPreviewSound(sound);
+    setPlaybackDuration(previewDuration); // Use corrected duration
+    setPlaybackPosition(0);
+    setIsPlaying(false);
+
+    // Status update with duration limiting
+    sound.setOnPlaybackStatusUpdate((status) => {
+      if (status.isLoaded) {
+        const currentPos = status.positionMillis || 0;
+        
+        if (!isDragging) {
+          const limitedPos = Math.min(currentPos, previewDuration);
+          setPlaybackPosition(limitedPos);
+        }
+      
+        setIsPlaying(status.isPlaying || false);
+      
+        // Check for completion using corrected duration
+        const isNearEnd = previewDuration > 0 && currentPos >= (previewDuration - 100);
+        const hasFinished = status.didJustFinish;
+        
+        if (hasFinished || isNearEnd) {
+          Logger.audio("Playback completion detected (corrected duration)");
+          handleAudioCompletion(sound);
+        }
+      } else if (status.error) {
+        Logger.error(COMPONENT, "Audio playback error", status.error);
+        setIsPlaying(false);
+      }
+    });
+
+    setIsLoading(false);
+    Logger.audio("Audio preview setup complete with corrected duration");
+
+  } catch (error) {
+    Logger.error(COMPONENT, "Error loading audio for preview", error);
+    setIsLoading(false);
+    await cleanupAudioPreview();
+    alert("Unable to load audio preview.");
+   }
   };
+
 
   useEffect(() => {
     if (!showConfirmationModal && !recordingResult) {
@@ -980,7 +968,7 @@ const loadAudioForPreview = async (audioPath) => {
   };
 
   // Setup audio recording with standardized file management and improved error handling
-  async function startRecording() {
+    async function startRecording() {
     Logger.audio("startRecording", "Function called");
     try {
       if (!hasPermission) {
@@ -998,6 +986,12 @@ const loadAudioForPreview = async (audioPath) => {
 
       Logger.debug(COMPONENT, "Setting isPreparingRecording to true");
       setIsPreparingRecording(true);
+      
+    // Reset pause tracking for new recording
+      setTotalPausedDuration(0);
+      setPauseTimestamp(null);
+      setPausedRecordingTime(null);
+
 
       // Clean up any existing recording first
       Logger.debug(COMPONENT, "Cleaning up any existing recording");
@@ -1125,145 +1119,171 @@ const loadAudioForPreview = async (audioPath) => {
       setIsPreparingRecording(false);
     }
   }
-
   async function stopRecording() {
-    Logger.audio("stopRecording", "Function called");
-    try {
-      if (!recording || isStoppingRecording) {
-        Logger.warn(COMPONENT, "No recording to stop or already stopping", {
-          hasRecording: !!recording,
-          isStoppingRecording,
-        });
-        return null;
-      }
-
-      Logger.debug(COMPONENT, "Setting isStoppingRecording to true");
-      setIsStoppingRecording(true);
-      Logger.audio("Stopping recording", { action: "stop" });
-
-      // Check if recording is active
-      Logger.audio("Checking if recording is active", { verifying: true });
-      const isActive = await isRecordingActive(recording);
-      Logger.audio("Recording active status", { isActive });
-
-      if (!isActive) {
-        Logger.warn(
-          COMPONENT,
-          "Recording is not active, skipping stop procedure"
-        );
-        setRecording(null);
-        setIsRecording(false);
-        setIsStoppingRecording(false);
-        return null;
-      }
-
-      // Calculate duration
-      Logger.debug(COMPONENT, "Calculating recording duration");
-      const duration = formatDuration(recordingStartTime);
-      Logger.debug(COMPONENT, "Recording duration calculated", { duration });
-
-      // Stop recording safely
-      Logger.debug(COMPONENT, "Storing reference to current recording");
-      const currentRecording = recording;
-      Logger.debug(COMPONENT, "Clearing recording state reference");
-      setRecording(null); // Clear reference before async operation
-
-      Logger.audio("Stopping and unloading recording", { inProgress: true });
-      await currentRecording.stopAndUnloadAsync();
-      Logger.audio("Recording stopped successfully", { status: "stopped" });
-
-      Logger.audio("Getting recording URI", { retrieving: true });
-      const originalUri = currentRecording.getURI();
-      Logger.audio("Original URI retrieved", { originalUri });
-
-      if (!originalUri) {
-        Logger.error(COMPONENT, "No URI available from recording", {
-          originalUri,
-        });
-        setIsRecording(false);
-        setIsStoppingRecording(false);
-        return null;
-      }
-
-      Logger.audio("Recording stopped successfully", { originalUri });
-
-      // Create standardized filename with metadata
-      const timestamp = new Date().getTime();
-      const platform = Platform.OS;
-      const fileExtension = RECORDING_OPTIONS[platform].extension || ".m4a";
-      const fileName = `recording_${timestamp}_${platform}${fileExtension}`;
-      const standardizedPath =
-        FileSystem.documentDirectory + "recordings/" + fileName;
-
-      Logger.debug(COMPONENT, "Generated standardized file path", {
-        standardizedPath,
+  Logger.audio("stopRecording", "Function called");
+  try {
+    if (!recording || isStoppingRecording) {
+      Logger.warn(COMPONENT, "No recording to stop or already stopping", {
+        hasRecording: !!recording,
+        isStoppingRecording,
       });
-
-      // Move the recording to our standardized location
-      Logger.debug(COMPONENT, "Moving recording to standardized location", {
-        from: originalUri,
-        to: standardizedPath,
-      });
-
-      await FileSystem.moveAsync({
-        from: originalUri,
-        to: standardizedPath,
-      });
-
-      Logger.audio("Recording saved", { standardizedPath });
-
-      // Create metadata for the recording
-      Logger.debug(COMPONENT, "Creating recording metadata");
-      const metadata = {
-        platform: platform,
-        timestamp: timestamp,
-        duration: duration,
-        originalFormat: fileExtension,
-        path: standardizedPath,
-      };
-      Logger.debug(COMPONENT, "Metadata created", metadata);
-
-      // Save metadata alongside recording
-      const metadataPath =
-        FileSystem.documentDirectory +
-        "recordings/" +
-        `metadata_${timestamp}.json`;
-      Logger.debug(COMPONENT, "Saving metadata to", { metadataPath });
-      await FileSystem.writeAsStringAsync(
-        metadataPath,
-        JSON.stringify(metadata)
-      );
-
-      Logger.debug(COMPONENT, "Metadata saved successfully");
-
-      Logger.debug(COMPONENT, "Updating audioUri state", { standardizedPath });
-      setAudioUri(standardizedPath);
-      Logger.debug(COMPONENT, "Setting isRecording to false");
-      setIsRecording(false);
-
-      // Reset recording start time
-      Logger.debug(COMPONENT, "Resetting recording start time");
-      setRecordingStartTime(null);
-
-      Logger.audio("Stop recording complete", {
-        success: true,
-        path: standardizedPath,
-        duration,
-        metadata,
-      });
-      return { path: standardizedPath, duration, metadata };
-    } catch (err) {
-      Logger.error(COMPONENT, "Failed to stop recording", err);
-      // Reset state on error
-      Logger.debug(COMPONENT, "Resetting state after stop recording error");
-      setIsRecording(false);
-      setRecording(null);
       return null;
-    } finally {
-      Logger.debug(COMPONENT, "Setting isStoppingRecording to false");
-      setIsStoppingRecording(false);
     }
+
+    Logger.debug(COMPONENT, "Setting isStoppingRecording to true");
+    setIsStoppingRecording(true);
+    Logger.audio("Stopping recording", { action: "stop" });
+
+    // Check if recording is active
+    Logger.audio("Checking if recording is active", { verifying: true });
+    const isActive = await isRecordingActive(recording);
+    Logger.audio("Recording active status", { isActive });
+
+    if (!isActive) {
+      Logger.warn(COMPONENT, "Recording is not active, skipping stop procedure");
+      setRecording(null);
+      setIsRecording(false);
+      setIsStoppingRecording(false);
+      return null;
+    }
+
+    // Calculate ACTUAL recording duration (excluding pause time)
+    let duration;
+    const now = new Date();
+    const totalElapsed = now - recordingStartTime;
+    const actualRecordingTime = totalElapsed - totalPausedDuration;
+    
+    duration = formatDurationFromMs(actualRecordingTime);
+    
+    Logger.audio("Recording duration calculation", {
+      totalElapsed: `${totalElapsed}ms`,
+      pausedDuration: `${totalPausedDuration}ms`,
+      actualRecording: `${actualRecordingTime}ms`,
+      formattedDuration: duration
+    });
+
+    // Stop recording safely
+    Logger.debug(COMPONENT, "Storing reference to current recording");
+    const currentRecording = recording;
+    Logger.debug(COMPONENT, "Clearing recording state reference");
+    setRecording(null);
+
+    Logger.audio("Stopping and unloading recording", { inProgress: true });
+    await currentRecording.stopAndUnloadAsync();
+    Logger.audio("Recording stopped successfully", { status: "stopped" });
+
+    Logger.audio("Getting recording URI", { retrieving: true });
+    const originalUri = currentRecording.getURI();
+    Logger.audio("Original URI retrieved", { originalUri });
+
+    if (!originalUri) {
+      Logger.error(COMPONENT, "No URI available from recording", { originalUri });
+      setIsRecording(false);
+      setIsStoppingRecording(false);
+      return null;
+    }
+
+    // Get device duration for comparison
+    let deviceDurationMs = totalElapsed;
+    try {
+      const { sound: tempSound } = await Audio.Sound.createAsync(
+        { uri: originalUri },
+        { shouldPlay: false }
+      );
+      const status = await tempSound.getStatusAsync();
+      deviceDurationMs = status.isLoaded ? status.durationMillis : totalElapsed;
+      await tempSound.unloadAsync();
+      
+      Logger.audio("Device recording duration", { 
+        deviceDurationMs,
+        actualRecordingMs: actualRecordingTime,
+        difference: deviceDurationMs - actualRecordingTime
+      });
+    } catch (err) {
+      Logger.warn(COMPONENT, "Could not get device duration", err);
+    }
+
+    Logger.audio("Recording stopped successfully", { originalUri });
+
+    // Create standardized filename with metadata
+    const timestamp = new Date().getTime();
+    const platform = Platform.OS;
+    const fileExtension = RECORDING_OPTIONS[platform].extension || ".m4a";
+    const fileName = `recording_${timestamp}_${platform}${fileExtension}`;
+    const standardizedPath = FileSystem.documentDirectory + "recordings/" + fileName;
+
+    Logger.debug(COMPONENT, "Generated standardized file path", { standardizedPath });
+
+    // Move the recording to our standardized location
+    await FileSystem.moveAsync({
+      from: originalUri,
+      to: standardizedPath,
+    });
+
+    Logger.audio("Recording saved", { standardizedPath });
+
+    // Create metadata with BOTH durations
+    const metadata = {
+      platform: platform,
+      timestamp: timestamp,
+      duration: duration, // Display duration (correct, excluding pauses)
+      durationMs: actualRecordingTime, // Duration in milliseconds (excluding pauses)
+      deviceDurationMs: deviceDurationMs, // Actual file duration from device
+      totalPausedMs: totalPausedDuration, // Time spent in pauses
+      originalFormat: fileExtension,
+      path: standardizedPath,
+    };
+    Logger.debug(COMPONENT, "Metadata created", metadata);
+
+    // Save metadata alongside recording
+    const metadataPath = 
+      FileSystem.documentDirectory + 
+      "recordings/" + 
+      `metadata_${timestamp}.json`;
+    Logger.debug(COMPONENT, "Saving metadata to", { metadataPath });
+    await FileSystem.writeAsStringAsync(metadataPath, JSON.stringify(metadata));
+
+    Logger.debug(COMPONENT, "Metadata saved successfully");
+
+    Logger.debug(COMPONENT, "Updating audioUri state", { standardizedPath });
+    setAudioUri(standardizedPath);
+    Logger.debug(COMPONENT, "Setting isRecording to false");
+    setIsRecording(false);
+
+    // Reset recording start time and pause tracking
+    Logger.debug(COMPONENT, "Resetting recording states");
+    setRecordingStartTime(null);
+    setPauseTimestamp(null);
+    setTotalPausedDuration(0);
+
+    Logger.audio("Stop recording complete", {
+      success: true,
+      path: standardizedPath,
+      duration,
+      actualRecordingMs: actualRecordingTime,
+      deviceDurationMs: deviceDurationMs,
+      pausedMs: totalPausedDuration,
+      metadata,
+    });
+    
+    return { 
+      path: standardizedPath, 
+      duration, 
+      durationMs: actualRecordingTime, // Include corrected duration in ms
+      metadata 
+    };
+  } catch (err) {
+    Logger.error(COMPONENT, "Failed to stop recording", err);
+    setIsRecording(false);
+    setRecording(null);
+    setTotalPausedDuration(0);
+    return null;
+  } finally {
+    Logger.debug(COMPONENT, "Setting isStoppingRecording to false");
+    setIsStoppingRecording(false);
+   }
   }
+
 
   const startListening = async () => {
     Logger.info(COMPONENT, "startListening called");
@@ -1282,45 +1302,39 @@ const loadAudioForPreview = async (audioPath) => {
       resetMicAnimations();
     }
   };
-
-  const stopListening = async () => {
+    const stopListening = async () => {
     Logger.info(COMPONENT, "stopListening called");
-    // Prevent multiple calls when already processing
+  
     if (isStoppingRecording) {
-      Logger.warn(COMPONENT, "Already stopping recording", {
-        isStoppingRecording,
-      });
-      return;
+    Logger.warn(COMPONENT, "Already stopping recording", { isStoppingRecording });
+    return;
     }
 
     try {
-      // Stop recording audio and get results
-      Logger.audio(
-        "Stop listening",
-        "Stopping recording and waiting for results"
-      );
+      Logger.audio("Stop listening", "Stopping recording and waiting for results");
       const result = await stopRecording();
       Logger.audio("Recording stopped with result", { success: !!result });
 
       Logger.debug(COMPONENT, "Resetting mic animations");
       resetMicAnimations();
 
-      // Show confirmation modal if we have a valid result
-      if (result) {
-        Logger.info(COMPONENT, "Showing confirmation modal with audio preview");
-        setRecordingResult(result);
-        setShowConfirmationModal(true);
-        
-        // Load audio for preview when modal opens
-        await loadAudioForPreview(result.path);
-      } else {
-        Logger.warn(COMPONENT, "No valid recording result, not showing modal");
-      }
+       // Show confirmation modal if we have a valid result
+     if (result) {
+      Logger.info(COMPONENT, "Showing confirmation modal with audio preview");
+      setRecordingResult(result);
+      setShowConfirmationModal(true);
+      
+      // Load audio with corrected duration
+      await loadAudioForPreview(result.path, result.durationMs);
+     } else {
+      Logger.warn(COMPONENT, "No valid recording result, not showing modal");
+     }
     } catch (error) {
-      Logger.error(COMPONENT, "Error in stopListening", error);
-      resetMicAnimations();
+    Logger.error(COMPONENT, "Error in stopListening", error);
+    resetMicAnimations();
     }
   };
+
 
   const resetMicAnimations = () => {
     Logger.animation("resetMicAnimations", "Function called");

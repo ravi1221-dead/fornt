@@ -2297,88 +2297,147 @@ const handleCancelRecording = async () => {
     Alert.alert("Recording Error", "Failed to record audio.");
     setIsListening(false);
     setIsUploadingAudio(false);
-    }
-  };
-  const getVideoSignedUrl = async (videoUri) => {
-    console.log("Getting signed URL for video:", videoUri);
+  }
+};
+const getVideoSignedUrl = async (videoUri) => {
+  console.log("Getting signed URL for video:", videoUri);
 
-    // Ensure videoUri is a clean string
-    videoUri = String(videoUri).trim();
+  // Ensure videoUri is a clean string
+  videoUri = String(videoUri).trim();
   
-    // Remove any potential JSON artifacts or extra characters
-    videoUri = videoUri.replace(/['"{}]/g, '');
+  // Remove any potential JSON artifacts or extra characters
+  videoUri = videoUri.replace(/['"{}]/g, '');
   
-    console.log("Cleaned video URI:", videoUri);
-  
-    // Check if it's an S3 URL that needs signing
-    if (videoUri.includes("s3.ap-south-1.amazonaws.com")) {
-      try {
-        console.log("Getting presigned URL for S3 video:", videoUri);
+  console.log("Cleaned video URI:", videoUri);
 
-        // Extract the bucket name and key from the S3 URL
-        const bucketName = "sayithereuploadvideos";
-      
-        // More robust key extraction
-        let s3Key;
-        const bucketUrl = `${bucketName}.s3.ap-south-1.amazonaws.com/`;
-        const keyStartIndex = videoUri.indexOf(bucketUrl);
-      
-        if (keyStartIndex !== -1) {
-          s3Key = videoUri.substring(keyStartIndex + bucketUrl.length);
-          // Clean the key of any trailing characters or artifacts
-          s3Key = s3Key.trim().replace(/['"{}]/g, '');
+  // NEW: Check if it's already a CloudFront signed URL
+  if (videoUri.includes("d2p5yyd8grteo3.cloudfront.net") || 
+      videoUri.includes("d141x16dkloeek.cloudfront.net")) {
+    console.log("Already a CloudFront signed URL, using directly:", videoUri);
+    return videoUri; // Use it directly!
+  }
+
+  // Check if it's an S3 URL from the OLD bucket (for backward compatibility)
+  if (videoUri.includes("sayithereuploadvideos.s3.ap-south-1.amazonaws.com")) {
+    try {
+      console.log("Getting presigned URL for OLD bucket S3 video:", videoUri);
+
+      const bucketName = "sayithereuploadvideos";
+      const bucketUrl = `${bucketName}.s3.ap-south-1.amazonaws.com/`;
+      const keyStartIndex = videoUri.indexOf(bucketUrl);
+
+      let s3Key;
+      if (keyStartIndex !== -1) {
+        s3Key = videoUri.substring(keyStartIndex + bucketUrl.length);
+        s3Key = s3Key.trim().replace(/['"{}]/g, '');
         
-          // Remove any query parameters that might be attached
-          const queryIndex = s3Key.indexOf('?');
-          if (queryIndex !== -1) {
-            s3Key = s3Key.substring(0, queryIndex);
-          }
+        const queryIndex = s3Key.indexOf('?');
+        if (queryIndex !== -1) {
+          s3Key = s3Key.substring(0, queryIndex);
+        }
         
-          console.log("Extracted S3 key:", s3Key);
-        }
+        console.log("Extracted S3 key from OLD bucket:", s3Key);
+      }
       
-        if (!s3Key || s3Key === '') {
-          console.error("Could not extract S3 key from video URI:", videoUri);
-          return videoUri;
-        }
-
-        // Validate the key format (should end with .mp4 or other video extension)
-        if (!s3Key.match(/\.(mp4|mov|avi|wmv|flv|webm|mkv)$/i)) {
-          console.warn("S3 key doesn't appear to have a valid video extension:", s3Key);
-        }
-
-        console.log("Making request to backend with key:", s3Key);
-
-        // Call your backend API to get signed URL for video
-        const response = await axios.get(
-          "https://sayit-here.com//api/video/signed-url",
-          {
-            params: { key: s3Key },
-            timeout: 10000 // 10 second timeout
-          }
-        );
-
-        console.log("Backend response:", JSON.stringify(response.data, null, 2));
-
-        if (response.data && response.data.signedUrl) {
-          console.log("Got presigned video URL:", response.data.signedUrl);
-          return response.data.signedUrl;
-        } else {
-          console.error("Failed to get presigned video URL:", response.data);
-          return videoUri;
-        }
-      } catch (error) {
-        console.error("Error getting video signed URL:", error);
-        if (error.response) {
-          console.error("Error response data:", error.response.data);
-          console.error("Error response status:", error.response.status);
-        }
+      if (!s3Key || s3Key === '') {
+        console.error("Could not extract S3 key from video URI:", videoUri);
         return videoUri;
       }
-    }
 
-    return videoUri;
-  }; 
+      console.log("Making request to backend with key:", s3Key);
+
+      const response = await axios.get(
+        "https://sayit-here.com/api/video/signed-url",
+        {
+          params: { key: s3Key },
+          timeout: 10000
+        }
+      );
+
+      console.log("Backend response:", JSON.stringify(response.data, null, 2));
+
+      if (response.data && response.data.signedUrl) {
+        console.log("Got presigned video URL:", response.data.signedUrl);
+        return response.data.signedUrl;
+      } else {
+        console.error("Failed to get presigned video URL:", response.data);
+        return videoUri;
+      }
+    } catch (error) {
+      console.error("Error getting video signed URL:", error);
+      if (error.response) {
+        console.error("Error response data:", error.response.data);
+        console.error("Error response status:", error.response.status);
+      }
+      return videoUri;
+    }
+  }
+
+  // Check if it's an S3 URL from the NEW BLURRED bucket
+  if (videoUri.includes("sayithereblurredvideos.s3.ap-south-1.amazonaws.com")) {
+    try {
+      console.log("Getting presigned URL for BLURRED bucket S3 video:", videoUri);
+
+      const bucketName = "sayithereblurredvideos";
+      const bucketUrl = `${bucketName}.s3.ap-south-1.amazonaws.com/`;
+      const keyStartIndex = videoUri.indexOf(bucketUrl);
+
+      let s3Key;
+      if (keyStartIndex !== -1) {
+        s3Key = videoUri.substring(keyStartIndex + bucketUrl.length);
+        s3Key = s3Key.trim().replace(/['"{}]/g, '');
+        
+        const queryIndex = s3Key.indexOf('?');
+        if (queryIndex !== -1) {
+          s3Key = s3Key.substring(0, queryIndex);
+        }
+        
+        console.log("Extracted S3 key from BLURRED bucket:", s3Key);
+      }
+      
+      if (!s3Key || s3Key === '') {
+        console.error("Could not extract S3 key from video URI:", videoUri);
+        return videoUri;
+      }
+
+      // Validate the key format
+      if (!s3Key.match(/\.(mp4|mov|avi|wmv|flv|webm|mkv)$/i)) {
+        console.warn("S3 key doesn't appear to have a valid video extension:", s3Key);
+      }
+
+      console.log("Making request to backend with key:", s3Key);
+
+      const response = await axios.get(
+        "https://sayit-here.com/api/video/signed-url",
+        {
+          params: { key: s3Key },
+          timeout: 10000
+        }
+      );
+
+      console.log("Backend response:", JSON.stringify(response.data, null, 2));
+
+      if (response.data && response.data.signedUrl) {
+        console.log("Got presigned video URL:", response.data.signedUrl);
+        return response.data.signedUrl;
+      } else {
+        console.error("Failed to get presigned video URL:", response.data);
+        return videoUri;
+      }
+    } catch (error) {
+      console.error("Error getting video signed URL:", error);
+      if (error.response) {
+        console.error("Error response data:", error.response.data);
+        console.error("Error response status:", error.response.status);
+      }
+      return videoUri;
+    }
+  }
+
+  // If none of the above conditions match, return as-is
+  console.log("URI doesn't match any known pattern, returning as-is:", videoUri);
+  return videoUri;
+};
 
   const pauseVideo = async (messageId) => {
     try {

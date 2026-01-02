@@ -128,6 +128,16 @@ const HomePage = () => {
   });
   Logger.debug(COMPONENT, "Fonts loading status", { fontsLoaded });
 
+  // useEffect(() => {
+  //   if (fontError) {
+  //    Logger.error(COMPONENT, "Font loading error", fontError);
+  //   }
+  //   if (fontsLoaded) {
+  //     Logger.info(COMPONENT, "All fonts loaded successfully");
+  //     SplashScreen.hideAsync();
+  //   }
+  // }, [fontsLoaded, fontError]);
+
   const [isRecording, setIsRecording] = useState(false);
   const [recording, setRecording] = useState(null);
   const [audioUri, setAudioUri] = useState(null);
@@ -135,6 +145,9 @@ const HomePage = () => {
   const [hasPermission, setHasPermission] = useState(false);
   const [isPreparingRecording, setIsPreparingRecording] = useState(false);
   const [isStoppingRecording, setIsStoppingRecording] = useState(false);
+  // ✅ NEW: Recording counter state
+  const [recordingCounter, setRecordingCounter] = useState(0);
+  const getUserSpecificCounterKey = (userId) => `user_${userId}_recording_counter`;
 
   // Confirmation Modal State
   const [showConfirmationModal, setShowConfirmationModal] = useState(false);
@@ -149,7 +162,7 @@ const HomePage = () => {
   const [isDragging, setIsDragging] = useState(false);
 
   // Recording countdown timer state (separate from recording timer)
-  const [timeLeft, setTimeLeft] = useState(299); // 4:59 in seconds
+  const [timeLeft, setTimeLeft] = useState(300); // 5:00 in seconds
   const [timerMessage, setTimerMessage] = useState("");
   const [isWarning, setIsWarning] = useState(false);
   const timerInterval = useRef(null);
@@ -161,24 +174,7 @@ const HomePage = () => {
   const micScale = useRef(new Animated.Value(1)).current;
   // 🔹 Timer reference (MUST be on top)
   const countdownTimerRef = useRef(null);
-  // Navigation Confirmation Modal State (Only for countdown phase)
-  const [showNavigationModal, setShowNavigationModal] = useState(false);
-  const [pendingNavigation, setPendingNavigation] = useState(null);
-  const [pausedCountdown, setPausedCountdown] = useState(null);
-  // Add additional state for recording timer
-  const [pausedRecordingTime, setPausedRecordingTime] = useState(null);
-  const [wasRecording, setWasRecording] = useState(false);
-  const [pauseTimestamp, setPauseTimestamp] = useState(null);
-  const [totalPausedDuration, setTotalPausedDuration] = useState(0);
-  const formatDurationFromMs = (milliseconds) => {
-  const seconds = Math.floor(milliseconds / 1000);
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
-  };
-
-
-  
+  const timeLeftRef = useRef(300); 
 
   // Cross-platform recording options
   const RECORDING_OPTIONS = {
@@ -231,100 +227,7 @@ const HomePage = () => {
     
     micAnimation.start();
   };
-   // Updated handleNavigationConfirmYes - Cancel everything
-  const handleNavigationConfirmYes = async () => {
-  // Stop recording if it was active
-  if (wasRecording && recording) {
-    await stopRecording();
-    setIsRecording(false);
-  }
   
-  // Reset all states
-  setCountdown(null);
-  setPausedCountdown(null);
-  setPausedRecordingTime(null);
-  setWasRecording(false);
-  setPauseTimestamp(null);
-  setTotalPausedDuration(0); // Reset paused duration
-  resetMicAnimations();
-  
-  // Close modal
-  setShowNavigationModal(false);
-  
-  // Navigate to intended route
-   if (pendingNavigation) {
-    navigation.navigate(pendingNavigation);
-    setPendingNavigation(null);
-    }
-  };
-
-   // Updated handleNavigationConfirmNo - Resume from where stopped
-  const handleNavigationConfirmNo = () => {
-  // If it was during countdown - resume countdown
-  if (pausedCountdown !== null && !wasRecording) {
-    let countdownTime = pausedCountdown;
-    setCountdown(countdownTime);
-    
-    // Restart the countdown timer
-    countdownTimerRef.current = setInterval(() => {
-      countdownTime -= 1;
-
-      if (countdownTime <= 0) {
-        clearInterval(countdownTimerRef.current);
-        countdownTimerRef.current = null;
-        setCountdown(null);
-
-        // Start recording when countdown finishes
-        startListening().catch((err) => {
-          console.error("Error starting recording:", err);
-        });
-      } else {
-        setCountdown(countdownTime);
-      }
-    }, 1000);
-  }
-  
-  // If it was during recording - calculate pause duration and resume
-  if (wasRecording && pauseTimestamp) {
-    const timeSpentInModal = new Date() - pauseTimestamp;
-    Logger.timer("Time spent in modal", { milliseconds: timeSpentInModal });
-    
-    // Add to total paused duration
-    setTotalPausedDuration(prev => {
-      const newTotal = prev + timeSpentInModal;
-      Logger.timer("Total paused duration updated", { totalMs: newTotal });
-      return newTotal;
-    });
-    
-    // Resume recording timer display
-    if (pausedRecordingTime !== null) {
-      setTimeLeft(pausedRecordingTime);
-      
-      // Restart recording timer
-      timerInterval.current = setInterval(() => {
-        setTimeLeft((prevTime) => {
-          if (prevTime <= 0) {
-            clearInterval(timerInterval.current);
-            return 0;
-          }
-          return prevTime - 1;
-        });
-      }, 1000);
-    }
-  }
-  
-  // Reset paused states
-  setPausedCountdown(null);
-  setPausedRecordingTime(null);
-  setWasRecording(false);
-  setPauseTimestamp(null);
-  
-  // Close modal
-  setShowNavigationModal(false);
-  setPendingNavigation(null);
-  };
-
- 
 // Cancel countdown + stop recording
 const cancelCountdownAndStop = async () => {
   if (countdown !== null) {
@@ -335,177 +238,228 @@ const cancelCountdownAndStop = async () => {
     }
   }
   if (isRecording) {
+    // ✅ Calculate duration before stopping
+    const capturedTimeLeft = timeLeftRef.current;
+    const actualDurationSeconds = 300 - capturedTimeLeft;
+    const minutes = Math.floor(actualDurationSeconds / 60);
+    const seconds = actualDurationSeconds % 60;
+    const formattedDuration = `${minutes}:${seconds.toString().padStart(2, "0")}`;
+    
     const result = await stopRecording();
     if (result) {
+      // ✅ Override duration
+      result.duration = formattedDuration;
+      result.metadata.duration = formattedDuration;
+      
       setRecordingResult(result);
-      await loadAudioForPreview(result.path);
+      await loadAudioForPreview(result.path, result.duration);
     }
     setIsRecording(false);
   }
   setShowConfirmationModal(true);
 };
 
-// Updated guardedNavigate function - for BOTH countdown and recording
-  const guardedNavigate = async (routeName) => {
-  // Show confirmation modal during countdown OR recording
-  if ((countdown !== null || isRecording) && !showNavigationModal && !showConfirmationModal) {
-    
-    // If during countdown - stop countdown timer
-    if (countdown !== null) {
-      if (countdownTimerRef.current) {
-        clearInterval(countdownTimerRef.current);
-        countdownTimerRef.current = null;
-      }
-      setPausedCountdown(countdown);
-      setWasRecording(false);
-    }
-    
-    // If during recording - store pause timestamp and stop recording timer  
-    if (isRecording) {
-      clearInterval(timerInterval.current);
-      setPausedRecordingTime(timeLeft);
-      setWasRecording(true);
-      
-      // Store the exact pause moment
-      const pauseTime = new Date();
-      setPauseTimestamp(pauseTime);
-      Logger.timer("Recording paused for navigation", { 
-        timestamp: pauseTime.toISOString(),
-        timeLeft: timeLeft 
-      });
-    }
-    
-    // Store the intended navigation route
-    setPendingNavigation(routeName);
-    
-    // Show confirmation modal
-    setShowNavigationModal(true);
+// Guarded navigation
+const guardedNavigate = async (routeName) => {
+  if ((isRecording || countdown !== null) && !showConfirmationModal) {
+    await cancelCountdownAndStop();
     return;
   }
-  
-  // If no countdown/recording, navigate normally
   navigation.navigate(routeName);
-  };
+};
 
-
-// Updated back button handler - for both countdown and recording
-  useEffect(() => {
+// Back button guard
+useEffect(() => {
   const onBackPress = async () => {
-    // Show navigation modal during countdown OR recording
-    if ((countdown !== null || isRecording) && !showNavigationModal && !showConfirmationModal) {
-      
-      // If during countdown - stop countdown timer
-      if (countdown !== null) {
-        if (countdownTimerRef.current) {
-          clearInterval(countdownTimerRef.current);
-          countdownTimerRef.current = null;
-        }
-        setPausedCountdown(countdown);
-        setWasRecording(false);
-      }
-      
-      // If during recording - store pause timestamp and stop recording timer
-      if (isRecording) {
-        clearInterval(timerInterval.current);
-        setPausedRecordingTime(timeLeft);
-        setWasRecording(true);
-        
-        // Store the exact pause moment
-        const pauseTime = new Date();
-        setPauseTimestamp(pauseTime);
-        Logger.timer("Recording paused for back navigation", { 
-          timestamp: pauseTime.toISOString(),
-          timeLeft: timeLeft 
-        });
-      }
-      
-      setShowNavigationModal(true);
-      return true; // Prevent default back action
+    if ((isRecording || countdown !== null) && !showConfirmationModal) {
+      await cancelCountdownAndStop();
+      return true;
     }
-    
-    return false; // Allow default back action
+    return false;
   };
 
   BackHandler.addEventListener("hardwareBackPress", onBackPress);
   return () =>
     BackHandler.removeEventListener("hardwareBackPress", onBackPress);
-  }, [isRecording, countdown, showConfirmationModal, showNavigationModal, timeLeft]);
+}, [isRecording, countdown, showConfirmationModal]);
 
+// App background guard
+useEffect(() => {
+  const subscription = AppState.addEventListener("change", async (nextState) => {
+    if (
+      (nextState === "background" || nextState === "inactive") &&
+      (isRecording || countdown !== null) &&
+      !showConfirmationModal
+    ) {
+      await cancelCountdownAndStop();
+    }
+  });
 
-  // Recording timer management (separate from countdown)
-  useEffect(() => {
-    Logger.timer("Recording timer management", { isRecording, timeLeft: timeLeft });
+  return () => subscription.remove();
+}, [isRecording, countdown, showConfirmationModal]); 
 
-    if (isRecording) {
-      // FIXED: Start only mic animation (removed timer animation)
-      startMicPulseAnimation();
+// Update the recording timer useEffect to auto-stop at zero
+useEffect(() => {
+  Logger.timer("Recording timer management", { isRecording, timeLeft: timeLeft });
 
-      // Reset recording timer state
-      setTimeLeft(299); // 4:59
+  if (isRecording) {
+    startMicPulseAnimation();
+
+    setTimeLeft(300);
+    timeLeftRef.current = 300;
+    setTimerMessage("");
+    setIsWarning(false);
+    Logger.timer("Recording timer reset", { newValue: "5:00" });
+
+    timerInterval.current = setInterval(() => {
+      setTimeLeft((prevTime) => {
+        if (prevTime <= 1) {
+          Logger.timer("Recording timer about to reach zero", { 
+            action: "stopping recording and calculating accurate duration" 
+          });
+          clearInterval(timerInterval.current);
+  
+          // ✅ Calculate accurate duration BEFORE stopping (captures exact recording time)
+          const capturedTimeLeft = timeLeftRef.current;
+          const actualDurationSeconds = 300 - capturedTimeLeft;
+          const minutes = Math.floor(actualDurationSeconds / 60);
+          const seconds = actualDurationSeconds % 60;
+          const formattedDuration = `${minutes}:${seconds.toString().padStart(2, "0")}`;
+  
+          Logger.timer("Calculated accurate duration", {
+            timeLeftWhenStopped: capturedTimeLeft,
+            actualDurationSeconds,
+            formattedDuration
+          });
+  
+          timeLeftRef.current = 0;
+  
+          // ✅ Stop recording and preserve full audio
+          recording.stopAndUnloadAsync()
+            .then(() => {
+              Logger.audio("Recording force-stopped successfully", { at: formattedDuration });
+              return recording.getURI();
+            })
+            .then((uri) => {
+              if (uri) {
+                const timestamp = new Date().getTime();
+                const fileExtension = RECORDING_OPTIONS[Platform.OS].extension || ".m4a";
+                const fileName = `recording_${timestamp}_${Platform.OS}${fileExtension}`;
+                const standardizedPath = FileSystem.documentDirectory + "recordings/" + fileName;
+        
+                return FileSystem.moveAsync({ from: uri, to: standardizedPath })
+                  .then(() => {
+                    const metadata = {
+                      platform: Platform.OS,
+                      timestamp: timestamp,
+                      duration: formattedDuration, // ✅ Use calculated duration (e.g., "5:00")
+                      actualFileDuration: "Full recording preserved", // Optional note
+                      originalFormat: fileExtension,
+                      path: standardizedPath,
+                    };
+            
+                    const metadataPath = FileSystem.documentDirectory + 
+                      "recordings/" + `metadata_${timestamp}.json`;
+            
+                    return FileSystem.writeAsStringAsync(
+                      metadataPath, 
+                      JSON.stringify(metadata)
+                    ).then(() => ({ 
+                      path: standardizedPath, 
+                      duration: formattedDuration, // ✅ Display accurate duration
+                      metadata 
+                    }));
+                  });
+              }
+            })
+            .then((result) => {
+              if (result) {
+                setRecording(null);
+                setIsRecording(false);
+                setRecordingStartTime(null);
+                resetMicAnimations();
+        
+                setRecordingResult(result);
+                setShowConfirmationModal(true);
+                loadAudioForPreview(result.path, result.duration);
+        
+                Logger.info(COMPONENT, "Auto-stop complete with accurate duration", {
+                  displayedDuration: result.duration,
+                  note: "Full audio file preserved"
+                });
+              }
+            })
+            .catch((err) => {
+              Logger.error(COMPONENT, "Error in auto-stop", err);
+              setIsRecording(false);
+              setRecording(null);
+              resetMicAnimations();
+            });
+  
+          return 0;
+        }
+        const newTime = prevTime - 1;
+        timeLeftRef.current = newTime;
+        return newTime;
+      });
+    }, 1000);
+    
+    Logger.timer("Recording timer countdown started", { interval: "1 second" });
+  } else {
+    clearInterval(timerInterval.current);
+    micScale.setValue(1);
+    timeLeftRef.current = 300;
+  }
+
+  return () => {
+    Logger.timer("Recording timer useEffect cleanup");
+    clearInterval(timerInterval.current);
+  };
+}, [isRecording, recording]); // ✅ Add 'recording' to dependencies
+
+// Handle minute transitions and warning messages - shown IN PLACE of timer
+useEffect(() => {
+  if (!isRecording) return;
+
+  const minutes = Math.floor(timeLeft / 60);
+  const seconds = timeLeft % 60;
+
+  // ✅ Show "5 minutes left" right after countdown (at 5:00)
+  if (timeLeft === 300) {
+    Logger.timer("Start message", { message: "You have 5 minutes left" });
+    setTimerMessage("You have 5 minutes left");
+    setIsWarning(false);
+    
+    setTimeout(() => {
+      Logger.timer("Clearing start message", { after: "1 second" });
       setTimerMessage("");
-      setIsWarning(false);
-      Logger.timer("Recording timer reset", { newValue: "4:59" });
+    }, 1000);
+  }
+  
+  // ✅ Show "X minutes left" exactly when crossing into new minute (at X:00)
+  else if (seconds === 0 && minutes > 0 && minutes < 5) {
+    Logger.timer("Minute transition", {
+      message: `You have ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left`,
+    });
+    setTimerMessage(`You have ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left`);
+    setIsWarning(minutes === 1); // Show warning color for last minute
+    
+    setTimeout(() => {
+      Logger.timer("Clearing timer message", { after: "1 second" });
+      setTimerMessage("");
+      if (minutes !== 1) {
+        setIsWarning(false);
+      }
+    }, 1000);
+  }
 
-      // Start recording countdown
-      timerInterval.current = setInterval(() => {
-        setTimeLeft((prevTime) => {
-          if (prevTime <= 0) {
-            Logger.timer("Recording timer reached zero", { action: "clearing interval" });
-            clearInterval(timerInterval.current);
-            return 0;
-          }
-          return prevTime - 1;
-        });
-      }, 1000);
-      Logger.timer("Recording timer countdown started", { interval: "1 second" });
-    } else {
-      // Clean up recording timer
-      Logger.timer("Cleaning up recording timer", { isRecording });
-      clearInterval(timerInterval.current);
-      // FIXED: Reset only mic animation (no timer animation)
-      micScale.setValue(1);
-    }
-
-    return () => {
-      Logger.timer("Recording timer useEffect cleanup", {
-        timerInterval: timerInterval.current ? "active" : "inactive",
-      });
-      clearInterval(timerInterval.current);
-    };
-  }, [isRecording]);
-
-  // Handle minute transitions and warning messages for recording timer
-  useEffect(() => {
-    // Calculate minutes and seconds
-    const minutes = Math.floor(timeLeft / 60);
-    const seconds = timeLeft % 60;
-
-    // Check for minute transitions to show messages
-    if (seconds === 59 && minutes < 4) {
-      Logger.timer("Minute transition", {
-        message: `${minutes + 1} minutes left`,
-      });
-      setTimerMessage(`You have ${minutes + 1} minutes left`);
-      setTimeout(() => {
-        Logger.timer("Clearing timer message", { after: "3 seconds" });
-        setTimerMessage("");
-      }, 3000); // Clear message after 3 seconds
-    }
-
-    // Special case for 1 minute left
-    if (minutes === 1 && seconds === 1) {
-      Logger.timer("Warning: one minute left", { isWarning: true });
-      setTimerMessage("Hurry up! You have only one minute left");
-      setIsWarning(true);
-    }
-
-    // When timer hits zero
-    if (timeLeft === 0) {
-      Logger.timer("Recording timer complete", { message: "Time is up!" });
-      setTimerMessage("Time is up!");
-      setIsWarning(true);
-    }
-  }, [timeLeft]);
+  // ✅ When timer hits zero
+  if (timeLeft === 0) {
+    Logger.timer("Recording timer complete", { message: "Time is up!" });
+    setTimerMessage("Time is up!");
+    setIsWarning(true);
+  }
+}, [timeLeft, isRecording]);
 // Request permissions on component mount - simplified
   useEffect(() => {
     Logger.info(COMPONENT, "Component mount - requesting permissions");
@@ -595,6 +549,9 @@ const cancelCountdownAndStop = async () => {
       return false;
     }
   };
+ 
+
+
 
   // Safe cleanup recording function
   const cleanupRecording = async () => {
@@ -671,16 +628,16 @@ const cancelCountdownAndStop = async () => {
       setIsDragging(false);
     }
   };
-  const loadAudioForPreview = async (audioPath, correctedDurationMs = null) => {
+
+const loadAudioForPreview = async (audioPath, expectedDuration = null) => {
   try {
-    Logger.audio("Loading audio for preview", { 
-      audioPath,
-      correctedDurationMs 
-    });
+    Logger.audio("Loading audio for preview", { audioPath, expectedDuration });
     setIsLoading(true);
 
+    // Clean up any existing sound first
     await cleanupAudioPreview();
 
+    // Create new sound object with enhanced configuration
     const { sound } = await Audio.Sound.createAsync(
       { uri: audioPath },
       { 
@@ -694,44 +651,67 @@ const cancelCountdownAndStop = async () => {
       }
     );
 
+    // Get initial status and verify the sound is properly loaded
     const initialStatus = await sound.getStatusAsync();
     if (!initialStatus.isLoaded) {
       throw new Error("Audio file failed to load properly");
     }
 
-    // Use corrected duration if provided, otherwise use device duration
-    const previewDuration = correctedDurationMs || initialStatus.durationMillis;
-
     Logger.audio("Audio loaded successfully", { 
-      deviceDuration: initialStatus.durationMillis,
-      correctedDuration: correctedDurationMs,
-      usingDuration: previewDuration,
+      fileDuration: initialStatus.durationMillis,
+      expectedDuration: expectedDuration,
       isLoaded: initialStatus.isLoaded 
     });
 
     setPreviewSound(sound);
-    setPlaybackDuration(previewDuration); // Use corrected duration
+    
+    // ✅ USE EXPECTED DURATION IF PROVIDED
+    if (expectedDuration) {
+      // Convert "4:59" format to milliseconds
+      const [minutes, seconds] = expectedDuration.split(':').map(Number);
+      const durationMs = (minutes * 60 + seconds) * 1000;
+      setPlaybackDuration(durationMs);
+      Logger.audio("Using calculated duration for display", { 
+        expected: expectedDuration, 
+        milliseconds: durationMs 
+      });
+    } else {
+      // Fallback to file duration if no expected duration provided
+      setPlaybackDuration(initialStatus.durationMillis || 0);
+      Logger.audio("Using file duration", { 
+        milliseconds: initialStatus.durationMillis 
+      });
+    }
+    
     setPlaybackPosition(0);
     setIsPlaying(false);
 
-    // Status update with duration limiting
+    // Enhanced status update callback with better completion detection
     sound.setOnPlaybackStatusUpdate((status) => {
       if (status.isLoaded) {
-        const currentPos = status.positionMillis || 0;
-        
+        // Only update position if we're not manually seeking
         if (!isDragging) {
-          const limitedPos = Math.min(currentPos, previewDuration);
-          setPlaybackPosition(limitedPos);
+          setPlaybackPosition(status.positionMillis || 0);
         }
       
         setIsPlaying(status.isPlaying || false);
       
-        // Check for completion using corrected duration
-        const isNearEnd = previewDuration > 0 && currentPos >= (previewDuration - 100);
+        // IMPROVED: Multiple completion checks for better mobile compatibility
+        const currentPosition = status.positionMillis || 0;
+        const duration = status.durationMillis || 0;
+        const isNearEnd = duration > 0 && currentPosition >= (duration - 100);
         const hasFinished = status.didJustFinish;
         
+        // Check for completion using multiple conditions
         if (hasFinished || isNearEnd) {
-          Logger.audio("Playback completion detected (corrected duration)");
+          Logger.audio("Playback completion detected", { 
+            didJustFinish: hasFinished,
+            isNearEnd: isNearEnd,
+            position: currentPosition,
+            duration: duration
+          });
+          
+          // Stop playback immediately to prevent looping
           handleAudioCompletion(sound);
         }
       } else if (status.error) {
@@ -741,16 +721,15 @@ const cancelCountdownAndStop = async () => {
     });
 
     setIsLoading(false);
-    Logger.audio("Audio preview setup complete with corrected duration");
+    Logger.audio("Audio preview setup complete", { success: true });
 
   } catch (error) {
     Logger.error(COMPONENT, "Error loading audio for preview", error);
     setIsLoading(false);
     await cleanupAudioPreview();
-    alert("Unable to load audio preview.");
-   }
-  };
-
+    alert("Unable to load audio preview. The recording may be corrupted.");
+  }
+};
 
   useEffect(() => {
     if (!showConfirmationModal && !recordingResult) {
@@ -968,7 +947,7 @@ const cancelCountdownAndStop = async () => {
   };
 
   // Setup audio recording with standardized file management and improved error handling
-    async function startRecording() {
+  async function startRecording() {
     Logger.audio("startRecording", "Function called");
     try {
       if (!hasPermission) {
@@ -986,12 +965,6 @@ const cancelCountdownAndStop = async () => {
 
       Logger.debug(COMPONENT, "Setting isPreparingRecording to true");
       setIsPreparingRecording(true);
-      
-    // Reset pause tracking for new recording
-      setTotalPausedDuration(0);
-      setPauseTimestamp(null);
-      setPausedRecordingTime(null);
-
 
       // Clean up any existing recording first
       Logger.debug(COMPONENT, "Cleaning up any existing recording");
@@ -1119,171 +1092,145 @@ const cancelCountdownAndStop = async () => {
       setIsPreparingRecording(false);
     }
   }
+
   async function stopRecording() {
-  Logger.audio("stopRecording", "Function called");
-  try {
-    if (!recording || isStoppingRecording) {
-      Logger.warn(COMPONENT, "No recording to stop or already stopping", {
-        hasRecording: !!recording,
-        isStoppingRecording,
-      });
-      return null;
-    }
-
-    Logger.debug(COMPONENT, "Setting isStoppingRecording to true");
-    setIsStoppingRecording(true);
-    Logger.audio("Stopping recording", { action: "stop" });
-
-    // Check if recording is active
-    Logger.audio("Checking if recording is active", { verifying: true });
-    const isActive = await isRecordingActive(recording);
-    Logger.audio("Recording active status", { isActive });
-
-    if (!isActive) {
-      Logger.warn(COMPONENT, "Recording is not active, skipping stop procedure");
-      setRecording(null);
-      setIsRecording(false);
-      setIsStoppingRecording(false);
-      return null;
-    }
-
-    // Calculate ACTUAL recording duration (excluding pause time)
-    let duration;
-    const now = new Date();
-    const totalElapsed = now - recordingStartTime;
-    const actualRecordingTime = totalElapsed - totalPausedDuration;
-    
-    duration = formatDurationFromMs(actualRecordingTime);
-    
-    Logger.audio("Recording duration calculation", {
-      totalElapsed: `${totalElapsed}ms`,
-      pausedDuration: `${totalPausedDuration}ms`,
-      actualRecording: `${actualRecordingTime}ms`,
-      formattedDuration: duration
-    });
-
-    // Stop recording safely
-    Logger.debug(COMPONENT, "Storing reference to current recording");
-    const currentRecording = recording;
-    Logger.debug(COMPONENT, "Clearing recording state reference");
-    setRecording(null);
-
-    Logger.audio("Stopping and unloading recording", { inProgress: true });
-    await currentRecording.stopAndUnloadAsync();
-    Logger.audio("Recording stopped successfully", { status: "stopped" });
-
-    Logger.audio("Getting recording URI", { retrieving: true });
-    const originalUri = currentRecording.getURI();
-    Logger.audio("Original URI retrieved", { originalUri });
-
-    if (!originalUri) {
-      Logger.error(COMPONENT, "No URI available from recording", { originalUri });
-      setIsRecording(false);
-      setIsStoppingRecording(false);
-      return null;
-    }
-
-    // Get device duration for comparison
-    let deviceDurationMs = totalElapsed;
+    Logger.audio("stopRecording", "Function called");
     try {
-      const { sound: tempSound } = await Audio.Sound.createAsync(
-        { uri: originalUri },
-        { shouldPlay: false }
-      );
-      const status = await tempSound.getStatusAsync();
-      deviceDurationMs = status.isLoaded ? status.durationMillis : totalElapsed;
-      await tempSound.unloadAsync();
-      
-      Logger.audio("Device recording duration", { 
-        deviceDurationMs,
-        actualRecordingMs: actualRecordingTime,
-        difference: deviceDurationMs - actualRecordingTime
+      if (!recording || isStoppingRecording) {
+        Logger.warn(COMPONENT, "No recording to stop or already stopping", {
+          hasRecording: !!recording,
+          isStoppingRecording,
+        });
+        return null;
+      }
+
+      Logger.debug(COMPONENT, "Setting isStoppingRecording to true");
+      setIsStoppingRecording(true);
+      Logger.audio("Stopping recording", { action: "stop" });
+
+      // Check if recording is active
+      Logger.audio("Checking if recording is active", { verifying: true });
+      const isActive = await isRecordingActive(recording);
+      Logger.audio("Recording active status", { isActive });
+
+      if (!isActive) {
+        Logger.warn(
+          COMPONENT,
+          "Recording is not active, skipping stop procedure"
+        );
+        setRecording(null);
+        setIsRecording(false);
+        setIsStoppingRecording(false);
+        return null;
+      }
+
+      // Calculate duration
+      Logger.debug(COMPONENT, "Calculating recording duration");
+      const duration = formatDuration(recordingStartTime);
+      Logger.debug(COMPONENT, "Recording duration calculated", { duration });
+
+      // Stop recording safely
+      Logger.debug(COMPONENT, "Storing reference to current recording");
+      const currentRecording = recording;
+      Logger.debug(COMPONENT, "Clearing recording state reference");
+      setRecording(null); // Clear reference before async operation
+
+      Logger.audio("Stopping and unloading recording", { inProgress: true });
+      await currentRecording.stopAndUnloadAsync();
+      Logger.audio("Recording stopped successfully", { status: "stopped" });
+
+      Logger.audio("Getting recording URI", { retrieving: true });
+      const originalUri = currentRecording.getURI();
+      Logger.audio("Original URI retrieved", { originalUri });
+
+      if (!originalUri) {
+        Logger.error(COMPONENT, "No URI available from recording", {
+          originalUri,
+        });
+        setIsRecording(false);
+        setIsStoppingRecording(false);
+        return null;
+      }
+
+      Logger.audio("Recording stopped successfully", { originalUri });
+
+      // Create standardized filename with metadata
+      const timestamp = new Date().getTime();
+      const platform = Platform.OS;
+      const fileExtension = RECORDING_OPTIONS[platform].extension || ".m4a";
+      const fileName = `recording_${timestamp}_${platform}${fileExtension}`;
+      const standardizedPath =
+        FileSystem.documentDirectory + "recordings/" + fileName;
+
+      Logger.debug(COMPONENT, "Generated standardized file path", {
+        standardizedPath,
       });
+
+      // Move the recording to our standardized location
+      Logger.debug(COMPONENT, "Moving recording to standardized location", {
+        from: originalUri,
+        to: standardizedPath,
+      });
+
+      await FileSystem.moveAsync({
+        from: originalUri,
+        to: standardizedPath,
+      });
+
+      Logger.audio("Recording saved", { standardizedPath });
+
+      // Create metadata for the recording
+      Logger.debug(COMPONENT, "Creating recording metadata");
+      const metadata = {
+        platform: platform,
+        timestamp: timestamp,
+        duration: duration,
+        originalFormat: fileExtension,
+        path: standardizedPath,
+      };
+      Logger.debug(COMPONENT, "Metadata created", metadata);
+
+      // Save metadata alongside recording
+      const metadataPath =
+        FileSystem.documentDirectory +
+        "recordings/" +
+        `metadata_${timestamp}.json`;
+      Logger.debug(COMPONENT, "Saving metadata to", { metadataPath });
+      await FileSystem.writeAsStringAsync(
+        metadataPath,
+        JSON.stringify(metadata)
+      );
+
+      Logger.debug(COMPONENT, "Metadata saved successfully");
+
+      Logger.debug(COMPONENT, "Updating audioUri state", { standardizedPath });
+      setAudioUri(standardizedPath);
+      Logger.debug(COMPONENT, "Setting isRecording to false");
+      setIsRecording(false);
+
+      // Reset recording start time
+      Logger.debug(COMPONENT, "Resetting recording start time");
+      setRecordingStartTime(null);
+
+      Logger.audio("Stop recording complete", {
+        success: true,
+        path: standardizedPath,
+        duration,
+        metadata,
+      });
+      return { path: standardizedPath, duration, metadata };
     } catch (err) {
-      Logger.warn(COMPONENT, "Could not get device duration", err);
+      Logger.error(COMPONENT, "Failed to stop recording", err);
+      // Reset state on error
+      Logger.debug(COMPONENT, "Resetting state after stop recording error");
+      setIsRecording(false);
+      setRecording(null);
+      return null;
+    } finally {
+      Logger.debug(COMPONENT, "Setting isStoppingRecording to false");
+      setIsStoppingRecording(false);
     }
-
-    Logger.audio("Recording stopped successfully", { originalUri });
-
-    // Create standardized filename with metadata
-    const timestamp = new Date().getTime();
-    const platform = Platform.OS;
-    const fileExtension = RECORDING_OPTIONS[platform].extension || ".m4a";
-    const fileName = `recording_${timestamp}_${platform}${fileExtension}`;
-    const standardizedPath = FileSystem.documentDirectory + "recordings/" + fileName;
-
-    Logger.debug(COMPONENT, "Generated standardized file path", { standardizedPath });
-
-    // Move the recording to our standardized location
-    await FileSystem.moveAsync({
-      from: originalUri,
-      to: standardizedPath,
-    });
-
-    Logger.audio("Recording saved", { standardizedPath });
-
-    // Create metadata with BOTH durations
-    const metadata = {
-      platform: platform,
-      timestamp: timestamp,
-      duration: duration, // Display duration (correct, excluding pauses)
-      durationMs: actualRecordingTime, // Duration in milliseconds (excluding pauses)
-      deviceDurationMs: deviceDurationMs, // Actual file duration from device
-      totalPausedMs: totalPausedDuration, // Time spent in pauses
-      originalFormat: fileExtension,
-      path: standardizedPath,
-    };
-    Logger.debug(COMPONENT, "Metadata created", metadata);
-
-    // Save metadata alongside recording
-    const metadataPath = 
-      FileSystem.documentDirectory + 
-      "recordings/" + 
-      `metadata_${timestamp}.json`;
-    Logger.debug(COMPONENT, "Saving metadata to", { metadataPath });
-    await FileSystem.writeAsStringAsync(metadataPath, JSON.stringify(metadata));
-
-    Logger.debug(COMPONENT, "Metadata saved successfully");
-
-    Logger.debug(COMPONENT, "Updating audioUri state", { standardizedPath });
-    setAudioUri(standardizedPath);
-    Logger.debug(COMPONENT, "Setting isRecording to false");
-    setIsRecording(false);
-
-    // Reset recording start time and pause tracking
-    Logger.debug(COMPONENT, "Resetting recording states");
-    setRecordingStartTime(null);
-    setPauseTimestamp(null);
-    setTotalPausedDuration(0);
-
-    Logger.audio("Stop recording complete", {
-      success: true,
-      path: standardizedPath,
-      duration,
-      actualRecordingMs: actualRecordingTime,
-      deviceDurationMs: deviceDurationMs,
-      pausedMs: totalPausedDuration,
-      metadata,
-    });
-    
-    return { 
-      path: standardizedPath, 
-      duration, 
-      durationMs: actualRecordingTime, // Include corrected duration in ms
-      metadata 
-    };
-  } catch (err) {
-    Logger.error(COMPONENT, "Failed to stop recording", err);
-    setIsRecording(false);
-    setRecording(null);
-    setTotalPausedDuration(0);
-    return null;
-  } finally {
-    Logger.debug(COMPONENT, "Setting isStoppingRecording to false");
-    setIsStoppingRecording(false);
-   }
   }
-
 
   const startListening = async () => {
     Logger.info(COMPONENT, "startListening called");
@@ -1302,39 +1249,66 @@ const cancelCountdownAndStop = async () => {
       resetMicAnimations();
     }
   };
-    const stopListening = async () => {
-    Logger.info(COMPONENT, "stopListening called");
+
+const stopListening = async () => {
+  Logger.info(COMPONENT, "stopListening called");
   
-    if (isStoppingRecording) {
-    Logger.warn(COMPONENT, "Already stopping recording", { isStoppingRecording });
+  if (isStoppingRecording) {
+    Logger.warn(COMPONENT, "Already stopping recording", {
+      isStoppingRecording,
+    });
     return;
-    }
+  }
 
-    try {
-      Logger.audio("Stop listening", "Stopping recording and waiting for results");
-      const result = await stopRecording();
-      Logger.audio("Recording stopped with result", { success: !!result });
+  try {
+    // ✅ Capture the current timeLeft value IMMEDIATELY using ref
+    const capturedTimeLeft = timeLeftRef.current;
+    
+    // ✅ Calculate actual recording duration (300 - remaining time)
+    const actualDurationSeconds = 300 - capturedTimeLeft;
+    const minutes = Math.floor(actualDurationSeconds / 60);
+    const seconds = actualDurationSeconds % 60;
+    const formattedDuration = `${minutes}:${seconds.toString().padStart(2, "0")}`;
+    
+    Logger.debug(COMPONENT, "Calculated accurate duration", { 
+      timeLeftWhenStopped: capturedTimeLeft,
+      actualDurationSeconds,
+      formattedDuration 
+    });
 
-      Logger.debug(COMPONENT, "Resetting mic animations");
-      resetMicAnimations();
+    // Stop recording audio and get results
+    Logger.audio("Stop listening", "Stopping recording and waiting for results");
+    const result = await stopRecording();
+    Logger.audio("Recording stopped with result", { success: !!result });
 
-       // Show confirmation modal if we have a valid result
-     if (result) {
-      Logger.info(COMPONENT, "Showing confirmation modal with audio preview");
+    Logger.debug(COMPONENT, "Resetting mic animations");
+    resetMicAnimations();
+
+    // Show confirmation modal if we have a valid result
+    if (result) {
+      // ✅ Override the duration with our accurate calculation
+      result.duration = formattedDuration;
+      result.metadata.duration = formattedDuration;
+      result.metadata.actualDurationSeconds = actualDurationSeconds; // Optional: store seconds too
+      
+      Logger.info(COMPONENT, "Showing confirmation modal with corrected duration", {
+        displayDuration: formattedDuration,
+        actualSeconds: actualDurationSeconds
+      });
+      
       setRecordingResult(result);
       setShowConfirmationModal(true);
       
-      // Load audio with corrected duration
-      await loadAudioForPreview(result.path, result.durationMs);
-     } else {
+      // Load audio for preview when modal opens
+      await loadAudioForPreview(result.path, result.duration);
+    } else {
       Logger.warn(COMPONENT, "No valid recording result, not showing modal");
-     }
-    } catch (error) {
+    }
+  } catch (error) {
     Logger.error(COMPONENT, "Error in stopListening", error);
     resetMicAnimations();
-    }
-  };
-
+  }
+};
 
   const resetMicAnimations = () => {
     Logger.animation("resetMicAnimations", "Function called");
@@ -1349,32 +1323,76 @@ const cancelCountdownAndStop = async () => {
   };
 
   // Handle Send button in confirmation modal
-  const handleSendRecording = async () => {
-    Logger.info(COMPONENT, "Send button pressed in confirmation modal");
+const handleSendRecording = async () => {
+  Logger.info(COMPONENT, "Send button pressed in confirmation modal");
   
-    if (recordingResult) {
-      Logger.navigation("Navigate", "ChatBox", {
-        path: recordingResult.path,
-        duration: recordingResult.duration,
-      });
-      
-      navigateToConfidantChat(
-        recordingResult.path, 
-        recordingResult.duration, 
-        recordingResult.metadata
-      );
+  if (recordingResult) {
+    // ✅ NEW: Calculate next recording number immediately
+    const nextRecordingNumber = recordingCounter + 1;
+    const tempChatId = `temp_${Date.now()}`;
     
-      // Clean up audio preview AFTER navigation
-      await cleanupAudioPreview();
+    Logger.navigation("Navigate", "ChatBox", {
+      path: recordingResult.path,
+      duration: recordingResult.duration,
+      isUploading: true,  // ✅ NEW
+      tempChatId: tempChatId,  // ✅ NEW
+      recordingNumber: nextRecordingNumber  // ✅ NEW
+    });
     
-      // Close modal and reset
-      setShowConfirmationModal(false);
-      setRecordingResult(null);
-      setAudioUri(null);
+    // ✅ MODIFIED: Pass uploading parameters
+    navigation.navigate("ChatBox", {
+      audioUri: recordingResult.path,
+      audioDuration: recordingResult.duration,
+      timestamp: new Date().toLocaleTimeString(),
+      isNewRecording: true,
+      shouldForceReload: true,
+      recordingMetadata: recordingResult.metadata,
+      userId: userId,
+      isUploading: true,  // ✅ NEW
+      tempChatId: tempChatId,  // ✅ NEW
+      recordingNumber: nextRecordingNumber  // ✅ NEW
+    });
+  
+    // Clean up audio preview AFTER navigation
+    await cleanupAudioPreview();
+  
+    // Close modal and reset
+    setShowConfirmationModal(false);
+    setRecordingResult(null);
+    setAudioUri(null);
+  }
+};
+
+// ✅ NEW FUNCTION: Load recording counter from AsyncStorage
+const loadRecordingCounter = async () => {
+  try {
+    const userCounterKey = getUserSpecificCounterKey(userId);
+    Logger.info(COMPONENT, `Loading recording counter for user: ${userId}`);
     
-      // Note: We don't delete the file here as it's being used in the next screen
+    const savedCounter = await AsyncStorage.getItem(userCounterKey);
+    if (savedCounter) {
+      const counterValue = parseInt(savedCounter);
+      setRecordingCounter(counterValue);
+      Logger.info(COMPONENT, `✅ Loaded recording counter: ${counterValue}`);
+    } else {
+      setRecordingCounter(0);
+      Logger.info(COMPONENT, '✅ No recording counter found, starting at 0');
     }
-  };
+  } catch (error) {
+    Logger.error(COMPONENT, 'Error loading recording counter', error);
+    setRecordingCounter(0);
+  }
+};
+
+// ✅ NEW useEffect: Load counter when userId is available
+useEffect(() => {
+  if (userId && userId !== 'default') {
+    Logger.info(COMPONENT, `User ID available, loading counter: ${userId}`);
+    loadRecordingCounter();
+  } else {
+    Logger.warn(COMPONENT, 'No userId available yet');
+  }
+}, [userId]);
 
   // Handle Cancel button in confirmation modal
   const handleCancelRecording = async () => {
@@ -1547,7 +1565,7 @@ const cancelCountdownAndStop = async () => {
             }
           >
             <Image
-              source={require('./assets/homepage.png')}
+              source={require('./assets/adaptive-icon.png')}
               style={HomeStyles.micImage}
               resizeMode="contain"
             />
@@ -1588,11 +1606,9 @@ const cancelCountdownAndStop = async () => {
           </View>
         </View>
       )} 
-       
-
 
       {/* Recording Timer - Only visible during recording */}
-       {isRecording && (
+      {isRecording && (
         <View style={[HomeStyles.timerSection, { bottom: height * 0.23 }]}>
           <View style={HomeStyles.timerContainer}>
             <LinearGradient
@@ -1603,31 +1619,31 @@ const cancelCountdownAndStop = async () => {
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
             >
-              <Text
-                style={[
-                  HomeStyles.timerText,
-                  isWarning && HomeStyles.warningText,
-                ]}
-              >
-                {formatRecordingTime()}
-              </Text>
+              {/* ✅ Show message OR timer - not both */}
+              {timerMessage.length > 0 ? (
+                <Text
+                  style={[
+                    HomeStyles.messageText,
+                    isWarning && HomeStyles.warningMessage,
+                  ]}
+                >
+                  {timerMessage}
+                </Text>
+              ) : (
+                <Text
+                  style={[
+                    HomeStyles.timerText,
+                    isWarning && HomeStyles.warningText,
+                  ]}
+                >
+                  {formatRecordingTime()}
+                </Text>
+              )}
             </LinearGradient>
           </View>
-
-          {timerMessage.length > 0 && (
-            <View style={HomeStyles.messageContainer}>
-              <Text
-                style={[
-                  HomeStyles.messageText,
-                  isWarning && HomeStyles.warningMessage,
-                ]}
-              >
-                {timerMessage}
-              </Text>
-            </View>
-          )}
         </View>
       )}
+
       {/* Confirmation Modal with Audio Preview */}
       <Modal
         animationType="fade"
@@ -1748,57 +1764,7 @@ const cancelCountdownAndStop = async () => {
           </View>
         </View>
       </Modal>
-      {/* Simplified Navigation Confirmation Modal */}
-<Modal
-  animationType="fade"
-  transparent={true}
-  visible={showNavigationModal}
-  onRequestClose={() => setShowNavigationModal(false)}
->
-  <View style={HomeStyles.modalOverlay}>
-    <View style={HomeStyles.navigationModalContainer}>
-      <LinearGradient
-        colors={["#fff0f0", "#ffe6e6"]}
-        style={HomeStyles.navigationModalContent}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      >
-        <View style={HomeStyles.warningIconContainer}>
-          <Ionicons name="warning-outline" size={50} color="#FF6B6B" />
-        </View>
-        
-        <Text style={HomeStyles.navigationModalTitle}>
-          Do you want to cancel the recording?
-        </Text>
 
-        <View style={HomeStyles.navigationModalButtonContainer}>
-          <TouchableOpacity
-            style={[HomeStyles.navigationModalButton, HomeStyles.navigationNoButton]}
-            onPress={handleNavigationConfirmNo}
-            activeOpacity={0.8}
-          >
-            <Text style={HomeStyles.navigationNoButtonText}>No, Continue</Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity
-            style={[HomeStyles.navigationModalButton, HomeStyles.navigationYesButton]}
-            onPress={handleNavigationConfirmYes}
-            activeOpacity={0.8}
-          >
-            <LinearGradient
-              colors={["#FF6B6B", "#FF5252"]}
-              style={HomeStyles.navigationYesButtonGradient}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-            >
-              <Text style={HomeStyles.navigationYesButtonText}>Yes, Cancel</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-        </View>
-      </LinearGradient>
-    </View>
-  </View>
-</Modal>
       {__DEV__ && (
         <TouchableOpacity
           style={HomeStyles.devButton}
@@ -1843,7 +1809,6 @@ const cancelCountdownAndStop = async () => {
 
 // Updated styles with new audio preview layout
 const HomeStyles = StyleSheet.create({
-
   container: {
     flex: 1,
   },
@@ -1851,7 +1816,10 @@ const HomeStyles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: RFValue(40),
+    //paddingHorizontal: '5%',
+    //position: 'relative',
+     paddingTop: 40,
+
   },
   micContainer: {
     alignItems: "center",
@@ -1859,20 +1827,25 @@ const HomeStyles = StyleSheet.create({
     backgroundColor: "transparent",
     zIndex: 1,
     position: 'relative',
-    marginTop: RFValue(40), // adjust this value as needed
+    //position: 'absolute', // Add this to prevent layout shifts
+    // top: '55%', // Center vertically
+    // left: '55%', // Center horizontally
+    //transform: [{ translateX: -75 }, { translateY: -94 }],
+    //paddingBottom: 20,
+    marginTop: 40, // adjust this value as needed
   },
   micTouchableArea: {
-    padding: RFValue(10),
+    padding: 10,
   },
   micImage: {
     width: width * 0.3,
     height: width * 0.375,
-    maxWidth: RFValue(150),
-    maxHeight: RFValue(188),
+    maxWidth: 150,
+    maxHeight: 188,
   },
 
   speakNow: {
-    fontSize: RFValue(40),
+    fontSize: RFValue(40),  // base size
     color: "#333",
     fontFamily: "fredoka",
     textAlign: "center",
@@ -1883,14 +1856,14 @@ const HomeStyles = StyleSheet.create({
     right: 0,
   },
   promptContainer: {
-    marginTop: RFValue(30), // small spacing below mic
+    marginTop: 30, // small spacing below mic
     alignItems: "center",
     width: "100%",
-    paddingHorizontal: RFValue(20),
+    paddingHorizontal: 20,
   },
   
   tapToRecordText: {
-    fontSize: RFValue(20),
+    fontSize: RFValue(20),  // base size
     color: "#333",
     fontFamily: "fredoka",
     textAlign: "center",
@@ -1913,55 +1886,57 @@ const HomeStyles = StyleSheet.create({
     zIndex: 2, // Ensure it's above other elements
   },
   timerContainer: {
-    borderRadius: RFValue(15),
+    borderRadius: 15,
     overflow: "hidden",
     elevation: 10,
     shadowColor: "#000",
-    shadowOffset: { width: RFValue(2), height: RFValue(2) },
+    shadowOffset: { width: 2, height: 2 },
     shadowOpacity: 0.3,
-    shadowRadius: RFValue(4),
+    shadowRadius: 4,
+    minWidth: width * 0.4,
   },
   timerGradient: {
-    paddingVertical: RFValue(10),
-    paddingHorizontal: width * 0.175,
-    borderRadius: RFValue(20),
+    paddingVertical: 10,
+    paddingHorizontal: width * 0.1,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 50,
   },
   timerText: {
-    fontSize: RFValue(28),
+    fontSize: Math.min(width * 0.09, 36),
     fontWeight: "bold",
     color: "#332f55ff",
     textShadowColor: "rgba(239, 228, 228, 0.89)",
-    textShadowOffset: { width: RFValue(1), height: RFValue(1) },
-    textShadowRadius: RFValue(1),
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 1,
+    textAlign: "center",
   },
-
   countdownText: {
-    fontSize: RFValue(14),
+    fontSize: Math.min(width * 0.045, 18),
     fontWeight: "600",
     color: "#fff",
     textAlign: "center",
   },
-
   warningText: {
     color: "#FFF",
     textShadowColor: "rgba(0, 0, 0, 0.4)",
   },
   messageContainer: {
-    marginTop: RFValue(10),
-    paddingHorizontal: RFValue(20),
-    paddingVertical: RFValue(8),
-    borderRadius: RFValue(15),
+    marginTop: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderRadius: 15,
     backgroundColor: "rgba(255, 255, 255, 0.8)",
   },
   messageText: {
-    fontSize: RFValue(14),
+    fontSize: Math.min(width * 0.045, 18),
     fontWeight: "600",
     color: "#4A6FA5",
     textAlign: "center",
   },
-
   warningMessage: {
-    color: "#D32F2F",
+    color: "#FFF",
     fontWeight: "bold",
   },
   // Modal Styles
@@ -1973,55 +1948,68 @@ const HomeStyles = StyleSheet.create({
   },
   modalContainer: {
     width: width * 0.85,
-    borderRadius: RFValue(20),
+    borderRadius: 20,
     overflow: "hidden",
     elevation: 20,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: RFValue(10) },
+    shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.3,
-    shadowRadius: RFValue(10),
+    shadowRadius: 10,
   },
   modalContent: {
-    padding: RFValue(30),
+    padding: 30,
     alignItems: "center",
   },
   modalTitle: {
-    fontSize: RFValue(20),
+    fontSize: Math.min(width * 0.06, 24),
     fontFamily: "fredoka",
     fontWeight: "bold",
     color: "#2c3e50",
-    marginBottom: RFValue(15),
+    marginBottom: 15,
     textAlign: "center",
   },
-
   previewLabel: {
-    fontSize: RFValue(14),
+    fontSize: Math.min(width * 0.04, 16),
     color: "#34495e",
     textAlign: "center",
-    marginBottom: RFValue(35),
+    marginBottom: 35,
     fontWeight: "500",
   },
+  // NEW Audio Preview Styles - Updated Layout
+  // audioPreviewSection: {
+  //   width: "100%",
+  //   marginBottom: 20,
+  //   padding: 16,
+  //   backgroundColor: "rgba(246, 184, 184, 0.37)",
+  //   borderRadius: 16,
+  //   alignItems: "center",
+  //   shadowColor: "#000",
+  //   shadowOffset: { width: 0, height: 4 },
+  //   shadowOpacity: 0.1,
+  //   shadowRadius: 8,
+  //   elevation: 5,
+  // },
   
   audioControlsRow: {
     flexDirection: "row",
     alignItems: "center",
     width: "100%",
-    gap: RFValue(16),
+    gap: 16,
     paddingBottom: 0
   },
   
   primaryAudioButton: {
-    width: RFValue(50),
-    height: RFValue(50),
-    borderRadius: RFValue(25),
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: "#3498db",
     justifyContent: "center",
     alignItems: "center",
     elevation: 8,
     shadowColor: "#3498db",
-    shadowOffset: { width: 0, height: RFValue(4) },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.5,
-    shadowRadius: RFValue(8),
+    shadowRadius: 8,
 
   },
   
@@ -2040,44 +2028,44 @@ const HomeStyles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     width: "100%",
-    marginBottom: RFValue(8),
-    paddingHorizontal: RFValue(4),
+    marginBottom: 8,
+    paddingHorizontal: 4,
   },
   
   currentTimeText: {
-    fontSize: RFValue(14),
+    fontSize: 14,
     color: "#2c3e50",
     fontWeight: "600",
     fontFamily: "monospace",
     textAlign: "left",
-    paddingTop: RFValue(30)
+    paddingTop: 30
   },
   
   totalTimeText: {
-    fontSize: RFValue(14),
+    fontSize: 14,
     color: "#7f8c8d",
     fontWeight: "500",
     fontFamily: "monospace",
     textAlign: "right",
-    paddingTop: RFValue(30)
+    paddingTop: 30
   },
   
   progressBarContainer: {
     width: "100%",
     alignItems: "center",
-    paddingBottom: RFValue(20)
+    paddingBottom:  20
   },
   
   progressBarTouchArea: {
     width: "100%",
-    paddingVertical: RFValue(12),
+    paddingVertical: 12,
   },
   
   progressBarTrack: {
     width: "100%",
-    height: RFValue(6),
+    height: 6,
     backgroundColor: "#9ca2a3ff",
-    borderRadius: RFValue(3),
+    borderRadius: 3,
     position: "relative",
     overflow: "visible",
   },
@@ -2085,7 +2073,7 @@ const HomeStyles = StyleSheet.create({
   progressBarFill: {
     height: "100%",
     backgroundColor: "#3498db",
-    borderRadius: RFValue(3),
+    borderRadius: 3,
     position: "absolute",
     top: 0,
     left: 0,
@@ -2093,24 +2081,24 @@ const HomeStyles = StyleSheet.create({
   
   progressThumb: {
     position: "absolute",
-    top: RFValue(-6),
-    width: RFValue(16),
-    height: RFValue(16),
-    borderRadius: RFValue(8),
+    top: -6,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     backgroundColor: "#3498db",
     justifyContent: "center",
     alignItems: "center",
     elevation: 6,
     shadowColor: "#3498db",
-    shadowOffset: { width: 0, height: RFValue(3) },
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.4,
-    shadowRadius: RFValue(6),
+    shadowRadius: 6,
   },
   
   thumbInner: {
-    width: RFValue(8),
-    height: RFValue(8),
-    borderRadius: RFValue(4),
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     backgroundColor: "#fff",
   },
 
@@ -2118,131 +2106,43 @@ const HomeStyles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     width: "100%",
-    gap: RFValue(25),
+    gap: 25,
   },
   modalButton: {
     flex: 1,
-    borderRadius: RFValue(12),
+    borderRadius: 12,
     overflow: "hidden",
   },
   cancelButton: {
     backgroundColor: "#95a5a6",
-    paddingVertical: RFValue(12),
+    paddingVertical: 12,
     paddingHorizontal: 0,
   },
   cancelButtonText: {
     color: "#fff",
-    fontSize: RFValue(14),
+    fontSize: Math.min(width * 0.04, 16),
     fontWeight: "600",
     textAlign: "center",
   },
-
   sendButton: {
-    borderRadius: RFValue(12),
+    borderRadius: 12,
     overflow: "hidden",
   },
   sendButtonGradient: {
-    paddingVertical: RFValue(12),
-    paddingHorizontal: RFValue(10),
-    borderRadius: RFValue(12),
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 12,
   },
   sendButtonText: {
     color: "#fff",
-    fontSize: RFValue(14),
+    fontSize: Math.min(width * 0.04, 16),
     fontWeight: "600",
     textAlign: "center",
   },
-
-  // Navigation Confirmation Modal Styles
-  navigationModalContainer: {
-    width: width * 0.85,
-    borderRadius: RFValue(20),
-    overflow: "hidden",
-    elevation: 25,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: RFValue(12) },
-    shadowOpacity: 0.4,
-    shadowRadius: RFValue(15),
-  },
-
-  navigationModalContent: {
-    padding: RFValue(30),
-    alignItems: "center",
-  },
-
-  warningIconContainer: {
-    marginBottom: RFValue(20),
-    padding: RFValue(15),
-    borderRadius: RFValue(50),
-    backgroundColor: "rgba(255, 107, 107, 0.1)",
-  },
-
-  navigationModalTitle: {
-    fontSize: RFValue(18),
-    fontFamily: "fredoka",
-    fontWeight: "bold",
-    color: "#2c3e50",
-    marginBottom: RFValue(15),
-    textAlign: "center",
-  },
-
-  navigationModalMessage: {
-    fontSize: RFValue(14),
-    color: "#555",
-    textAlign: "center",
-    marginBottom: RFValue(25),
-    lineHeight: RFValue(20),
-    fontWeight: "400",
-  },
-
-  navigationModalButtonContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    width: "100%",
-    gap: RFValue(15),
-  },
-
-  navigationModalButton: {
-    flex: 1,
-    borderRadius: RFValue(12),
-    overflow: "hidden",
-  },
-
-  navigationNoButton: {
-    backgroundColor: "#95a5a6",
-    paddingVertical: RFValue(14),
-    paddingHorizontal: 0,
-  },
-
-  navigationNoButtonText: {
-    color: "#fff",
-    fontSize: RFValue(14),
-    fontWeight: "600",
-    textAlign: "center",
-  },
-
-  navigationYesButton: {
-    borderRadius: RFValue(12),
-    overflow: "hidden",
-  },
-
-  navigationYesButtonGradient: {
-    paddingVertical: RFValue(14),
-    paddingHorizontal: RFValue(10),
-    borderRadius: RFValue(12),
-  },
-
-  navigationYesButtonText: {
-    color: "#fff",
-    fontSize: RFValue(14),
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  
   chatButton: {
-    width: RFValue(60),
-    height: RFValue(60),
-    borderRadius: RFValue(25),
+    width: 60,
+    height: 60,
+    borderRadius: 25,
     backgroundColor: "#696969",
     justifyContent: "center",
     alignItems: "center",
@@ -2251,20 +2151,20 @@ const HomeStyles = StyleSheet.create({
   navbar: {
     flexDirection: "row",
     justifyContent: "space-around",
-    paddingHorizontal: RFValue(10),
-    paddingVertical: RFValue(15),
-    marginHorizontal: RFValue(10),
-    marginBottom: RFValue(10),
+    paddingHorizontal: 10,
+    paddingVertical: 15,
+    marginHorizontal: 10,
+    marginBottom: 10,
   },
   navButton: {
     alignItems: "center",
   },
   devButton: {
     position: "absolute",
-    top: RFValue(50),
-    right: RFValue(20),
-    width: RFValue(50),
-    height: RFValue(50),
+    top: 50,
+    right: 20,
+    width: 50,
+    height: 50,
     backgroundColor: "transparent"
   },
 });

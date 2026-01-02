@@ -59,12 +59,17 @@
     "socket.io-client": "^4.7.5",
     "sockjs-client": "^1.6.1"
   },
+
   "devDependencies": {
     "@babel/core": "^7.24.4",
     "metro": "~0.80.4",
     "metro-config": "~0.80.4",
     "metro-resolver": "~0.80.4"
   },
+  "overrides": {
+    "expo-modules-autolinking": "~1.10.0"
+  },
+
   "private": true,
   "expo": {
     "doctor": {
